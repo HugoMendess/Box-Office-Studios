@@ -291,6 +291,8 @@ export interface ActiveRelease {
   weekdayIntl?: number[];
   weekdayGlobal?: number[];
   dropFactor: number;
+  /** Fenômeno de boca a boca (terror barato com nota A+): cresce nas primeiras semanas. */
+  sleeper?: boolean;
   intlMult: number;
   intlLegs?: number;
   quality: number;
@@ -435,6 +437,7 @@ export interface MarketFilm {
   intlMult?: number;
   intlLegs?: number;
   dropFactor?: number;
+  sleeper?: boolean;
   theatrical: number;
   theatricalUS?: number;
   theatricalIntl?: number;

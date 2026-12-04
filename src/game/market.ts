@@ -350,7 +350,7 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
     cinemaScore: cinemaLetter(trendAudience), tomato: tomatoLabel(scores.critics),
     releaseYear: year, releaseWeek: week,
     stage: kind, weekInStage: weeksIn, cinemaWeeksTotal: 12,
-    dropFactor: opening.dropFactor, intlMult: opening.intlRatio, intlLegs: opening.intlLegs,
+    dropFactor: opening.dropFactor, sleeper: opening.sleeper || undefined, intlMult: opening.intlRatio, intlLegs: opening.intlLegs,
     weeklyUS, weeklyIntl, weeklyGlobal, theatrical, theatricalUS, theatricalIntl, theatricalGlobal: theatrical,
     previewUS: opening.openingUS * 0.18, previewIntl: opening.openingIntl * 0.18, previewGlobal: opening.openingUS * 0.18 + opening.openingIntl * 0.18,
     openingUS: opening.openingUS, openingGlobal: opening.openingUS + opening.openingIntl,
@@ -477,13 +477,14 @@ export function processMarket(st: GameState) {
             genreId: f.genreId,
             openingGlobal: f.weeklyGlobal[0] || f.opening,
             decemberSeason,
+            spend: Number(f.filmBudget || 0) + Number(f.marketing || 0),
           });
         }
         const weekend = f.weeklyUS.length + 1;
         const legs = f.intlLegs ?? defaultIntlLegs(f.genreId);
         const cumGlobal = Number(f.theatrical || 0) / saturationScale(st);
-        let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: f.dropFactor, weekend, region: "us", cumGlobal })) * rand(0.95, 1.04);
-        let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: f.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal })) * rand(0.95, 1.04);
+        let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: f.dropFactor, weekend, region: "us", cumGlobal, sleeper: f.sleeper })) * rand(0.95, 1.04);
+        let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: f.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: f.sleeper })) * rand(0.95, 1.04);
         const remainingGlobal = Math.max(0, 3.5e9 - (f.theatrical || 0));
         const remainingUS = Math.max(0, 1.5e9 - (f.theatricalUS || 0));
         const nextGlobal = us + intl;

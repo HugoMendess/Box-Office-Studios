@@ -4713,6 +4713,36 @@ export const TEMPLATES: [string, string, string][] = [
 "Estreia de {0} nos EUA ({1} vs. \"{2}\").",
 "{0} US opening ({1} vs. \"{2}\").",
 "Estreno de {0} en EE. UU. ({1} vs. \"{2}\")."
+],
+[
+"Fãs rejeitam \"{0}\": boca a boca ruim ameaça a franquia {1}",
+"Fans reject \"{0}\": bad word of mouth threatens the {1} franchise",
+"Los fans rechazan \"{0}\": el mal boca a boca amenaza la franquicia {1}"
+],
+[
+"O filme abriu com {0} nos EUA puxado pelos fãs, mas a recepção (crítica {1}%, público {2}) ficou bem abaixo de \"{3}\". A queda no segundo fim de semana deve ser forte.",
+"The film opened with {0} in the US on fan turnout, but its reception (critics {1}%, audience {2}) fell well short of \"{3}\". Expect a steep second-weekend drop.",
+"La película abrió con {0} en EE. UU. gracias a los fans, pero la recepción (crítica {1}%, público {2}) quedó muy por debajo de \"{3}\". La caída del segundo fin de semana será fuerte."
+],
+[
+"\"{0}\" reacende a franquia {1}",
+"\"{0}\" reignites the {1} franchise",
+"\"{0}\" reaviva la franquicia {1}"
+],
+[
+"Depois de \"{0}\" ({1}), o novo capítulo estreia com {2} nos EUA ({3}). O público voltou a acreditar na série.",
+"After \"{0}\" ({1}), the new chapter opens with {2} in the US ({3}). Audiences believe in the series again.",
+"Tras \"{0}\" ({1}), el nuevo capítulo estrena con {2} en EE. UU. ({3}). El público volvió a creer en la serie."
+],
+[
+"Fenômeno do boca a boca: \"{0}\" cresce pela segunda semana seguida",
+"Word-of-mouth phenomenon: \"{0}\" grows for the second week in a row",
+"Fenómeno del boca a boca: \"{0}\" crece por segunda semana consecutiva"
+],
+[
+"Com nota {0} no CinemaTrend, o terror de estreia modesta ({1} nos EUA) ganha salas e público a cada fim de semana. Analistas já falam em um dos maiores sucessos do ano.",
+"With a {0} CinemaTrend grade, the horror film with a modest opening ({1} in the US) gains screens and audiences every weekend. Analysts are already calling it one of the biggest hits of the year.",
+"Con nota {0} en CinemaTrend, el terror de estreno modesto ({1} en EE. UU.) gana salas y público cada fin de semana. Los analistas ya hablan de uno de los mayores éxitos del año."
 ]
 ];
 

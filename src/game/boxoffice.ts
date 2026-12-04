@@ -4,9 +4,41 @@ import type { BudgetTier } from "./types";
 const FAMILY_RATINGS = new Set(["G", "PG", "PG-13"]);
 const POOR_CINEMA_TRENDS = new Set(["B-", "C+", "C", "C-", "D+", "D", "D-", "F"]);
 
+const GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F"];
+const HORROR_GENRES = new Set(["terror", "horror", "slasher"]);
+
 /**
- * Audience-driven legs: front-loaded family films with weak CinemaTrend and poorly received R-rated horror
- * should collapse sharply after a big opening, while B+ family films retain average legs.
+ * Queda do 2º fim de semana por classificação × nota do CinemaTrend.
+ * - G/PG: público familiar não perdoa — B já é ruim, C para baixo é desastre.
+ * - PG-13: B ainda passa (fraco), B- para baixo derruba.
+ * - R: aguenta até B-; de C para baixo as pernas desabam.
+ * - Terror R: A-, B+, B e B- são normais no gênero (que já é "front-loaded").
+ */
+const LEGS: Record<"family" | "pg13" | "r" | "horror", number[]> = {
+  //          A+    A     A-    B+    B     B-    C+    C     C-    D+    D     D-    F
+  family:  [0.18, 0.22, 0.28, 0.38, 0.54, 0.60, 0.64, 0.67, 0.70, 0.72, 0.74, 0.76, 0.78],
+  pg13:    [0.20, 0.25, 0.32, 0.40, 0.48, 0.56, 0.61, 0.65, 0.68, 0.71, 0.73, 0.75, 0.78],
+  r:       [0.20, 0.25, 0.32, 0.38, 0.42, 0.47, 0.54, 0.63, 0.67, 0.70, 0.72, 0.75, 0.78],
+  horror:  [0.12, 0.20, 0.30, 0.36, 0.42, 0.48, 0.57, 0.64, 0.68, 0.71, 0.73, 0.75, 0.78],
+};
+/** A partir de qual nota a recepção é considerada ruim para cada régua. */
+const POOR_FROM: Record<keyof typeof LEGS, number> = { family: 4, pg13: 4, r: 6, horror: 7 };
+
+export function gradeIndex(grade: string) {
+  const i = GRADES.indexOf(grade);
+  return i < 0 ? 4 : i;
+}
+
+function legsTable(rating?: string, genreId?: string): keyof typeof LEGS {
+  if (rating === "G" || rating === "PG") return "family";
+  if (rating === "R" || rating === "NC-17") return HORROR_GENRES.has(genreId || "") ? "horror" : "r";
+  return "pg13";
+}
+
+/**
+ * Pernas guiadas pelo público (CinemaTrend). Blockbusters caros e muito
+ * divulgados que recebem nota ruim despencam 70%+ no 2º fim de semana: o
+ * público de estreia foi comprado pelo marketing e o boca a boca não segura.
  */
 export function audienceDrivenDropFactor(opts: {
   baseDrop: number;
@@ -17,51 +49,39 @@ export function audienceDrivenDropFactor(opts: {
   critics?: number;
   audience?: number;
   decemberSeason?: boolean;
+  /** Produção + marketing (escala/hype do lançamento). */
+  spend?: number;
 }) {
-  const openingGlobal = Math.max(0, opts.openingGlobal || 0);
-  const family = FAMILY_RATINGS.has(opts.rating || "");
-  const poor = POOR_CINEMA_TRENDS.has(opts.cinemaScore);
-  const horror = opts.genreId === "terror" || opts.genreId === "horror";
-  const december = !!opts.decemberSeason;
-
-  if (december && !poor && (opts.critics ?? 0) >= 80 && (opts.audience ?? 0) >= 80) {
-    // Holiday legs: strong word-of-mouth titles can lose under 20% from weekend
-    // to weekend, especially when December keeps schools/offices on holiday.
-    return clamp(opts.baseDrop, 0.10, 0.19);
+  const table = legsTable(opts.rating, opts.genreId);
+  const gi = gradeIndex(opts.cinemaScore);
+  let d = LEGS[table][gi];
+  // Variação fina dentro da mesma nota (crítica/público exatos).
+  d += clamp((opts.baseDrop - 0.3) * 0.25, -0.03, 0.03);
+  const poor = gi >= POOR_FROM[table];
+  if (poor) {
+    // Hype alto + nota ruim = desabamento. Gasto de US$ 400M+ ou estreia gigante
+    // empurram a queda para 70–80%.
+    const spend = Math.max(0, opts.spend || 0);
+    const og = Math.max(0, opts.openingGlobal || 0);
+    const hype = clamp(Math.max((spend - 150e6) / 250e6, (og - 120e6) / 250e6), 0, 1);
+    const target = 0.68 + (gi - POOR_FROM[table]) * 0.012; // B ≈ 68%, F ≈ 78%+
+    d = d + (Math.max(d, target) - d) * hype;
   }
+  if (opts.decemberSeason && !poor && gi <= 2 && (opts.critics ?? 0) >= 80) d -= 0.06; // férias de fim de ano
+  return clamp(d, 0.10, 0.82);
+}
 
-  if (horror) {
-    // Terror/horror tem uma régua própria de boca a boca. B e B+ são bons
-    // resultados para o gênero e ajudam as pernas; A- é fantástico, A é
-    // excepcional e A+ é tratado como um evento raríssimo.
-    if (opts.cinemaScore === "A+") return clamp(opts.baseDrop - 0.10, 0.10, 0.18);
-    if (opts.cinemaScore === "A") return clamp(opts.baseDrop - 0.07, 0.12, 0.22);
-    if (opts.cinemaScore === "A-") return clamp(opts.baseDrop - 0.04, 0.16, 0.28);
-    if (opts.cinemaScore === "B+") return clamp(Math.min(opts.baseDrop, 0.32), 0.20, 0.32);
-    if (opts.cinemaScore === "B") return clamp(Math.min(opts.baseDrop + 0.01, 0.36), 0.23, 0.36);
-    if (opts.cinemaScore === "B-") return clamp(Math.min(opts.baseDrop + 0.025, 0.42), 0.28, 0.42);
-
-    // C+ para baixo já é rejeição clara para terror/horror: o 2º fim de semana
-    // despenca, mas nunca além de ~66% (o pior caso real do gênero).
-    return clamp(Math.max(opts.baseDrop + 0.10, 0.54), 0.54, 0.66);
-  }
-
-  if (family && poor) {
-    // A huge opening followed by poor word-of-mouth creates a pronounced second-week collapse.
-    const giantOpeningBoost = openingGlobal >= 250e6 ? 0.06 : openingGlobal >= 175e6 ? 0.03 : 0;
-    return clamp(Math.max(opts.baseDrop + 0.06, 0.46 + giantOpeningBoost), 0.46, 0.60);
-  }
-
-  if (family && opts.cinemaScore === "B+") {
-    // Solid, average legs: noticeably better than a flop, but deliberately more front-loaded than an A-range hit.
-    const giantOpeningBoost = openingGlobal >= 250e6 ? 0.06 : openingGlobal >= 175e6 ? 0.03 : 0;
-    return clamp(Math.max(opts.baseDrop + 0.015, 0.36 + giantOpeningBoost), 0.36, 0.46);
-  }
-
-  // Quedas semanais realistas: a maioria dos filmes mantém parte do público;
-  // grandes quedas ficam reservadas a filmes mal recebidos e casos específicos.
-  if (poor) return clamp(opts.baseDrop + 0.06, 0.36, 0.52);
-  return clamp(opts.baseDrop, 0.20, 0.48);
+/**
+ * Fenômeno de boca a boca (raríssimo): terror barato, estreia pequena e nota
+ * A+ (ou A com crítica altíssima). O público cresce nas semanas seguintes e o
+ * filme fica meses em cartaz — US$ 50M podem virar US$ 500M no mundo.
+ */
+export function isSleeperHit(opts: { genreId?: string; cinemaScore: string; critics: number; production: number; openingUS: number }) {
+  if (!HORROR_GENRES.has(opts.genreId || "")) return false;
+  if (opts.production > 80e6 || opts.openingUS > 45e6) return false;
+  if (opts.cinemaScore === "A+") return Math.random() < 0.75;
+  if (opts.cinemaScore === "A" && opts.critics >= 90) return Math.random() < 0.12;
+  return false;
 }
 
 /**
@@ -87,19 +107,29 @@ export function weeklyDrop(opts: {
   intlLegs?: number;
   /** Bilheteria global acumulada até aqui (saturação do público). */
   cumGlobal?: number;
+  /** Fenômeno de boca a boca: cresce nas primeiras semanas e quase não cai. */
+  sleeper?: boolean;
 }) {
-  const d2 = clamp(Number(opts.secondWeekendDrop) || 0.4, 0.08, 0.70);
+  if (opts.sleeper) {
+    const w = opts.weekend;
+    let drop = w === 2 ? -0.05 : w === 3 ? 0 : w === 4 ? 0.1 : w <= 10 ? 0.24 : 0.24 + 0.03 * (w - 10);
+    if (opts.region === "intl") drop = drop < 0 ? drop * 1.2 : drop * clamp(opts.intlLegs ?? 0.92, 0.75, 1);
+    drop += saturationDrop(opts.cumGlobal || 0);
+    return clamp(drop, -0.15, 0.6);
+  }
+  const d2 = clamp(Number(opts.secondWeekendDrop) || 0.4, 0.08, 0.82);
   // Platô mínimo de 24%: mesmo filmes adorados perdem ~1/4 do público por
   // semana depois do início, o que limita multiplicadores a níveis reais (~3–4x).
-  const plateau = clamp(0.16 + d2 * 0.42, 0.24, 0.44);
+  // Filmes rejeitados continuam afundando: o platô deles é bem mais alto.
+  const plateau = clamp(0.16 + d2 * 0.46, 0.24, 0.52);
   const k = Math.max(0, opts.weekend - 2);
   let drop = plateau + (d2 - plateau) * Math.pow(0.58, k);
   // Fim da janela: salas saem de cartaz, a queda volta a acelerar de leve.
   if (opts.weekend >= 8) drop += Math.min(0.12, 0.025 * (opts.weekend - 7));
-  drop = Math.min(drop, opts.weekend <= 2 ? 0.70 : 0.58);
+  drop = Math.min(drop, opts.weekend <= 2 ? 0.82 : 0.66);
   if (opts.region === "intl") drop *= clamp(opts.intlLegs ?? 0.92, 0.75, 1);
   drop += saturationDrop(opts.cumGlobal || 0);
-  return clamp(drop, 0.06, 0.75);
+  return clamp(drop, 0.06, 0.85);
 }
 
 /**
@@ -117,10 +147,10 @@ export function competitionDrag(ourUS: number, sameWeekUS: number[], holdoverUS:
 }
 
 /** Quantas vezes a estreia o filme deve fazer nos 12 fins de semana (sem saturação). */
-export function legsMultiplier(secondWeekendDrop: number, region: "us" | "intl" = "us", intlLegs?: number) {
+export function legsMultiplier(secondWeekendDrop: number, region: "us" | "intl" = "us", intlLegs?: number, sleeper = false) {
   let cur = 1, sum = 1;
   for (let w = 2; w <= 12; w++) {
-    cur *= 1 - weeklyDrop({ secondWeekendDrop, weekend: w, region, intlLegs });
+    cur *= 1 - weeklyDrop({ secondWeekendDrop, weekend: w, region, intlLegs, sleeper });
     sum += cur;
   }
   return sum;
@@ -363,6 +393,7 @@ export function computeOpening(opts: {
     critics: opts.critics,
     audience: opts.audience,
     decemberSeason: opts.decemberSeason,
+    spend: totalBudget,
   });
   // Estreias gigantes são "front-loaded": o público ansioso vê no primeiro
   // fim de semana e a queda seguinte é maior. Isso evita que todo evento de
@@ -370,8 +401,9 @@ export function computeOpening(opts: {
   const frontload = openingUS >= 170e6 ? 0.10 : openingUS >= 120e6 ? 0.07 : openingUS >= 80e6 ? 0.04 : 0;
   // Sequências são mais "front-loaded": os fãs correm na estreia.
   const sequelFront = opts.sequel ? 0.06 : 0;
-  const finalDrop = clamp(dropFactor + frontload + sequelFront, 0.08, 0.70);
-  return { openingUS, openingIntl: openingUS * intlRatio, dropFactor: finalDrop, intlRatio, intlLegs: defaultIntlLegs(genre) };
+  const finalDrop = clamp(dropFactor + frontload + sequelFront, 0.08, 0.82);
+  const sleeper = isSleeperHit({ genreId: opts.genreId, cinemaScore: cinemaLetter(opts.audience), critics: opts.critics, production, openingUS });
+  return { openingUS, openingIntl: openingUS * intlRatio, dropFactor: finalDrop, intlRatio, intlLegs: defaultIntlLegs(genre), sleeper };
 }
 
 

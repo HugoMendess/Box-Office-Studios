@@ -1,6 +1,7 @@
 import { PRESTIGE, STORY_STYLES } from "./constants";
 import { careerPerks } from "./career";
-import { affinBonus, contractCost, facilityLevel, talentLocked } from "./engine";
+import { affinBonus, contractCost, facilityLevel, findSequelSource, talentLocked } from "./engine";
+import { franchiseName } from "./helpers";
 import { getPerson, isPersonBusy } from "./helpers";
 import type { CastRole, GameState, Person, Production, RoleKey } from "./types";
 
@@ -60,6 +61,13 @@ export function predictFilm(st: GameState, p: Production, cand?: Candidate | nul
   const hasFranchise = !!p.franchiseId || (!!p.franchise && !["Sem franquia", "Nova franquia"].includes(p.franchise));
   if (["acao", "super", "fantasia", "animacao"].includes(p.genre)) aud += (trend >= 90 ? 3 : trend >= 80 ? 2 : 0) + (quality >= 90 ? 3 : quality >= 82 ? 2 : 0);
   if (hasFranchise) aud += 2 + (p.sequel ? 1 : 0);
+  if (hasFranchise) {
+    const src: any = findSequelSource(st, p.sequelOfId, franchiseName(p));
+    if (src) {
+      const fall = (Number(src.audience || 60) + Number(src.critics || 60)) / 2 - base - 10;
+      if (fall > 0) aud -= Math.min(14, fall * 0.4);
+    }
+  }
   if (quality < 48 && fanAppeal < 48) aud -= 11;
   if (p.genre === "fantasia") aud += 6 + (trend >= 85 ? 6 : trend >= 70 ? 3 : 0) + (quality >= 82 ? 5 : quality >= 72 ? 2 : 0);
   const audience = Math.round(clampN(aud, 20, 96));

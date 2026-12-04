@@ -463,6 +463,15 @@ export function makeReviews(p: Production, st: GameState): Reviews {
   audienceBase += audienceBias + stagesLevel * 1.5 + scriptLift * 0.5 + perkC.audienceBonus;
 
   const hasFranchise = !!p.franchiseId || (!!p.franchise && !["Sem franquia", "Nova franquia"].includes(p.franchise));
+  // Fãs são mais duros com um capítulo bem pior que o anterior ("traição").
+  if (hasFranchise) {
+    const src: any = findSequelSource(st, p.sequelOfId, franchiseName(p));
+    if (src) {
+      const qPrev = (Number(src.audience || 60) + Number(src.critics || 60)) / 2;
+      const fall = qPrev - criticsBase - 10;
+      if (fall > 0) audienceBase -= Math.min(14, fall * 0.4);
+    }
+  }
   const eventGenre = ["acao", "super", "fantasia", "animacao"].includes(p.genre);
   if (eventGenre) {
     if (trend >= 90) audienceBase += 3;
@@ -517,7 +526,7 @@ export function makeReviews(p: Production, st: GameState): Reviews {
   // Em terror/horror, A+ é uma recepção excepcional e muito rara. A- e A
   // continuam plenamente possíveis, enquanto B/B+ representam uma boa recepção
   // para o gênero.
-  if ((p.genre === "terror" || p.genre === "horror") && audience >= 97 && Math.random() >= 0.012) {
+  if ((p.genre === "terror" || p.genre === "horror") && audience >= 97 && Math.random() >= (critics >= 88 ? 0.08 : 0.015)) {
     audience = 96;
   }
 
@@ -813,6 +822,8 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
       intlCampaign: (p.marketingSelections || []).includes("international"), tier, genreId: p.genre, rating: p.rating,
       decemberSeason: zone.nome === "Natal", studioMaturity: maturity,
     });
+    const dis = franchiseDisappointment(st, p, reviews);
+    if (dis.d > 0) { o.openingUS *= dis.openMult; o.openingIntl *= dis.openMult; o.dropFactor = clamp(o.dropFactor + dis.dropAdd, 0.08, 0.82); o.sleeper = false; }
     const rawUS = o.openingUS * sequelLift * reach * perkBonus;
     let us = compressOpening(rawUS, false, marketEra(st));
     const anchorK = franchiseAnchor(st, p, us, reviews).k;
@@ -830,6 +841,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   samples.sort((a, b) => a.us - b.us);
   const at = (q: number) => samples[Math.min(samples.length - 1, Math.floor(q * samples.length))];
   const mid = at(0.5);
+  // A projeção nunca conta com o fenômeno de boca a boca (é sempre surpresa).
   const totalUS = mid.us * legsMultiplier(mid.drop, "us");
   const totalGlobal = Math.min(totalUS + mid.intl * legsMultiplier(mid.drop, "intl", mid.legs), (totalUS + mid.intl * legsMultiplier(mid.drop, "intl", mid.legs)) * (1 - Math.max(0, (totalUS - 1.5e9) / 1e10)));
   const strongest = sameWeek.find((c) => !c.mine);
@@ -858,7 +870,7 @@ export function projectionCalendar(st: GameState, p: Production, year: number, w
   return out;
 }
 
-function findSequelSource(st: GameState, sequelOfId?: string, franchise?: string) {
+export function findSequelSource(st: GameState, sequelOfId?: string, franchise?: string, excludeId?: string) {
   if (sequelOfId) {
     const exact = [
       ...(st.history || []),
@@ -873,7 +885,7 @@ function findSequelSource(st: GameState, sequelOfId?: string, franchise?: string
     ...(st.history || []),
     ...(st.releasedFilms || []),
     ...(st.activeReleases || []),
-  ].filter((f: any) => (f.franchise || "") === franchise).sort((a: any, b: any) => {
+  ].filter((f: any) => (f.franchise || "") === franchise && f.id !== excludeId).sort((a: any, b: any) => {
     const ay = Number(a.releaseYear || a.ano || 0);
     const by = Number(b.releaseYear || b.ano || 0);
     const aw = Number(a.releaseWeek || a.week || 0);
@@ -905,13 +917,34 @@ function sequelDemandMultiplier(source: any, sequel: boolean, marketing?: number
   return (1 + lift * mktFactor) * fatigue;
 }
 
+/**
+ * Decepção dos fãs: um capítulo bem pior que o anterior (ou mal avaliado)
+ * ainda estreia razoável — os fãs vão no primeiro fim de semana —, mas o boca
+ * a boca afunda o filme nas semanas seguintes. `d` vai de 0 (ok) a 1 (desastre).
+ */
+export function franchiseDisappointment(st: GameState, p: Production, reviews?: { critics: number; audience: number } | null) {
+  const none = { d: 0, openMult: 1, dropAdd: 0, gap: 0 };
+  if (!reviews) return none;
+  const name = franchiseName(p);
+  if (!name || name === "Sem franquia") return none;
+  const source: any = findSequelSource(st, p.sequelOfId, name);
+  if (!source) return none;
+  const qPrev = (Number(source.audience || 60) + Number(source.critics || 60)) / 2;
+  const qNew = (reviews.critics + reviews.audience) / 2;
+  const gap = qPrev - qNew;
+  const badCrit = clamp((60 - reviews.critics) / 30, 0, 1);
+  const badAud = clamp((72 - reviews.audience) / 25, 0, 1);
+  const d = clamp(clamp((gap - 5) / 25, 0, 1) * 0.5 + Math.max(badCrit, badAud) * 0.5, 0, 1);
+  return { d, openMult: 1 - 0.22 * d, dropAdd: 0.18 * d, gap };
+}
+
 /** Manchete comparando a estreia de um novo capítulo com a franquia. */
 function franchiseOpeningNews(st: GameState, p: Production, releaseId: string, titulo: string, openingUS: number) {
   const name = franchiseName(p);
   if (!name || name === "Sem franquia") return;
-  const source: any = findSequelSource(st, p.sequelOfId, name);
+  const source: any = findSequelSource(st, p.sequelOfId, name, releaseId);
   const prev = Number(source?.openingUS || source?.weeklyUS?.[0] || 0);
-  if (!source || prev <= 0 || openingUS <= 0) return;
+  if (!source || source.id === releaseId || prev <= 0 || openingUS <= 0) return;
   const films = [...(st.history || []), ...(st.activeReleases || [])].filter((f: any) => (f.franchise || "") === name && f.id !== releaseId);
   const best = Math.max(prev, ...films.map((f: any) => Number(f.openingUS || f.weeklyUS?.[0] || 0)));
   const ratio = openingUS / prev;
@@ -919,10 +952,21 @@ function franchiseOpeningNews(st: GameState, p: Production, releaseId: string, t
   const pctTxt = `${ratio >= 1 ? "+" : ""}${Math.round((ratio - 1) * 100)}%`;
   const prevTitle = String(source.titulo || source.title || "o anterior");
   let headline: string, tone: "up" | "down" | "neutral", body: string;
+  const dis = franchiseDisappointment(st, p, p.reviews);
+  if (dis.d >= 0.45 && p.reviews) {
+    pushNews(st, { id: `fr-open-${releaseId}`, cat: "estreias", studio: st.studio, filmId: releaseId, tone: "down", weight: 7,
+      headline: `Fãs rejeitam "${titulo}": boca a boca ruim ameaça a franquia ${name}`,
+      body: `O filme abriu com ${fmtMoney(openingUS)} nos EUA puxado pelos fãs, mas a recepção (crítica ${p.reviews.critics}%, público ${p.reviews.audience}) ficou bem abaixo de "${prevTitle}". A queda no segundo fim de semana deve ser forte.` });
+    return;
+  }
   if (openingUS > best * 1.02) {
     headline = `"${titulo}" faz a maior estreia da franquia ${name}`;
     tone = "up";
     body = `${fmtMoney(openingUS)} no fim de semana de abertura nos EUA, ${pctTxt} sobre "${prevTitle}" (${fmtMoney(prev)}).`;
+  } else if (ratio >= 1.25) {
+    headline = `"${titulo}" reacende a franquia ${name}`;
+    tone = "up";
+    body = `Depois de "${prevTitle}" (${fmtMoney(prev)}), o novo capítulo estreia com ${fmtMoney(openingUS)} nos EUA (${pctTxt}). O público voltou a acreditar na série.`;
   } else if (ratio < 0.8) {
     headline = `Sinal de desgaste: "${titulo}" estreia ${pctTxt} abaixo de "${prevTitle}"`;
     tone = "down";
@@ -946,7 +990,11 @@ function franchiseOpeningNews(st: GameState, p: Production, releaseId: string, t
 export function franchiseAnchor(st: GameState, p: Production, openingUS: number, reviews?: { critics: number; audience: number } | null) {
   const source: any = findSequelSource(st, p.sequelOfId, franchiseName(p));
   const prevOpening = Number(source?.openingUS || source?.weeklyUS?.[0] || 0);
-  if (!source || prevOpening <= 0) return { k: 1, cap: Infinity, prevOpening: 0, prevTitle: "", prevGlobal: 0, love: 0, chapter: 1, fatigue: 1, mPrev: 0, mNew: 0 };
+  if (!source || prevOpening <= 0) return { k: 1, cap: Infinity, floor: 0, prevOpening: 0, prevTitle: "", prevGlobal: 0, love: 0, chapter: 1, fatigue: 1, mPrev: 0, mNew: 0 };
+  // Depois de um fracasso, um bom capítulo pode recuperar parte do auge da série.
+  const franchiseFilms = [...(st.history || []), ...(st.activeReleases || [])].filter((f: any) => (f.franchise || "") === franchiseName(p) && f.id !== p.id);
+  const peakOpening = Math.max(prevOpening, ...franchiseFilms.map((f: any) => Number(f.openingUS || f.weeklyUS?.[0] || 0)));
+  const refOpening = Math.max(prevOpening, peakOpening * 0.55);
   const chapter = productionChapter(st, p);
   const pAud = Number(source.audience || 60), pCrit = Number(source.critics || 60);
   const love = clamp((pAud - 70) / 25, 0, 1) * 0.6 + clamp((pCrit - 60) / 35, 0, 1) * 0.4;
@@ -968,11 +1016,16 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   const bNew = Number(p.producao || 0) / Math.max(0.01, productionCostFactor(st, p));
   if (bPrev > 0 && bNew > 0) hi *= Math.pow(clamp(bNew / bPrev, 0.4, 1.8), bNew < bPrev ? 0.3 : 0.15);
   hi = clamp(hi, 0.45, 1.45);
-  const cap = prevOpening * hi;
-  const soft = openingUS > cap ? cap + (openingUS - cap) * 0.15 : openingUS;
+  const cap = refOpening * hi;
+  // Piso de fãs: mesmo um capítulo ruim é visto pelos fãs no 1º fim de semana
+  // (desde que haja campanha). O estrago vem depois, no boca a boca.
+  const mRatio = mPrev > 0 ? clamp(mNew / mPrev, 0.1, 1) : 1;
+  const floor = p.sequel ? prevOpening * (0.42 + 0.3 * love) * Math.sqrt(mRatio) : 0;
+  let soft = openingUS > cap ? cap + (openingUS - cap) * 0.15 : openingUS;
+  if (soft < floor) soft = floor;
   const fatigue = !p.sequel ? 1 : chapter <= 2 ? 1 : chapter === 3 ? 0.93 : 0.9 * Math.pow(0.96, Math.max(0, chapter - 4));
   return {
-    k: openingUS > 0 ? soft / openingUS : 1, cap, prevOpening, prevTitle: String(source.titulo || source.title || ""),
+    k: openingUS > 0 ? soft / openingUS : 1, cap, floor, prevOpening, prevTitle: String(source.titulo || source.title || ""),
     prevGlobal: Number(source.theatricalGlobal || source.theatrical || 0), love, chapter, fatigue, mPrev, mNew,
   };
 }
@@ -1082,6 +1135,10 @@ function activateScheduledReleases(st: GameState) {
       decemberSeason: zone.nome === "Natal",
       studioMaturity: Math.min(1, 0.68 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.045 + st.rep * 0.0015),
     });
+    {
+      const dis = franchiseDisappointment(st, p, reviews);
+      if (dis.d > 0) opening = { ...opening, openingUS: opening.openingUS * dis.openMult, openingIntl: opening.openingIntl * dis.openMult, dropFactor: clamp(opening.dropFactor + dis.dropAdd, 0.08, 0.82), sleeper: false };
+    }
     // Alcance de distribuição: estúdios pequenos conseguem menos salas.
     const reach = perks(st).reach;
     {
@@ -1092,7 +1149,7 @@ function activateScheduledReleases(st: GameState) {
     }
     {
       const anchor = franchiseAnchor(st, p, opening.openingUS, reviews);
-      if (anchor.k < 1) opening = { ...opening, openingUS: opening.openingUS * anchor.k, openingIntl: opening.openingIntl * anchor.k };
+      if (anchor.k !== 1) opening = { ...opening, openingUS: opening.openingUS * anchor.k, openingIntl: opening.openingIntl * anchor.k };
     }
     // Competição de calendário: vários filmes fortes na mesma data dividem o
     // público. O ajuste é aplicado antes do crédito financeiro, evitando que
@@ -1163,6 +1220,7 @@ function activateScheduledReleases(st: GameState) {
       weekdayIntl: [],
       weekdayGlobal: [],
       dropFactor: opening.dropFactor,
+      sleeper: opening.sleeper || undefined,
       intlMult: opening.intlRatio,
       intlLegs: opening.intlLegs,
       quality,
@@ -1289,8 +1347,13 @@ function processReleases(st: GameState) {
         const weekend = r.weeklyUS.length + 1;
         const legs = r.intlLegs ?? defaultIntlLegs(r.genreId);
         const cumGlobal = Number(r.theatricalGlobal || r.theatrical || 0) / saturationScale(st);
-        let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "us", cumGlobal })) * rand(0.95, 1.04);
-        let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal })) * rand(0.95, 1.04);
+        let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "us", cumGlobal, sleeper: r.sleeper })) * rand(0.95, 1.04);
+        let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: r.sleeper })) * rand(0.95, 1.04);
+        if (r.sleeper && weekend === 3) {
+          pushNews(st, { id: `sleeper-${r.id}`, cat: "estreias", studio: st.studio, filmId: r.id, tone: "up", weight: 8,
+            headline: `Fenômeno do boca a boca: "${r.titulo}" cresce pela segunda semana seguida`,
+            body: `Com nota ${r.cinemaScore} no CinemaTrend, o terror de estreia modesta (${fmtMoney(r.openingUS || r.weeklyUS[0] || 0)} nos EUA) ganha salas e público a cada fim de semana. Analistas já falam em um dos maiores sucessos do ano.` });
+        }
         let global = us + intl;
         // Não aplicar teto rígido por semana: isso zerava artificialmente a
         // bilheteria quando o acumulado encostava no limite estimado, causando
