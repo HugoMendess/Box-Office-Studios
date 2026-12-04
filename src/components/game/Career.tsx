@@ -1,7 +1,10 @@
 import { useState, type Dispatch } from "react";
 import {
+  CAREER_BANDS,
+  CAREER_LEVELS,
   CAREER_TITLES,
   LEVEL_PERKS,
+  careerLevelInfo,
   MAX_LEVEL,
   MILESTONES,
   TIER_LABEL,
@@ -18,7 +21,7 @@ import { PageHead, Pager, Segmented, usePaged } from "./bits";
 export function LevelRing({ level, pct, size = 96 }: { level: number; pct: number; size?: number }) {
   const r = 42, c = 2 * Math.PI * r;
   return (
-    <div className="level-ring" style={{ width: size, height: size }}>
+    <div className={"level-ring band-" + careerLevelInfo(level).band.id} style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" aria-hidden>
         <circle cx="50" cy="50" r={r} className="track" />
         <circle cx="50" cy="50" r={r} className="fill" strokeDasharray={c} strokeDashoffset={c * (1 - Math.max(0, Math.min(1, pct)))} />
@@ -55,11 +58,12 @@ export function CareerScreen({ st }: { st: GameState; dispatch: Dispatch<GameAct
         <LevelRing level={c.level} pct={maxed ? 1 : c.xp / c.need} size={120} />
         <div className="career-hero-copy">
           <span className="gs-kicker">Título atual</span>
-          <h2>{c.title}</h2>
+          <h2 className="career-title"><span className={"lvl-medal band-" + careerLevelInfo(c.level).band.id}>{careerLevelInfo(c.level).icone}</span>{c.title}</h2>
+          <span className={"lvl-band band-" + careerLevelInfo(c.level).band.id}>{`Faixa ${careerLevelInfo(c.level).band.nome}`}</span>
           {maxed ? <p>Você chegou ao topo da carreira. 👑</p> : (
             <>
               <div className="career-xp"><div className="gs-progress big"><i style={{ width: (c.xp / c.need) * 100 + "%" }} /></div><b>{Math.floor(c.xp)} / {c.need} XP</b></div>
-              <p>Próximo: <b>Nível {c.level + 1} · {CAREER_TITLES[c.level]}</b> — recompensa de <b>{fmt(levelReward(c.level + 1).cash)}</b> e +{levelReward(c.level + 1).rep} de reputação{LEVEL_PERKS[c.level + 1] ? <>, além da habilidade <b>{LEVEL_PERKS[c.level + 1].nome}</b></> : null}.</p>
+              <p>Próximo: <b>{`Nível ${c.level + 1} · ${careerLevelInfo(c.level + 1).icone} ${CAREER_TITLES[c.level]}`}</b> — recompensa de <b>{fmt(levelReward(c.level + 1).cash)}</b> e +{levelReward(c.level + 1).rep} de reputação{LEVEL_PERKS[c.level + 1] ? <>, além da habilidade <b>{LEVEL_PERKS[c.level + 1].nome}</b></> : null}.</p>
             </>
           )}
         </div>
@@ -69,6 +73,24 @@ export function CareerScreen({ st }: { st: GameState; dispatch: Dispatch<GameAct
           <div><small>FDS em 1º lugar</small><b>{c.stats.no1Weekends}</b></div>
           <div><small>Melhor reinado</small><b>{c.stats.bestNo1Streak} sem.</b></div>
         </div>
+      </section>
+
+      <section className="lvl-ladder" aria-label="Trilha de títulos">
+        {CAREER_BANDS.map((band, bi) => (
+          <div key={band.id} className={"lvl-band-col band-" + band.id}>
+            <span className="lvl-band-name">{band.nome}</span>
+            {CAREER_LEVELS.slice(bi * 4, bi * 4 + 4).map((lv, j) => {
+              const n = bi * 4 + j + 1;
+              const state = n < c.level ? "done" : n === c.level ? "now" : "locked";
+              return (
+                <div key={n} className={"lvl-step " + state} title={`Nível ${n}`}>
+                  <span className="lvl-step-i">{state === "locked" ? "🔒" : lv.icone}</span>
+                  <span className="lvl-step-t"><small>{`Nível ${n}`}</small><b>{lv.nome}</b></span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </section>
 
       <section className="perk-track">
@@ -153,7 +175,8 @@ export function LevelUpModal({ st, dispatch }: { st: GameState; dispatch: Dispat
         <div className="promo-burst" aria-hidden />
         <span className="gs-kicker">Subiu de nível!</span>
         <div className="levelup-ring"><LevelRing level={up.level} pct={1} size={110} /></div>
-        <h3>Agora você é <em>{CAREER_TITLES[up.level - 1]}</em></h3>
+        <h3>Agora você é <em>{`${careerLevelInfo(up.level).icone} ${CAREER_TITLES[up.level - 1]}`}</em></h3>
+        <span className={"lvl-band band-" + careerLevelInfo(up.level).band.id}>{`Faixa ${careerLevelInfo(up.level).band.nome}`}</span>
         {up.from != null && up.level - up.from > 1 && <p>Nível {up.from} → {up.level} de uma vez!</p>}
         <ul className="promo-list">{up.rewards.map((r, i) => <li key={i}>{r}</li>)}</ul>
         <div className="promo-actions">

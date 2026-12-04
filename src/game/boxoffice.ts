@@ -16,13 +16,13 @@ const HORROR_GENRES = new Set(["terror", "horror", "slasher"]);
  */
 const LEGS: Record<"family" | "pg13" | "r" | "horror", number[]> = {
   //          A+    A     A-    B+    B     B-    C+    C     C-    D+    D     D-    F
-  family:  [0.18, 0.22, 0.28, 0.38, 0.54, 0.60, 0.64, 0.67, 0.70, 0.72, 0.74, 0.76, 0.78],
-  pg13:    [0.20, 0.25, 0.32, 0.40, 0.48, 0.56, 0.61, 0.65, 0.68, 0.71, 0.73, 0.75, 0.78],
-  r:       [0.20, 0.25, 0.32, 0.38, 0.42, 0.47, 0.54, 0.63, 0.67, 0.70, 0.72, 0.75, 0.78],
-  horror:  [0.12, 0.20, 0.30, 0.36, 0.42, 0.48, 0.57, 0.64, 0.68, 0.71, 0.73, 0.75, 0.78],
+  family:  [0.16, 0.22, 0.30, 0.42, 0.66, 0.70, 0.73, 0.76, 0.79, 0.82, 0.84, 0.86, 0.88],
+  pg13:    [0.18, 0.25, 0.33, 0.44, 0.61, 0.65, 0.69, 0.73, 0.76, 0.79, 0.82, 0.85, 0.88],
+  r:       [0.18, 0.25, 0.33, 0.40, 0.45, 0.50, 0.56, 0.63, 0.67, 0.72, 0.77, 0.82, 0.87],
+  horror:  [0.10, 0.20, 0.32, 0.40, 0.46, 0.52, 0.57, 0.64, 0.68, 0.73, 0.78, 0.83, 0.88],
 };
 /** A partir de qual nota a recepção é considerada ruim para cada régua. */
-const POOR_FROM: Record<keyof typeof LEGS, number> = { family: 4, pg13: 4, r: 6, horror: 7 };
+const POOR_FROM: Record<keyof typeof LEGS, number> = { family: 4, pg13: 4, r: 7, horror: 7 };
 
 export function gradeIndex(grade: string) {
   const i = GRADES.indexOf(grade);
@@ -64,11 +64,53 @@ export function audienceDrivenDropFactor(opts: {
     const spend = Math.max(0, opts.spend || 0);
     const og = Math.max(0, opts.openingGlobal || 0);
     const hype = clamp(Math.max((spend - 150e6) / 250e6, (og - 120e6) / 250e6), 0, 1);
-    const target = 0.68 + (gi - POOR_FROM[table]) * 0.012; // B ≈ 68%, F ≈ 78%+
+    const target = 0.72 + (gi - POOR_FROM[table]) * 0.025; // B ≈ 72%, F ≈ 92%+
     d = d + (Math.max(d, target) - d) * hype;
   }
   if (opts.decemberSeason && !poor && gi <= 2 && (opts.critics ?? 0) >= 80) d -= 0.06; // férias de fim de ano
-  return clamp(d, 0.10, 0.82);
+  return clamp(d, 0.05, 0.95);
+}
+
+/**
+ * Faixas do 2º fim de semana:
+ * - Recepção boa: 5% a 58%. Abaixo de ~12% só em fenômeno de público, com
+ *   estreia pequena e sem concorrência.
+ * - Recepção ruim: 60% a 95%, variando com a nota do público, a crítica, a
+ *   decepção dos fãs e a concorrência.
+ */
+export function secondWeekendBand(d: number, cinemaScore: string, rating?: string, genreId?: string) {
+  const table = legsTable(rating, genreId);
+  const poor = gradeIndex(cinemaScore) >= POOR_FROM[table];
+  if (!poor) return clamp(d, 0.05, 0.58);
+  // Acima de ~78% a queda se aproxima de 95% aos poucos, para que B, C e F de
+  // um blockbuster rejeitado ainda sejam diferentes entre si.
+  if (d > 0.78) d = 0.78 + (1 - Math.exp(-(d - 0.78) / 0.17)) * 0.17;
+  return clamp(d, 0.60, 0.95);
+}
+
+/** Pressão da concorrência no 2º fim de semana (0 = livre, ~0.1+ = muito disputado). */
+export function secondWeekendPressure(ourUS: number, sameWeekUS: number[] = [], nextWeekUS: number[] = []) {
+  if (!(ourUS > 0)) return 0;
+  return nextWeekUS.reduce((a, c) => a + Math.min(1.5, c / ourUS) * 0.05, 0)
+    + sameWeekUS.reduce((a, c) => a + Math.min(1.5, c / ourUS) * 0.025, 0);
+}
+
+/** Ajustes finais do 2º fim de semana: crítica, concorrência e estreia pequena. */
+export function adjustSecondWeekend(d: number, opts: { cinemaScore: string; rating?: string; genreId?: string; critics: number; openingUS: number; pressure?: number }) {
+  const table = legsTable(opts.rating, opts.genreId);
+  const gi = gradeIndex(opts.cinemaScore);
+  const poor = gi >= POOR_FROM[table];
+  const pressure = opts.pressure;
+  if (poor) {
+    if (opts.critics < 40) d += 0.05; else if (opts.critics < 55) d += 0.02; else if (opts.critics >= 80) d -= 0.03;
+    if (pressure != null) d += Math.min(0.10, pressure);
+  } else {
+    if (opts.critics >= 90 && gi <= 1) d -= 0.03; else if (opts.critics < 50) d += 0.04;
+    if (pressure != null) d += pressure === 0 ? -0.03 : Math.min(0.08, pressure * 0.6);
+    // Estreias pequenas com público apaixonado seguram muito melhor.
+    if (gi <= 1 && opts.openingUS < 25e6) d -= 0.04;
+  }
+  return secondWeekendBand(d, opts.cinemaScore, opts.rating, opts.genreId);
 }
 
 /**
@@ -76,12 +118,24 @@ export function audienceDrivenDropFactor(opts: {
  * A+ (ou A com crítica altíssima). O público cresce nas semanas seguintes e o
  * filme fica meses em cartaz — US$ 50M podem virar US$ 500M no mundo.
  */
-export function isSleeperHit(opts: { genreId?: string; cinemaScore: string; critics: number; production: number; openingUS: number }) {
-  if (!HORROR_GENRES.has(opts.genreId || "")) return false;
-  if (opts.production > 80e6 || opts.openingUS > 45e6) return false;
-  if (opts.cinemaScore === "A+") return Math.random() < 0.75;
-  if (opts.cinemaScore === "A" && opts.critics >= 90) return Math.random() < 0.12;
-  return false;
+export function isSleeperHit(opts: { genreId?: string; cinemaScore: string; critics: number; production: number; openingUS: number; sequel?: boolean; decemberSeason?: boolean; pressure?: number }) {
+  // 1) Terror barato com estreia pequena (estilo "Obsessão").
+  if (HORROR_GENRES.has(opts.genreId || "") && opts.production <= 80e6 && opts.openingUS <= 45e6) {
+    if (opts.cinemaScore === "A+") return Math.random() < 0.75;
+    if (opts.cinemaScore === "A" && opts.critics >= 90) return Math.random() < 0.12;
+  }
+  // 2) Fenômeno de qualquer gênero e tamanho (estilo "Titanic"/"Avatar"): o
+  //    público é apaixonado, a crítica aplaude e o filme sobe no 3º fim de
+  //    semana. Raríssimo — o A+ já é difícil — e mais provável nas férias de fim
+  //    de ano ou sem concorrência forte.
+  if (opts.critics < 85 || opts.openingUS > 110e6) return false;
+  let chance = opts.cinemaScore === "A+" ? 0.30 : opts.cinemaScore === "A" && opts.critics >= 92 ? 0.025 : 0;
+  if (!chance) return false;
+  if (opts.decemberSeason) chance *= 1.6;
+  if (opts.pressure === 0) chance *= 1.3;
+  else if ((opts.pressure ?? 0) > 0.08) chance *= 0.5;
+  if (opts.sequel) chance *= 0.5;
+  return Math.random() < chance;
 }
 
 /**
@@ -112,24 +166,27 @@ export function weeklyDrop(opts: {
 }) {
   if (opts.sleeper) {
     const w = opts.weekend;
-    let drop = w === 2 ? -0.05 : w === 3 ? 0 : w === 4 ? 0.1 : w <= 10 ? 0.24 : 0.24 + 0.03 * (w - 10);
-    if (opts.region === "intl") drop = drop < 0 ? drop * 1.2 : drop * clamp(opts.intlLegs ?? 0.92, 0.75, 1);
+    // 2º FDS segura (5–7%), 3º FDS SOBE, depois cai devagar por meses.
+    let drop = w === 2 ? 0.06 : w === 3 ? -0.1 : w === 4 ? 0.03 : w === 5 ? 0.1 : w <= 10 ? 0.19 : 0.19 + 0.03 * (w - 10);
+    if (opts.region === "intl" && drop > 0) drop *= clamp(opts.intlLegs ?? 0.92, 0.75, 1);
     drop += saturationDrop(opts.cumGlobal || 0);
-    return clamp(drop, -0.15, 0.6);
+    return clamp(drop, -0.2, 0.6);
   }
-  const d2 = clamp(Number(opts.secondWeekendDrop) || 0.4, 0.08, 0.82);
+  const d2 = clamp(Number(opts.secondWeekendDrop) || 0.4, 0.05, 0.95);
   // Platô mínimo de 24%: mesmo filmes adorados perdem ~1/4 do público por
   // semana depois do início, o que limita multiplicadores a níveis reais (~3–4x).
   // Filmes rejeitados continuam afundando: o platô deles é bem mais alto.
-  const plateau = clamp(0.16 + d2 * 0.46, 0.24, 0.52);
+  // Do 3º fim de semana em diante: a queda converge para um platô que depende
+  // de quão bem o filme segurou o 2º FDS (22% para fenômenos, ~56% para fracassos).
+  const plateau = clamp(0.16 + d2 * 0.42, 0.22, 0.56);
   const k = Math.max(0, opts.weekend - 2);
   let drop = plateau + (d2 - plateau) * Math.pow(0.58, k);
   // Fim da janela: salas saem de cartaz, a queda volta a acelerar de leve.
   if (opts.weekend >= 8) drop += Math.min(0.12, 0.025 * (opts.weekend - 7));
-  drop = Math.min(drop, opts.weekend <= 2 ? 0.82 : 0.66);
+  drop = Math.min(drop, opts.weekend <= 2 ? 0.95 : opts.weekend === 3 ? 0.78 : 0.68);
   if (opts.region === "intl") drop *= clamp(opts.intlLegs ?? 0.92, 0.75, 1);
   drop += saturationDrop(opts.cumGlobal || 0);
-  return clamp(drop, 0.06, 0.85);
+  return clamp(drop, opts.weekend <= 2 ? 0.04 : 0.06, 0.95);
 }
 
 /**
@@ -260,7 +317,13 @@ export function computeOpening(opts: {
   distributionLevel?: number;
   /** Campanha internacional contratada. */
   intlCampaign?: boolean;
+  /** Nota do público no CinemaTrend (a mesma exibida no jogo). Guia as pernas. */
+  cinemaScore?: string;
+  /** Estreias da mesma data e da semana seguinte (US$ EUA), para a queda do 2º FDS. */
+  rivalsSameWeek?: number[];
+  rivalsNextWeek?: number[];
 }) {
+  const grade = opts.cinemaScore || cinemaLetter(opts.audience);
   const q = clamp(opts.quality / 100, 0, 1);
   const audienceQ = clamp(opts.audience / 100, 0, 1);
   const production = Math.max(8e6, opts.production);
@@ -305,7 +368,7 @@ export function computeOpening(opts: {
   const trendBoost = 0.94 + (opts.trendPct / 100) * 0.12;
   const seasonBoost = opts.inSeason ? 1.07 : 0.96;
   const decemberBoost = opts.decemberSeason ? 1.06 : 1;
-  const weakFamilySequel = opts.sequel && ["G", "PG", "PG-13"].includes(opts.rating || "") && ["B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F"].includes(cinemaLetter(opts.audience));
+  const weakFamilySequel = opts.sequel && ["G", "PG", "PG-13"].includes(opts.rating || "") && ["B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F"].includes(grade);
   const sequelBoost = opts.sequel ? (weakFamilySequel ? 0.88 : 1) : 1;
   const luck = rand(0.91, 1.09);
   // Fenômenos de baixo/médio orçamento são raros, mas possíveis: execução forte,
@@ -386,7 +449,7 @@ export function computeOpening(opts: {
   if (lowBudgetPhenomenon) baseDrop = clamp(baseDrop - 0.05, 0.10, 0.30);
   const dropFactor = audienceDrivenDropFactor({
     baseDrop,
-    cinemaScore: cinemaLetter(opts.audience),
+    cinemaScore: grade,
     rating: opts.rating,
     genreId: opts.genreId,
     openingGlobal: openingUS + openingUS * intlRatio,
@@ -401,8 +464,9 @@ export function computeOpening(opts: {
   const frontload = openingUS >= 170e6 ? 0.10 : openingUS >= 120e6 ? 0.07 : openingUS >= 80e6 ? 0.04 : 0;
   // Sequências são mais "front-loaded": os fãs correm na estreia.
   const sequelFront = opts.sequel ? 0.06 : 0;
-  const finalDrop = clamp(dropFactor + frontload + sequelFront, 0.08, 0.82);
-  const sleeper = isSleeperHit({ genreId: opts.genreId, cinemaScore: cinemaLetter(opts.audience), critics: opts.critics, production, openingUS });
+  const pressure = opts.rivalsSameWeek || opts.rivalsNextWeek ? secondWeekendPressure(openingUS, opts.rivalsSameWeek, opts.rivalsNextWeek) : undefined;
+  const finalDrop = adjustSecondWeekend(dropFactor + frontload + sequelFront, { cinemaScore: grade, rating: opts.rating, genreId: opts.genreId, critics: opts.critics, openingUS, pressure });
+  const sleeper = isSleeperHit({ genreId: opts.genreId, cinemaScore: grade, critics: opts.critics, production, openingUS, sequel: opts.sequel, decemberSeason: opts.decemberSeason, pressure });
   return { openingUS, openingIntl: openingUS * intlRatio, dropFactor: finalDrop, intlRatio, intlLegs: defaultIntlLegs(genre), sleeper };
 }
 

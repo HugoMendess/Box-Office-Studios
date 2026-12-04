@@ -335,3 +335,73 @@ export function MenuShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/**
+ * Subtelas do menu (Fundar estúdio, Configurações, Sobre, Sair) no mesmo
+ * padrão do menu inicial: no desktop, letreiro + conteúdo de apoio à esquerda
+ * e painel à direita; no mobile, cabeçalho compacto, conteúdo rolável e ação
+ * principal fixa no rodapé.
+ */
+export function MenuPage({
+  kicker, title, subtitle, icon, side, children, action, onBack, backLabel = "Voltar ao menu",
+}: {
+  kicker: string;
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  /** Conteúdo extra do lado esquerdo no desktop (no mobile vai para o topo do conteúdo). */
+  side?: ReactNode;
+  children: ReactNode;
+  /** Botão(ões) de ação principal — rodapé do painel / barra fixa no mobile. */
+  action?: ReactNode;
+  onBack: () => void;
+  backLabel?: string;
+}) {
+  const device = useDevice();
+  const head = (
+    <div className="mp-head">
+      {icon && <span className="mp-icon" aria-hidden>{icon}</span>}
+      <div>
+        <span className="mp-kicker">{kicker}</span>
+        <h2 className="mp-title">{title}</h2>
+        {subtitle && <p className="mp-sub">{subtitle}</p>}
+      </div>
+    </div>
+  );
+  if (device === "mobile") {
+    return (
+      <div className="mm mp mp-mobile">
+        <div className="menu-beams" aria-hidden><i /><i /></div>
+        <header className="mp-m-bar">
+          <button className="mp-back" onClick={onBack} aria-label={backLabel}>‹</button>
+          <span className="mp-m-brand">{title}</span>
+          <span className="mp-back-spacer" aria-hidden />
+        </header>
+        <main className="mp-m-body">
+          {head}
+          {side && <div className="mp-m-side">{side}</div>}
+          {children}
+        </main>
+        {action && <footer className="mp-m-action">{action}</footer>}
+      </div>
+    );
+  }
+  return (
+    <div className="mm mp mp-desktop">
+      <div className="menu-beams" aria-hidden><i /><i /></div>
+      <div className="mp-wrap">
+        <div className="mp-top">
+          <button className="mp-back-d" onClick={onBack}>‹ {backLabel}</button>
+        </div>
+        {head}
+        <div className={"mp-grid" + (side ? " has-side" : "")}>
+          {side && <aside className="mp-aside">{side}</aside>}
+          <section className="mp-panel" aria-label={title}>
+            <div className="mp-body">{children}</div>
+            {action && <div className="mp-foot">{action}</div>}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

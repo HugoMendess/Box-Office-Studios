@@ -38,7 +38,7 @@ import { downloadSaveTxt } from "@/game/txtdb";
 import { loadUISettings, localeForLanguage, t, type Language, type UISettings } from "@/game/ui";
 import type { GameAction, GameState, Person } from "@/game/types";
 import { STUDIO_RANKS as STUDIO_RANKS_P, famousRankNeeded, perks, rankIdx } from "@/game/progression";
-import { AchievementsBox, Avatar, HistoryTable, MenuShell, Opt, PageHead, Pager, Poster, Segmented, Stat, WeekBars, gradeTone, useDevice, usePaged } from "./bits";
+import { AchievementsBox, Avatar, HistoryTable, MenuPage, Opt, PageHead, Pager, Poster, Segmented, Stat, WeekBars, gradeTone, useDevice, usePaged } from "./bits";
 import { PersonDossier, PersonHeader } from "./PersonDossier";
 import { CAST_ROLE_TXT, TalentCard } from "./Casting";
 import { genreFit, predictFilm, scoreCandidates, sortCandidates } from "@/game/casting";
@@ -148,14 +148,18 @@ export function MainMenu({
         {logo}
         <p className="menu-subtitle">Construa o próximo grande império de Hollywood</p>
         <ul className="mm-d-feats">
-          <li>🎬 Produza filmes do roteiro à estreia</li>
-          <li>🌍 Dispute as bilheterias do mundo todo</li>
-          <li>🏆 Ganhe prêmios e quebre recordes</li>
-          <li>📈 Faça seu estúdio crescer na bolsa</li>
+          <li><span>🎬</span>Produza filmes do roteiro à estreia</li>
+          <li><span>🌍</span>Dispute as bilheterias do mundo todo</li>
+          <li><span>🏆</span>Ganhe prêmios e quebre recordes</li>
+          <li><span>📈</span>Faça seu estúdio crescer na bolsa</li>
         </ul>
         {summary}
       </section>
       <nav className="mm-d-menu" aria-label="Menu principal">
+        <div className="mm-d-head">
+          <span className="mp-kicker">Menu principal</span>
+          <b>{save ? "Bem-vindo de volta" : "Pronto para estrear?"}</b>
+        </div>
         {items.map((i, idx) => (
           <button key={i.id} className={"mm-d-item" + (idx === focus ? " focus" : "") + (i.tone ? " " + i.tone : "")} onMouseEnter={() => setFocus(idx)} onFocus={() => setFocus(idx)} onClick={i.run}>
             <span className="i">{i.icon}</span>
@@ -171,89 +175,124 @@ export function MainMenu({
 }
 
 export function SettingsScreen({ settings, onChange, onBack }: { settings: UISettings; onChange: (s: UISettings) => void; onBack: () => void }) {
+  const L = settings.language;
+  const themes = [
+    { id: "black" as const, icon: "🌙", label: t(L, "blackTheme", "Tema Black"), sub: "Sala de cinema escura" },
+    { id: "light" as const, icon: "☀️", label: t(L, "lightTheme", "Tema Claro"), sub: "Visual claro para o dia" },
+  ];
+  const langs = [
+    { id: "pt-BR" as const, flag: "PT", label: "Português (Brasil)" },
+    { id: "en" as const, flag: "EN", label: "English" },
+    { id: "es" as const, flag: "ES", label: "Español" },
+  ];
   return (
-    <MenuShell>
-      <div className="card menu-card" style={{ textAlign: "left" }}>
-        <h2 style={{ color: "var(--gold)", textAlign: "center" }}>⚙️ {t(settings.language, "settings", "Configurações")}</h2>
-        <label>Tema</label>
-        <div className="opts">
-          <Opt sel={settings.theme === "black"} onClick={() => onChange({ ...settings, theme: "black" })}>⬛ {t(settings.language, "blackTheme", "Tema Black")}</Opt>
-          <Opt sel={settings.theme === "light"} onClick={() => onChange({ ...settings, theme: "light" })}>☀️ {t(settings.language, "lightTheme", "Tema Claro")}</Opt>
+    <MenuPage
+      kicker="Menu"
+      icon="⚙️"
+      title={t(L, "settings", "Configurações")}
+      subtitle="Escolha o visual e o idioma do jogo."
+      onBack={onBack}
+      action={<button className="mp-primary" onClick={onBack}>✓ {t(L, "save", "Salvar configurações")}</button>}
+    >
+      <div className="mp-cols">
+      <div className="mp-section">
+        <span className="mp-label">Tema</span>
+        <div className="mp-theme-grid">
+          {themes.map((th) => (
+            <button key={th.id} className={"mp-theme" + (settings.theme === th.id ? " sel" : "")} onClick={() => onChange({ ...settings, theme: th.id })} aria-pressed={settings.theme === th.id}>
+              <span className={"mp-swatch " + th.id} aria-hidden><i /><i /><i /></span>
+              <b>{th.icon} {th.label}</b>
+              <small>{th.sub}</small>
+            </button>
+          ))}
         </div>
-        <label>{t(settings.language, "language", "Idioma")}</label>
-        <div className="opts">
-          <Opt sel={settings.language === "pt-BR"} onClick={() => onChange({ ...settings, language: "pt-BR" })}>🇧🇷 Português Brasil</Opt>
-          <Opt sel={settings.language === "en"} onClick={() => onChange({ ...settings, language: "en" })}>🇺🇸 English</Opt>
-          <Opt sel={settings.language === "es"} onClick={() => onChange({ ...settings, language: "es" })}>🇪🇸 Español</Opt>
-        </div>
-        <p style={{ color: "var(--sub)", fontSize: ".75rem", lineHeight: 1.6 }}>A preferência fica salva neste dispositivo e também prepara o idioma da interface para as próximas telas.</p>
-        <button className="launch" onClick={onBack}>✓ {t(settings.language, "save", "Salvar configurações")}</button>
       </div>
-    </MenuShell>
+      <div className="mp-section">
+        <span className="mp-label">{t(L, "language", "Idioma")}</span>
+        <div className="mp-list">
+          {langs.map((lg) => (
+            <button key={lg.id} className={"mp-row" + (settings.language === lg.id ? " sel" : "")} onClick={() => onChange({ ...settings, language: lg.id })} aria-pressed={settings.language === lg.id}>
+              <span className="mp-row-i mp-lang">{lg.flag}</span>
+              <b>{lg.label}</b>
+              <span className="mp-check" aria-hidden>{settings.language === lg.id ? "✓" : ""}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      </div>
+      <p className="mp-note">A preferência fica salva neste dispositivo.</p>
+    </MenuPage>
   );
 }
 
 export function AboutScreen({ onBack, state }: { onBack: () => void; state: GameState | null }) {
+  const feats = [
+    ["🎬", "Produza filmes do roteiro à estreia"],
+    ["🌍", "Dispute as bilheterias do mundo todo"],
+    ["🏆", "Ganhe prêmios e quebre recordes"],
+    ["📈", "Faça seu estúdio crescer na bolsa"],
+  ];
   return (
-    <MenuShell>
-      <div className="card menu-card" style={{ textAlign: "left" }}>
-        <h2 style={{ color: "var(--gold)", textAlign: "center" }}>ℹ️ Sobre o Jogo</h2>
-        <p style={{ color: "var(--txt)", lineHeight: 1.8, fontSize: ".9rem" }}>
-          Box Office Studios é um simulador de gestão de estúdio de cinema: você escolhe gêneros, contrata roteiristas,
-          diretores e elenco, define marketing e lança filmes contra rivais em um mercado com temporadas e tendências.
-        </p>
-        <div className="tierbox" style={{ marginTop: 16, textAlign: "center" }}>
-          <div style={{ fontSize: ".72rem", color: "var(--sub)", textTransform: "uppercase", letterSpacing: "1px" }}>
-            Desenvolvido por
-          </div>
-          <div
-            style={{
-              fontFamily: "'Playfair Display',serif",
-              fontSize: "1.15rem",
-              color: "var(--gold)",
-              fontWeight: 800,
-              marginTop: 4,
-            }}
-          >
-            {AUTHOR.name}
-          </div>
-          <div className="about-links">
-            <a href={AUTHOR.linkedin} target="_blank" rel="noreferrer">
-              LinkedIn
-            </a>
-            <a href={AUTHOR.github} target="_blank" rel="noreferrer">
-              GitHub
-            </a>
-          </div>
-        </div>
-        {state && (
-          <button className="ghost" style={{ width: "100%", marginTop: 12 }} onClick={() => downloadSaveTxt(state)}>
-            💾 Exportar save (.txt)
-          </button>
-        )}
-        <button className="launch" style={{ marginTop: 12 }} onClick={onBack}>
-          ← Voltar ao Menu
-        </button>
+    <MenuPage
+      kicker="Menu"
+      icon="ℹ️"
+      title="Sobre o Jogo"
+      subtitle="Simulador de gestão de estúdio de cinema."
+      onBack={onBack}
+      action={<button className="mp-primary" onClick={onBack}>← Voltar ao Menu</button>}
+    >
+      <div className="mp-cols">
+      <div className="mp-section">
+      <p className="mp-text">
+        Box Office Studios é um simulador de gestão de estúdio de cinema: você escolhe gêneros, contrata roteiristas,
+        diretores e elenco, define marketing e lança filmes contra rivais em um mercado com temporadas e tendências.
+      </p>
+      <ul className="mp-feats">
+        {feats.map(([i, txt]) => <li key={txt}><span>{i}</span>{txt}</li>)}
+      </ul>
       </div>
-    </MenuShell>
+      <div className="mp-section">
+      <div className="mp-author">
+        <small>Desenvolvido por</small>
+        <b>{AUTHOR.name}</b>
+        <div className="about-links">
+          <a href={AUTHOR.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
+          <a href={AUTHOR.github} target="_blank" rel="noreferrer">GitHub</a>
+        </div>
+      </div>
+      {state && (
+        <button className="mp-row" onClick={() => downloadSaveTxt(state)}>
+          <span className="mp-row-i">💾</span><b>Exportar save (.txt)</b><span className="mp-check" aria-hidden>›</span>
+        </button>
+      )}
+      </div>
+      </div>
+    </MenuPage>
   );
 }
 
 export function ExitScreen({ onBack }: { onBack: () => void }) {
   return (
-    <MenuShell>
-      <div className="card menu-card" style={{ textAlign: "center" }}>
-        <h2 style={{ color: "var(--gold)" }}>👋 Até a próxima!</h2>
-        <p style={{ color: "var(--sub)", lineHeight: 1.8 }}>
-          Obrigado por jogar Box Office Studios. Seu progresso já está salvo automaticamente.
-        </p>
-        <button className="ghost" style={{ marginTop: 12 }} onClick={onBack}>
-          ← Voltar ao Menu
-        </button>
-      </div>
-    </MenuShell>
+    <MenuPage
+      kicker="Até logo"
+      icon="👋"
+      title="Até a próxima!"
+      subtitle="Obrigado por jogar Box Office Studios."
+      onBack={onBack}
+      action={<button className="mp-primary" onClick={onBack}>← Voltar ao Menu</button>}
+    >
+      <p className="mp-text">Seu progresso já está salvo automaticamente neste dispositivo. Quando voltar, é só escolher Continuar Jogo.</p>
+    </MenuPage>
   );
 }
+
+const DIFFICULTY: { max: number; label: string; tone: string; desc: string }[] = [
+  { max: 100e6, label: "Difícil", tone: "hard", desc: "Pouco fôlego: um fracasso pode quebrar o estúdio." },
+  { max: 250e6, label: "Normal", tone: "normal", desc: "Equilíbrio entre risco e espaço para crescer." },
+  { max: 500e6, label: "Fácil", tone: "easy", desc: "Margem para errar e apostar em projetos maiores." },
+  { max: Infinity, label: "Sandbox", tone: "sandbox", desc: "Dinheiro de sobra para experimentar à vontade." },
+];
+const difficultyOf = (b: number) => DIFFICULTY.find((d) => b <= d.max) || DIFFICULTY[1];
 
 export function StartScreen({
   dispatch,
@@ -269,59 +308,90 @@ export function StartScreen({
   const [budget, setBudget] = useState(BUDGET_TIERS[1]);
   const [startYear, setStartYear] = useState(String(new Date().getFullYear()));
   const [starting, setStarting] = useState(false);
-  return (
-    <div className="menu-stage">
-      <div className="menu-beams" aria-hidden><i /><i /></div>
-      <div className="wrap menu-wrap">
-      <div className="card startbox" style={{ textAlign: "left" }}>
-        <button className="ghost" onClick={onBack} style={{ marginBottom: 14 }}>
-          ← Voltar ao Menu
-        </button>
-        <span className="gs-kicker" style={{ display: "block", textAlign: "center" }}>Novo jogo</span>
-        <h1 style={{ textAlign: "center" }}>Funde seu estúdio</h1>
-        <p style={{ color: "var(--sub)", textAlign: "center", marginTop: 0 }}>Comece como uma garagem independente e chegue ao topo de Hollywood.</p>
-        <div className="start-preview" aria-hidden>
-          <div className="start-preview-mark">{icon}</div>
-          <div><b>{name.trim() || "Seu estúdio"}</b><small>🎞️ Garagem · {startYear || "—"} · {fmt(budget)} em caixa</small></div>
+  const diff = difficultyOf(budget);
+  const ready = !!name.trim();
+  const found = () => {
+    if (!ready) return;
+    setStarting(true);
+    dispatch({ type: "START", name: name.trim(), icon, budget, startYear: Math.max(1970, Math.min(2100, Number(startYear) || 1970)) });
+    window.setTimeout(() => onStart(), 850);
+  };
+  const preview = (
+    <>
+    <div className="sf-card" aria-live="polite">
+      <div className="sf-mark">{icon}</div>
+      <div className="sf-copy">
+        <small>Seu estúdio</small>
+        <b>{name.trim() || "Nome do estúdio"}</b>
+        <div className="sf-tags">
+          <span>🎞️ Garagem</span>
+          <span>{`📅 ${startYear || "—"}`}</span>
+          <span>{`💰 ${fmt(budget)}`}</span>
+          <span className={"sf-diff " + diff.tone}>{diff.label}</span>
         </div>
-        <label>Nome do estúdio</label>
-        <input type="text" maxLength={24} placeholder="Nome do seu estúdio" value={name} onChange={(e) => setName(e.target.value)} />
-        <label>Ano inicial da simulação</label>
-        <input type="text" inputMode="numeric" pattern="[0-9]*" value={startYear} onChange={(e) => setStartYear(e.target.value.replace(/\D/g, "").slice(0, 4))} onBlur={() => { const y = Number(startYear); if (!y || y < 1970) setStartYear("1970"); else if (y > 2100) setStartYear("2100"); }} />
-        <small style={{ color: "var(--sub)" }}>O calendário do jogo começa nesse ano; lançamentos acontecem sempre às quintas-feiras.</small>
-        <label>Ícone do estúdio</label>
-        <div className="iconpick">
-          {STUDIO_ICONS.map((ic) => (
-            <Opt key={ic} sel={ic === icon} onClick={() => setIcon(ic)}>
-              {ic}
-            </Opt>
-          ))}
-        </div>
-        <label>Orçamento inicial</label>
-        <div className="budtier">
-          {BUDGET_TIERS.map((b) => (
-            <Opt key={b} sel={b === budget} onClick={() => setBudget(b)}>
-              <b>{fmt(b)}</b>
-              <small>{b <= 100e6 ? "Difícil" : b <= 250e6 ? "Normal" : b <= 500e6 ? "Fácil" : "Sandbox"}</small>
-            </Opt>
-          ))}
-        </div>
-        <button
-          className="launch"
-          disabled={!name.trim()}
-          onClick={() => {
-            if (!name.trim()) return;
-            setStarting(true);
-            dispatch({ type: "START", name: name.trim(), icon, budget, startYear: Math.max(1970, Math.min(2100, Number(startYear) || 1970)) });
-            window.setTimeout(() => onStart(), 850);
-          }}
-        >
-          Fundar Estúdio
-        </button>
-        {starting && <LoadingOverlay label="Fundando seu estúdio..." />}
-      </div>
       </div>
     </div>
+    <div className="sf-guide">
+      <b>Como você começa</b>
+      <ul>
+        <li><span>🎞️</span><span>Rank Garagem: estúdio independente, com acesso a talentos menos famosos.</span></li>
+        <li><span>💰</span><span>{`${fmt(budget)} em caixa. ${diff.desc}`}</span></li>
+        <li><span>📅</span><span>{`Calendário a partir de ${startYear || "—"}.`}</span></li>
+        <li><span>🏆</span><span>Faça sucessos para subir de rank, desbloquear estrelas e instalações.</span></li>
+      </ul>
+    </div>
+    </>
+  );
+  return (
+    <MenuPage
+      kicker="Novo jogo"
+      icon="🎬"
+      title="Funde seu estúdio"
+      subtitle="Comece como uma garagem independente e chegue ao topo de Hollywood."
+      onBack={onBack}
+      side={preview}
+      action={
+        <button className="mp-primary" disabled={!ready} onClick={found}>
+          {ready ? "🎬 Fundar Estúdio" : "Dê um nome ao estúdio"}
+        </button>
+      }
+    >
+      <form className="sf-form" onSubmit={(e) => { e.preventDefault(); found(); }}>
+        <div className="mp-section">
+          <label className="mp-label" htmlFor="sf-name">Nome do estúdio</label>
+          <input id="sf-name" type="text" maxLength={24} placeholder="Ex.: Aurora Pictures" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" enterKeyHint="done" />
+        </div>
+        <div className="mp-section">
+          <span className="mp-label">Ícone</span>
+          <div className="sf-icons">
+            {STUDIO_ICONS.map((ic) => (
+              <button type="button" key={ic} className={"sf-icon" + (ic === icon ? " sel" : "")} onClick={() => setIcon(ic)} aria-pressed={ic === icon}>{ic}</button>
+            ))}
+          </div>
+        </div>
+        <div className="mp-section">
+          <span className="mp-label">Orçamento inicial</span>
+          <div className="sf-budgets">
+            {BUDGET_TIERS.map((b) => {
+              const d = difficultyOf(b);
+              return (
+                <button type="button" key={b} className={"sf-budget " + d.tone + (b === budget ? " sel" : "")} onClick={() => setBudget(b)} aria-pressed={b === budget}>
+                  <b>{fmt(b)}</b>
+                  <small>{d.label}</small>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mp-note">{diff.desc}</p>
+        </div>
+        <div className="mp-section">
+          <label className="mp-label" htmlFor="sf-year">Ano inicial</label>
+          <input id="sf-year" type="text" inputMode="numeric" pattern="[0-9]*" value={startYear} onChange={(e) => setStartYear(e.target.value.replace(/\D/g, "").slice(0, 4))} onBlur={() => { const y = Number(startYear); if (!y || y < 1970) setStartYear("1970"); else if (y > 2100) setStartYear("2100"); }} />
+          <p className="mp-note">O calendário começa nesse ano; os lançamentos acontecem sempre às quintas-feiras.</p>
+        </div>
+      </form>
+      {starting && <LoadingOverlay label="Fundando seu estúdio..." />}
+    </MenuPage>
   );
 }
 

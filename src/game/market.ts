@@ -1,5 +1,5 @@
 import { BASE_GENRE_TRENDS, DURATIONS, G, POPCORN, PRESTIGE, RATINGS, RIVAL_FRANCHISES, RIVAL_TITLES, STUDIOS, TIERS } from "./constants";
-import { audienceDrivenDropFactor, autoStreamBid, blurayFromTheatrical, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, rescaleOpeningSeries, vodFromTheatrical, weeklyDrop } from "./boxoffice";
+import { audienceDrivenDropFactor, secondWeekendBand, autoStreamBid, blurayFromTheatrical, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, rescaleOpeningSeries, vodFromTheatrical, weeklyDrop } from "./boxoffice";
 import {
   budgetTier,
   cinemaLetter,
@@ -15,6 +15,7 @@ import {
   releaseDate, marketEra, saturationScale, genreCostFactor } from "./helpers";
 import { creditBoxOffice, marketAsHistory } from "./studios";
 import { openingSurprise, rivalStockShock } from "./stocks";
+import { pushNews } from "./news";
 import type { Auction, GameState, MarketFilm } from "./types";
 
 export type CatalogFilm = {
@@ -287,7 +288,15 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
   week = spaced.week;
   const releaseWeekForSeason = week;
   const inSeason = isInSeason(genreObj.id, releaseWeekForSeason, year);
+  // Nota do público exibida no CinemaTrend — a mesma que define as pernas.
+  const trendAudience = Math.round(clamp((st.genreTrends[genreObj.id] || 50) * 0.58 + (scores.critics + scores.audience) / 2 * 0.42 + rand(-2, 2), 20, 98));
+  const rivalCinema = cinemaLetter(trendAudience);
+  const nextY = week >= 52 ? year + 1 : year, nextW = week >= 52 ? 1 : week + 1;
+  const openingsAt = (y: number, w: number) => st.marketFilms.filter((f) => f.releaseYear === y && f.releaseWeek === w).map((f) => Number(f.openingUS || f.weeklyUS?.[0] || 0));
   const opening = computeOpening({
+    cinemaScore: rivalCinema,
+    rivalsSameWeek: openingsAt(year, week),
+    rivalsNextWeek: openingsAt(nextY, nextW),
     production: budget,
     quality: (scores.critics + scores.audience) / 2,
     critics: scores.critics,
@@ -337,7 +346,6 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
   const theatricalUS = weeklyUS.reduce((a, b) => a + b, 0);
   const theatricalIntl = weeklyIntl.reduce((a, b) => a + b, 0);
   const quality = (scores.critics + scores.audience) / 2;
-  const trendAudience = Math.round(clamp((st.genreTrends[genreObj.id] || 50) * 0.58 + quality * 0.42 + rand(-2, 2), 20, 98));
   return {
     id: "m" + Math.random().toString(36).slice(2, 9),
     titulo: title, title,
@@ -347,7 +355,7 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
     duration: ov?.duration || pick(DURATIONS), rating,
     filmBudget: budget * costFactor, marketing: marketing * costFactor,
     critics: scores.critics, audience: trendAudience,
-    cinemaScore: cinemaLetter(trendAudience), tomato: tomatoLabel(scores.critics),
+    cinemaScore: rivalCinema, tomato: tomatoLabel(scores.critics),
     releaseYear: year, releaseWeek: week,
     stage: kind, weekInStage: weeksIn, cinemaWeeksTotal: 12,
     dropFactor: opening.dropFactor, sleeper: opening.sleeper || undefined, intlMult: opening.intlRatio, intlLegs: opening.intlLegs,
@@ -470,7 +478,7 @@ export function processMarket(st: GameState) {
           // guardado no filme; a curva semana a semana sai de weeklyDrop().
           const baseDrop = clamp(0.40 - (f.critics / 100) * 0.075 - (f.audience / 100) * 0.065, 0.22, 0.48);
           const decemberSeason = (f.releaseWeek || 0) >= 49;
-          f.dropFactor = audienceDrivenDropFactor({
+          f.dropFactor = secondWeekendBand(audienceDrivenDropFactor({
             baseDrop: decemberSeason && f.critics >= 80 && f.audience >= 80 ? Math.max(0.10, Math.min(0.19, baseDrop - 0.09)) : baseDrop,
             cinemaScore: f.cinemaScore,
             rating: f.rating,
@@ -478,13 +486,18 @@ export function processMarket(st: GameState) {
             openingGlobal: f.weeklyGlobal[0] || f.opening,
             decemberSeason,
             spend: Number(f.filmBudget || 0) + Number(f.marketing || 0),
-          });
+          }), f.cinemaScore, f.rating, f.genreId);
         }
         const weekend = f.weeklyUS.length + 1;
         const legs = f.intlLegs ?? defaultIntlLegs(f.genreId);
         const cumGlobal = Number(f.theatrical || 0) / saturationScale(st);
         let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: f.dropFactor, weekend, region: "us", cumGlobal, sleeper: f.sleeper })) * rand(0.95, 1.04);
         let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: f.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: f.sleeper })) * rand(0.95, 1.04);
+        if (f.sleeper && weekend === 3 && us > prevU) {
+          pushNews(st, { id: `sleeper-${f.id}`, cat: "estreias", studio: f.studioNome, filmId: f.id, tone: "up", weight: 8,
+            headline: `Fenômeno: "${f.titulo}" sobe ${Math.round((us / prevU - 1) * 100)}% no terceiro fim de semana`,
+            body: `Com nota ${f.cinemaScore} no CinemaTrend e crítica de ${f.critics}%, o filme da ${f.studioNome} ganha público a cada semana em vez de perder. Analistas já falam em um dos maiores sucessos do ano e em meses de cartaz.` });
+        }
         const remainingGlobal = Math.max(0, 3.5e9 - (f.theatrical || 0));
         const remainingUS = Math.max(0, 1.5e9 - (f.theatricalUS || 0));
         const nextGlobal = us + intl;

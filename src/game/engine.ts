@@ -1,4 +1,4 @@
-import { blurayFromTheatrical, competitionDrag, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, legsMultiplier, studioCut, vodFromTheatrical, weeklyDrop } from "./boxoffice";
+import { blurayFromTheatrical, competitionDrag, secondWeekendBand, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, legsMultiplier, studioCut, vodFromTheatrical, weeklyDrop } from "./boxoffice";
 import {
   BASE_GENRE_TRENDS,
   EVENT_GENRES,
@@ -772,6 +772,14 @@ export function autoStreamDeal(st: GameState, r: ActiveRelease) {
 }
 
 /** Filmes que disputam o público na data: mesma semana + 2º fim de semana da semana anterior. */
+/** Estreias (US$ EUA) da mesma data e da semana seguinte — pressão sobre o 2º fim de semana. */
+export function secondWeekendRivals(st: GameState, year: number, week: number, excludeId?: string) {
+  const ny = week >= 52 ? year + 1 : year, nw = week >= 52 ? 1 : week + 1;
+  const same = releaseCompetition(st, year, week, excludeId).sameWeek.filter((c) => !c.mine).map((c) => c.openingUS);
+  const next = releaseCompetition(st, ny, nw, excludeId).sameWeek.filter((c) => !c.mine).map((c) => c.openingUS);
+  return { rivalsSameWeek: same, rivalsNextWeek: next };
+}
+
 export function releaseCompetition(st: GameState, year: number, week: number, excludeId?: string) {
   const sameWeek: { id: string; titulo: string; studioNome: string; genreId: string; openingUS: number; mine: boolean }[] = [];
   const holdovers: typeof sameWeek = [];
@@ -813,6 +821,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   const reach = perks(st).reach;
   const perkBonus = 1 + careerPerks(st).openingBonus;
   const samples: { us: number; global: number; intl: number; drop: number; legs: number; drag: number }[] = [];
+  const swRivals = secondWeekendRivals(st, year, week, p.id);
   for (let i = 0; i < samplesN; i++) {
     const o = computeOpening({
       production: productionValue, quality, critics: reviews.critics, audience: reviews.audience,
@@ -820,10 +829,10 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
       trendPct: st.genreTrends[p.genre] || 50, inSeason, sequel: p.sequel,
       eventMult: vfxLift, distributionLevel: facilityLevel(st, "distribution"),
       intlCampaign: (p.marketingSelections || []).includes("international"), tier, genreId: p.genre, rating: p.rating,
-      decemberSeason: zone.nome === "Natal", studioMaturity: maturity,
+      decemberSeason: zone.nome === "Natal", studioMaturity: maturity, cinemaScore: reviews.cinema, ...swRivals,
     });
     const dis = franchiseDisappointment(st, p, reviews);
-    if (dis.d > 0) { o.openingUS *= dis.openMult; o.openingIntl *= dis.openMult; o.dropFactor = clamp(o.dropFactor + dis.dropAdd, 0.08, 0.82); o.sleeper = false; }
+    if (dis.d > 0) { o.openingUS *= dis.openMult; o.openingIntl *= dis.openMult; o.dropFactor = secondWeekendBand(o.dropFactor + dis.dropAdd, reviews.cinema, p.rating, p.genre); o.sleeper = false; }
     const rawUS = o.openingUS * sequelLift * reach * perkBonus;
     let us = compressOpening(rawUS, false, marketEra(st));
     const anchorK = franchiseAnchor(st, p, us, reviews).k;
@@ -1133,11 +1142,13 @@ function activateScheduledReleases(st: GameState) {
       // Christmas is the final month of the game's 52-week calendar (weeks 49–52).
       // Pass the actual December window to the opening and word-of-mouth model.
       decemberSeason: zone.nome === "Natal",
+      cinemaScore: reviews.cinema,
+      ...secondWeekendRivals(st, p.releaseYear, p.releaseWeek, p.id),
       studioMaturity: Math.min(1, 0.68 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.045 + st.rep * 0.0015),
     });
     {
       const dis = franchiseDisappointment(st, p, reviews);
-      if (dis.d > 0) opening = { ...opening, openingUS: opening.openingUS * dis.openMult, openingIntl: opening.openingIntl * dis.openMult, dropFactor: clamp(opening.dropFactor + dis.dropAdd, 0.08, 0.82), sleeper: false };
+      if (dis.d > 0) opening = { ...opening, openingUS: opening.openingUS * dis.openMult, openingIntl: opening.openingIntl * dis.openMult, dropFactor: secondWeekendBand(opening.dropFactor + dis.dropAdd, reviews.cinema, p.rating, p.genre), sleeper: false };
     }
     // Alcance de distribuição: estúdios pequenos conseguem menos salas.
     const reach = perks(st).reach;
@@ -1349,10 +1360,11 @@ function processReleases(st: GameState) {
         const cumGlobal = Number(r.theatricalGlobal || r.theatrical || 0) / saturationScale(st);
         let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "us", cumGlobal, sleeper: r.sleeper })) * rand(0.95, 1.04);
         let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: r.sleeper })) * rand(0.95, 1.04);
-        if (r.sleeper && weekend === 3) {
-          pushNews(st, { id: `sleeper-${r.id}`, cat: "estreias", studio: st.studio, filmId: r.id, tone: "up", weight: 8,
-            headline: `Fenômeno do boca a boca: "${r.titulo}" cresce pela segunda semana seguida`,
-            body: `Com nota ${r.cinemaScore} no CinemaTrend, o terror de estreia modesta (${fmtMoney(r.openingUS || r.weeklyUS[0] || 0)} nos EUA) ganha salas e público a cada fim de semana. Analistas já falam em um dos maiores sucessos do ano.` });
+        if (r.sleeper && weekend === 3 && us > prevU) {
+          const growth = Math.round((us / prevU - 1) * 100);
+          pushNews(st, { id: `sleeper-${r.id}`, cat: "estreias", studio: st.studio, filmId: r.id, tone: "up", weight: 9,
+            headline: `Fenômeno: "${r.titulo}" sobe ${growth}% no terceiro fim de semana`,
+            body: `Com nota ${r.cinemaScore} no CinemaTrend e crítica de ${r.critics}%, o filme da ${st.studio} ganha público a cada semana em vez de perder. Analistas já falam em um dos maiores sucessos do ano e em meses de cartaz.` });
         }
         let global = us + intl;
         // Não aplicar teto rígido por semana: isso zerava artificialmente a

@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type Dispatch, type ReactNode } from "react";
 import {
   Building2,
   CalendarDays,
@@ -29,7 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { G } from "@/game/constants";
-import { CAREER_TITLES, xpToNext } from "@/game/career";
+import { CAREER_TITLES, careerLevelInfo, xpToNext } from "@/game/career";
 import { RANK_PERKS, STUDIO_RANKS, studioProgress, unlocksAt } from "@/game/progression";
 import { fmt, gameDateLabel, genreById, seasonGenres, zoneOf } from "@/game/helpers";
 import type { GameAction, GameState } from "@/game/types";
@@ -115,9 +115,13 @@ export function Sidebar({ st, dispatch, onMenu, open, onClose }: { st: GameState
           <button className="gs-icon-btn gs-only-mobile" onClick={onClose} aria-label="Fechar menu"><X size={18} /></button>
         </div>
         {st.career && (
-          <button className="gs-level" onClick={() => go("career")} title="Carreira do produtor">
-            <span className="gs-level-num">{st.career.level}</span>
+          <button className={"gs-level band-" + careerLevelInfo(st.career.level).band.id} onClick={() => go("career")} title="Carreira do produtor">
+            <span className="gs-level-medal">
+              <span className="gs-level-icon">{careerLevelInfo(st.career.level).icone}</span>
+              <span className="gs-level-num">{st.career.level}</span>
+            </span>
             <span className="gs-level-copy">
+              <small>{`Nível ${st.career.level} · ${careerLevelInfo(st.career.level).band.nome}`}</small>
               <b>{CAREER_TITLES[st.career.level - 1]}</b>
               <span className="gs-level-bar"><i style={{ width: (st.career.level >= CAREER_TITLES.length ? 100 : (st.career.xp / xpToNext(st.career.level)) * 100) + "%" }} /></span>
             </span>
@@ -169,12 +173,20 @@ export function MobileTabBar({ st, dispatch, onMore }: { st: GameState; dispatch
   const items = MOBILE_PRIMARY.map((v) => all.find((x) => x.view === v)!).filter(Boolean);
   return (
     <nav className="gs-tabbar" aria-label="Navegação rápida">
-      {items.map((it) => (
-        <button key={it.view} className={isActive(st, it.view) ? "active" : ""} onClick={() => { dispatch({ type: "SET_VIEW", view: it.view }); window.scrollTo({ top: 0 }); }}>
-          {it.icon}
-          <span>{it.label}</span>
-          {it.badge ? <i className="gs-dot" /> : null}
-        </button>
+      {items.map((it, i) => (
+        <Fragment key={it.view}>
+          {i === 2 && (
+            <button className="gs-tab-play" onClick={() => dispatch({ type: "ADV_WEEK", n: 1 })} aria-label="Avançar para a próxima semana">
+              <span className="gs-tab-play-btn"><Play size={20} fill="currentColor" /></span>
+              <span>Sem. {st.week}</span>
+            </button>
+          )}
+          <button className={isActive(st, it.view) ? "active" : ""} onClick={() => { dispatch({ type: "SET_VIEW", view: it.view }); window.scrollTo({ top: 0 }); }}>
+            {it.icon}
+            <span>{it.label}</span>
+            {it.badge ? <i className="gs-dot" /> : null}
+          </button>
+        </Fragment>
       ))}
       <button onClick={onMore}><Menu size={18} /><span>Mais</span></button>
     </nav>
@@ -404,7 +416,6 @@ export function GameShell({ st, dispatch, onMenu, children }: { st: GameState; d
         <Ticker st={st} />
         <main className="gs-content">{children}</main>
       </div>
-      <PlayFab st={st} dispatch={dispatch} />
       <MobileTabBar st={st} dispatch={dispatch} onMore={() => setNavOpen(true)} />
     </div>
   );

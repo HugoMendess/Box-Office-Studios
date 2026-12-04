@@ -12,12 +12,51 @@ export type Tier = "bronze" | "prata" | "ouro" | "lenda";
 export const TIER_XP: Record<Tier, number> = { bronze: 120, prata: 300, ouro: 700, lenda: 1600 };
 export const TIER_LABEL: Record<Tier, string> = { bronze: "Bronze", prata: "Prata", ouro: "Ouro", lenda: "Lenda" };
 
-export const CAREER_TITLES = [
-  "Estagiário de Produção", "Assistente de Produção", "Coordenador de Produção", "Produtor Associado", "Produtor",
-  "Produtor Criativo", "Produtor Executivo", "Diretor de Estúdio", "Chefe de Desenvolvimento", "Executivo de Hollywood",
-  "Vice-Presidente de Produção", "Presidente de Produção", "Chairman", "Visionário", "Mago das Bilheterias",
-  "Fazedor de Blockbusters", "Rei das Franquias", "Ícone da Indústria", "Mito do Cinema", "Lenda de Hollywood",
+export type CareerBand = { id: "bronze" | "prata" | "ouro" | "platina" | "lenda"; nome: string };
+export const CAREER_BANDS: CareerBand[] = [
+  { id: "bronze", nome: "Bronze" },
+  { id: "prata", nome: "Prata" },
+  { id: "ouro", nome: "Ouro" },
+  { id: "platina", nome: "Platina" },
+  { id: "lenda", nome: "Lenda" },
 ];
+
+/** Escada de títulos do produtor: 20 níveis em 5 faixas de 4. */
+export const CAREER_LEVELS: { nome: string; icone: string }[] = [
+  // Bronze — começando no set
+  { nome: "Estagiário de Set", icone: "📋" },
+  { nome: "Assistente de Produção", icone: "🎒" },
+  { nome: "Coordenador de Produção", icone: "📣" },
+  { nome: "Produtor Associado", icone: "🎬" },
+  // Prata — o nome nos créditos
+  { nome: "Produtor", icone: "🎥" },
+  { nome: "Produtor Criativo", icone: "💡" },
+  { nome: "Produtor Executivo", icone: "💼" },
+  { nome: "Showrunner", icone: "🎞️" },
+  // Ouro — comandando o estúdio
+  { nome: "Diretor de Desenvolvimento", icone: "📝" },
+  { nome: "Executivo de Estúdio", icone: "🏢" },
+  { nome: "Vice-Presidente de Produção", icone: "📈" },
+  { nome: "Presidente de Estúdio", icone: "🏛️" },
+  // Platina — dono do jogo
+  { nome: "Magnata do Cinema", icone: "🎩" },
+  { nome: "Rei das Bilheterias", icone: "🎟️" },
+  { nome: "Arquiteto de Franquias", icone: "🌌" },
+  { nome: "Visionário", icone: "🔭" },
+  // Lenda — história do cinema
+  { nome: "Ícone da Indústria", icone: "🌟" },
+  { nome: "Lenda Viva", icone: "🏆" },
+  { nome: "Mito do Cinema", icone: "🎭" },
+  { nome: "Lenda de Hollywood", icone: "👑" },
+];
+export const CAREER_TITLES = CAREER_LEVELS.map((l) => l.nome);
+
+/** Título, ícone e faixa (Bronze → Lenda) de um nível. */
+export function careerLevelInfo(level: number) {
+  const i = Math.max(0, Math.min(CAREER_LEVELS.length - 1, (level || 1) - 1));
+  const band = CAREER_BANDS[Math.min(CAREER_BANDS.length - 1, Math.floor(i / 4))];
+  return { ...CAREER_LEVELS[i], level: i + 1, band };
+}
 export const MAX_LEVEL = CAREER_TITLES.length;
 
 export const LEVEL_PERKS: Record<number, { nome: string; desc: string }> = {

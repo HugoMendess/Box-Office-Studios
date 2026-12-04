@@ -142,3 +142,29 @@
 @media (prefers-reduced-motion: reduce) {
   .gs-fab { transition: none; }
 }
+
+/* =====================================================================
+   Mobile v2 — avançar semana na barra de abas, toast de tracking
+   acima da barra (sem cobrir o título) e respiro para o conteúdo.
+   ===================================================================== */
+@media (max-width: 980px) {
+  .gs-fab { display: none !important; }
+  .gs-tabbar { grid-template-columns: repeat(6, 1fr) !important; align-items: end; }
+  .gs-tabbar button.gs-tab-play { color: var(--gold); padding-top: 0 !important; overflow: visible; }
+  .gs-tab-play-btn { width: 50px; height: 50px; margin-top: -22px; display: grid; place-items: center; border-radius: 17px; color: #1c1405;
+    background: linear-gradient(180deg, #f6d99c, var(--gold) 50%, #c99a48);
+    box-shadow: 0 12px 24px -10px rgba(233,195,124,.8), 0 0 0 4px var(--bg), inset 0 1px 0 rgba(255,255,255,.6); transition: transform .12s; }
+  .gs-tab-play:active .gs-tab-play-btn { transform: scale(.92); }
+  .gs-tabbar button.gs-tab-play span:last-child { font-weight: 900; }
+  .gs-content { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
+
+  .trk-toast { top: auto !important; right: 10px !important; left: 10px !important; width: auto !important; z-index: 75 !important;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; padding: 10px 12px !important; grid-template-columns: 34px minmax(0, 1fr) auto !important; }
+  .trk-toast-icon { width: 34px !important; height: 34px !important; }
+  .trk-toast-num b { font-size: 1.05rem !important; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .gs-tab-play-btn { width: 40px; height: 40px; margin-top: 0; border-radius: 13px; }
+  .gs-content { padding-bottom: 80px !important; }
+  .trk-toast { bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important; left: auto !important; width: 320px !important; }
+}

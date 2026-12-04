@@ -1513,7 +1513,42 @@ export const EN_STATIC: Record<string, string> = {
 "Campanha menor: o teto cai.": "Smaller campaign: the ceiling drops.",
 "Campanha maior: o teto sobe um pouco.": "Bigger campaign: the ceiling rises a bit.",
 "Campanha parecida.": "Similar campaign.",
-"Teto realista de estreia (EUA)": "Realistic opening ceiling (US)"
+"Teto realista de estreia (EUA)": "Realistic opening ceiling (US)",
+"Menu": "Menu",
+"Ícone": "Icon",
+"Ano inicial": "Start year",
+"Exportar save (.txt)": "Export save (.txt)",
+"Sobre o Jogo": "About the Game",
+"Até a próxima!": "See you next time!",
+"Até logo": "Goodbye",
+"Sandbox": "Sandbox",
+"Normal": "Normal",
+"Escolha o visual e o idioma do jogo.": "Choose the game's look and language.",
+"Sala de cinema escura": "Dark movie theater",
+"Visual claro para o dia": "Bright look for daytime",
+"A preferência fica salva neste dispositivo.": "This preference is saved on this device.",
+"Simulador de gestão de estúdio de cinema.": "A movie studio management simulator.",
+"Obrigado por jogar Box Office Studios.": "Thanks for playing Box Office Studios.",
+"Seu progresso já está salvo automaticamente neste dispositivo.": "Your progress is already saved automatically on this device.",
+"Quando voltar, é só escolher Continuar Jogo.": "When you come back, just choose Continue Game.",
+"Pouco fôlego: um fracasso pode quebrar o estúdio.": "Little room to breathe: one flop can sink the studio.",
+"Equilíbrio entre risco e espaço para crescer.": "A balance between risk and room to grow.",
+"Margem para errar e apostar em projetos maiores.": "Room to make mistakes and bet on bigger projects.",
+"Dinheiro de sobra para experimentar à vontade.": "Plenty of money to experiment freely.",
+"Ex.: Aurora Pictures": "E.g. Aurora Pictures",
+"O calendário começa nesse ano; os lançamentos acontecem sempre às quintas-feiras.": "The calendar starts in this year; releases always happen on Thursdays.",
+"Dê um nome ao estúdio": "Name your studio",
+"Como você começa": "How you start",
+"Rank Garagem: estúdio independente, com acesso a talentos menos famosos.": "Garage rank: an independent studio with access to lesser-known talent.",
+"Faça sucessos para subir de rank, desbloquear estrelas e instalações.": "Make hits to rank up and unlock stars and facilities.",
+"Português (Brasil)": "Português (Brasil)",
+"Voltar ao Menu": "Back to Menu",
+"Bem-vindo de volta": "Welcome back",
+"Pronto para estrear?": "Ready for your premiere?",
+"Produza filmes do roteiro à estreia": "Make films from script to premiere",
+"Dispute as bilheterias do mundo todo": "Compete at box offices worldwide",
+"Ganhe prêmios e quebre recordes": "Win awards and break records",
+"Faça seu estúdio crescer na bolsa": "Grow your studio on the stock market"
 };
 
 export const ES_STATIC: Record<string, string> = {
@@ -3029,7 +3064,42 @@ export const ES_STATIC: Record<string, string> = {
 "Campanha menor: o teto cai.": "Campaña menor: el techo baja.",
 "Campanha maior: o teto sobe um pouco.": "Campaña mayor: el techo sube un poco.",
 "Campanha parecida.": "Campaña similar.",
-"Teto realista de estreia (EUA)": "Techo realista de estreno (EE. UU.)"
+"Teto realista de estreia (EUA)": "Techo realista de estreno (EE. UU.)",
+"Menu": "Menú",
+"Ícone": "Icono",
+"Ano inicial": "Año inicial",
+"Exportar save (.txt)": "Exportar partida (.txt)",
+"Sobre o Jogo": "Acerca del juego",
+"Até a próxima!": "¡Hasta la próxima!",
+"Até logo": "Hasta luego",
+"Sandbox": "Sandbox",
+"Normal": "Normal",
+"Escolha o visual e o idioma do jogo.": "Elige el aspecto y el idioma del juego.",
+"Sala de cinema escura": "Sala de cine oscura",
+"Visual claro para o dia": "Aspecto claro para el día",
+"A preferência fica salva neste dispositivo.": "La preferencia se guarda en este dispositivo.",
+"Simulador de gestão de estúdio de cinema.": "Simulador de gestión de estudio de cine.",
+"Obrigado por jogar Box Office Studios.": "Gracias por jugar Box Office Studios.",
+"Seu progresso já está salvo automaticamente neste dispositivo.": "Tu progreso ya se guarda automáticamente en este dispositivo.",
+"Quando voltar, é só escolher Continuar Jogo.": "Cuando vuelvas, solo elige Continuar partida.",
+"Pouco fôlego: um fracasso pode quebrar o estúdio.": "Poco margen: un fracaso puede quebrar el estudio.",
+"Equilíbrio entre risco e espaço para crescer.": "Equilibrio entre riesgo y espacio para crecer.",
+"Margem para errar e apostar em projetos maiores.": "Margen para equivocarte y apostar por proyectos mayores.",
+"Dinheiro de sobra para experimentar à vontade.": "Dinero de sobra para experimentar a gusto.",
+"Ex.: Aurora Pictures": "Ej.: Aurora Pictures",
+"O calendário começa nesse ano; os lançamentos acontecem sempre às quintas-feiras.": "El calendario empieza en ese año; los estrenos siempre son los jueves.",
+"Dê um nome ao estúdio": "Ponle nombre al estudio",
+"Como você começa": "Cómo empiezas",
+"Rank Garagem: estúdio independente, com acesso a talentos menos famosos.": "Rango Garaje: estudio independiente, con acceso a talentos menos famosos.",
+"Faça sucessos para subir de rank, desbloquear estrelas e instalações.": "Logra éxitos para subir de rango y desbloquear estrellas e instalaciones.",
+"Português (Brasil)": "Português (Brasil)",
+"Voltar ao Menu": "Volver al menú",
+"Bem-vindo de volta": "Bienvenido de nuevo",
+"Pronto para estrear?": "¿Listo para el estreno?",
+"Produza filmes do roteiro à estreia": "Produce películas del guion al estreno",
+"Dispute as bilheterias do mundo todo": "Compite en las taquillas de todo el mundo",
+"Ganhe prêmios e quebre recordes": "Gana premios y rompe récords",
+"Faça seu estúdio crescer na bolsa": "Haz crecer tu estudio en la bolsa"
 };
 
 /** [modelo pt, en, es] — {n} marca um trecho dinâmico. */
@@ -4735,14 +4805,24 @@ export const TEMPLATES: [string, string, string][] = [
 "Tras \"{0}\" ({1}), el nuevo capítulo estrena con {2} en EE. UU. ({3}). El público volvió a creer en la serie."
 ],
 [
-"Fenômeno do boca a boca: \"{0}\" cresce pela segunda semana seguida",
-"Word-of-mouth phenomenon: \"{0}\" grows for the second week in a row",
-"Fenómeno del boca a boca: \"{0}\" crece por segunda semana consecutiva"
+"Fenômeno: \"{0}\" sobe {1}% no terceiro fim de semana",
+"Phenomenon: \"{0}\" climbs {1}% in its third weekend",
+"Fenómeno: \"{0}\" sube un {1}% en su tercer fin de semana"
 ],
 [
-"Com nota {0} no CinemaTrend, o terror de estreia modesta ({1} nos EUA) ganha salas e público a cada fim de semana. Analistas já falam em um dos maiores sucessos do ano.",
-"With a {0} CinemaTrend grade, the horror film with a modest opening ({1} in the US) gains screens and audiences every weekend. Analysts are already calling it one of the biggest hits of the year.",
-"Con nota {0} en CinemaTrend, el terror de estreno modesto ({1} en EE. UU.) gana salas y público cada fin de semana. Los analistas ya hablan de uno de los mayores éxitos del año."
+"Com nota {0} no CinemaTrend e crítica de {1}%, o filme da {2} ganha público a cada semana em vez de perder. Analistas já falam em um dos maiores sucessos do ano e em meses de cartaz.",
+"With a {0} CinemaTrend grade and {1}% from critics, the {2} film is gaining audience every week instead of losing it. Analysts are already calling it one of the biggest hits of the year, set for months in theaters.",
+"Con nota {0} en CinemaTrend y {1}% de la crítica, la película de {2} gana público cada semana en lugar de perderlo. Los analistas ya hablan de uno de los mayores éxitos del año y de meses en cartelera."
+],
+[
+"{0} em caixa. {1}",
+"{0} in cash. {1}",
+"{0} en caja. {1}"
+],
+[
+"Calendário a partir de {0}.",
+"Calendar starts in {0}.",
+"Calendario desde {0}."
 ]
 ];
 
