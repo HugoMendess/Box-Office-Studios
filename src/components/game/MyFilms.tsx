@@ -79,6 +79,7 @@ export function MyFilmsScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
   const [genre, setGenre] = useState("todos");
   const [status, setStatus] = useState<"todos" | Row["status"]>("todos");
   const [q, setQ] = useState("");
+  const [view, setView] = useState<"lista" | "posteres">("lista");
 
   const all = useMemo(() => buildRows(st), [st.history, st.activeReleases, st.ano, st.week]);
   const byGross = useMemo(() => sortRows(all, "global"), [all]);
@@ -89,7 +90,7 @@ export function MyFilmsScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
   if (status !== "todos") rows = rows.filter((r) => r.status === status);
   if (q.trim()) rows = rows.filter((r) => r.f.titulo.toLowerCase().includes(q.trim().toLowerCase()) || (r.f.franchise || "").toLowerCase().includes(q.trim().toLowerCase()));
   rows = sortRows(rows, sort);
-  const pg = usePaged(rows, 12, `${sort}|${genre}|${status}|${q}`, false);
+  const pg = usePaged(rows, view === "posteres" ? 15 : 12, `${sort}|${genre}|${status}|${q}|${view}`, false);
 
   // ---- números do estúdio ----
   const done = all.filter((r) => !r.inTheaters);
@@ -163,7 +164,7 @@ export function MyFilmsScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
         {top3.map((r, i) => (
           <button key={r.f.id} className={`mf-pod p${i + 1}`} onClick={() => dispatch({ type: "VIEW_FILM", id: r.f.id })}>
             <span className="mf-medal">{["🥇", "🥈", "🥉"][i]}</span>
-            <Poster genreId={r.f.genreId} title={r.f.titulo} size="sm" />
+            <Poster genreId={r.f.genreId} title={r.f.titulo} size="sm" film={{ ...(r.f.source as any), ...r.f }} />
             <span className="mf-pod-txt">
               <b>{r.f.titulo}</b>
               <small>{`${genreById(r.f.genreId).nome} · ${r.f.releaseYear}`}</small>
@@ -239,14 +240,35 @@ export function MyFilmsScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
             </select>
           </div>
         </div>
-        <p className="mf-count">{`${rows.length} filme(s)`}</p>
+        <div className="mf-viewbar">
+          <p className="mf-count">{`${rows.length} filme(s)`}</p>
+          <div className="mf-view" role="tablist" aria-label="Modo de exibição">
+            <button className={view === "lista" ? "on" : ""} onClick={() => setView("lista")} aria-pressed={view === "lista"}>☰ Lista</button>
+            <button className={view === "posteres" ? "on" : ""} onClick={() => setView("posteres")} aria-pressed={view === "posteres"}>🖼️ Pôsteres</button>
+          </div>
+        </div>
 
-        {device !== "mobile" && (
+        {view === "posteres" && (
+          <div className="mf-gallery">
+            {pg.slice.map((r) => (
+              <button key={r.f.id} className={`mf-pcard st-${r.status}`} onClick={() => dispatch({ type: "VIEW_FILM", id: r.f.id })}>
+                <span className="mf-pcard-rank">{`#${grossRank.get(r.f.id)}`}</span>
+                <Poster genreId={r.f.genreId} title={r.f.titulo} size="lg" film={{ ...(r.f.source as any), ...r.f }} />
+                <span className="mf-pcard-info">
+                  <b>{r.f.titulo}</b>
+                  <small>{r.streaming ? "📺 Streaming" : `🌍 ${fmt(r.global)}`}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {view === "lista" && device !== "mobile" && (
           <div className="mf-row mf-head">
             <span>#</span><span>Filme</span><span>Estreia EUA</span><span>EUA</span><span>Mundial</span><span>Custo</span><span>Lucro</span><span>Recepção</span><span>Resultado</span>
           </div>
         )}
-        {pg.slice.map((r) => {
+        {view === "lista" && pg.slice.map((r) => {
           const f = r.f;
           const g = genreById(f.genreId);
           const share = byGross[0]?.global ? r.global / byGross[0].global : 0;
@@ -254,7 +276,7 @@ export function MyFilmsScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
             <div key={f.id} className={`mf-row st-${r.status}`} onClick={() => dispatch({ type: "VIEW_FILM", id: f.id })} role="button">
               <span className="mf-rank">{grossRank.get(f.id)}</span>
               <span className="mf-film">
-                <Poster genreId={f.genreId} title={f.titulo} size="sm" />
+                <Poster genreId={f.genreId} title={f.titulo} size="sm" film={{ ...(f.source as any), ...f }} />
                 <span>
                   <b>{f.titulo}</b>
                   <small>{`${g.icone} ${g.nome} · ${gameDateLabel(f.releaseYear, f.releaseWeek)}`}</small>

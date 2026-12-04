@@ -85,7 +85,7 @@ export function NowPlayingScreen({ st, dispatch }: { st: GameState; dispatch: Di
             <section className="np-summary">
               {leader && (
                 <button className={"np-leader" + (leader.mine ? " mine" : "")} onClick={() => dispatch({ type: "VIEW_FILM", id: leader.id })}>
-                  <Poster genreId={leader.genreId} title={leader.title} size="md" />
+                  <Poster genreId={leader.genreId} title={leader.title} size="md" film={leader} />
                   <span className="np-leader-copy">
                     <span className="np-crown">👑 Nº 1 do fim de semana{lastDate ? ` · ${lastDate}` : ""}</span>
                     <b>{leader.title}</b>

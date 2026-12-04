@@ -3,6 +3,7 @@ import { CUSTOM_MARKETING_MAX, avatarHue, clamp, customMarketingImpact, fmt } fr
 import { MARKETING_OPTIONS } from "@/game/constants";
 import { MARKETING_UNLOCK, STUDIO_RANKS } from "@/game/progression";
 import type { GameAction, GameState } from "@/game/types";
+import { PosterArt, type PosterInfo } from "./PosterArt";
 
 export { Avatar } from "./Avatar";
 
@@ -274,13 +275,27 @@ const GENRE_ICON: Record<string, string> = {
 };
 
 /** "Pôster" gerado: gradiente por gênero + ícone + título. */
-export function Poster({ genreId, title, size = "md", studio }: { genreId?: string; title?: string; size?: "sm" | "md" | "lg"; studio?: string }) {
-  const hue = avatarHue((title || "") + (genreId || ""));
+/** Extrai os dados de pôster de qualquer formato de filme do jogo. */
+export function posterInfoOf(f: any, fallback: PosterInfo = {}): PosterInfo {
+  if (!f) return fallback;
+  const cast: string[] = (f.castNames?.length ? f.castNames : f.actorNome ? [f.actorNome] : []).filter((n: any) => typeof n === "string");
+  return {
+    title: fallback.title || f.titulo || f.title,
+    genreId: fallback.genreId || f.genreId || f.genre,
+    studio: fallback.studio || f.studioNome || f.studio,
+    cast,
+    director: f.dirNome || f.dirName || undefined,
+    rating: f.rating,
+    year: f.releaseYear,
+  };
+}
+
+export function Poster({ genreId, title, size = "md", studio, film }: { genreId?: string; title?: string; size?: "sm" | "md" | "lg"; studio?: string; film?: any }) {
+  const info = posterInfoOf(film, { title, genreId, studio });
+  const hasTitle = !!(info.title && info.title.trim());
   return (
-    <div className={"poster poster-" + size} data-genre={genreId || ""} style={{ ["--ph" as string]: hue }}>
-      <span className="poster-icon">{GENRE_ICON[genreId || ""] || "🎬"}</span>
-      {size !== "sm" && title ? <b className="poster-title">{title}</b> : null}
-      {size === "lg" && studio ? <small className="poster-studio">{studio}</small> : null}
+    <div className={"poster has-art poster-" + size} data-genre={info.genreId || ""}>
+      <PosterArt info={info} detail={size === "sm" || !hasTitle ? "art" : size === "md" ? "title" : "full"} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { downloadPosterPng } from "./PosterArt";
 import { useMemo, useState, type Dispatch } from "react";
 import { CRITICS_NAME, CROWD_NAME, G, STORY_STYLES } from "@/game/constants";
 import { contractCost, projectOpening, sequelTeam, stageLabel, talentLocked } from "@/game/engine";
@@ -259,7 +260,7 @@ export function PersonFilmographyScreen({ st, dispatch }: { st: GameState; dispa
             <div className="pp-films">
               {films.map((f) => (
                 <button key={f.id} className={"pp-film" + (f.role === "protagonista" ? " lead" : "")} onClick={() => dispatch({ type: "VIEW_FILM", id: f.id })}>
-                  <Poster genreId={f.genreId} title={f.titulo} size="sm" />
+                  <Poster genreId={f.genreId} title={f.titulo} size="sm" film={f} />
                   <span className="pp-film-info">
                     <b>{f.titulo}</b>
                     <small>{f.year} · {genreById(f.genreId).nome}</small>
@@ -371,7 +372,18 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
       <button className="ghost back-btn" onClick={() => dispatch({ type: "NAV_BACK" })}>← Voltar</button>
 
       <section className="film-hero" data-genre={film.genreId}>
-        <Poster genreId={film.genreId} title={film.title} size="lg" studio={film.studioNome} />
+        <div className="film-poster-col">
+          <Poster genreId={film.genreId} title={film.title} size="lg" studio={film.studioNome} film={film} />
+          <button
+            className="ghost film-poster-dl"
+            onClick={(e) => {
+              const svg = (e.currentTarget.parentElement as HTMLElement).querySelector("svg.poster-art") as SVGSVGElement | null;
+              if (svg) void downloadPosterPng(svg, `Pôster - ${film.title || film.titulo || "filme"}`);
+            }}
+          >
+            🖼️ Baixar pôster
+          </button>
+        </div>
         <div className="film-hero-info">
           <div className="film-hero-pills">
             <span className={"gs-pill " + status.tone}>{status.label}</span>

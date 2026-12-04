@@ -494,3 +494,17 @@ input.search {
 .ticket-nums .chg { display: block; margin: 1px 0 0; }
 .screen.award { background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; }
 .award-empty-panel { border-radius: 20px !important; border: 1px dashed var(--line2) !important; background: transparent !important; }
+
+/* Pôsteres procedurais (SVG) */
+.poster.has-art { background: #0b0d14 !important; padding: 0 !important; overflow: hidden; }
+.poster.has-art::after { display: none; }
+.poster.has-art .poster-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.poster.has-art { box-shadow: 0 10px 24px -14px rgba(0,0,0,.9), inset 0 0 0 1px rgba(255,255,255,.08); }
+.film-poster-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.film-poster-dl { width: 100%; min-height: 36px; font-size: .74rem !important; padding: 6px 10px !important; }
+.poster-lg.has-art { width: 200px; height: 300px; }
+@media (max-width: 980px) { .poster-lg.has-art { width: 150px; height: 225px; } }
+@media (max-width: 640px) {
+  .film-hero .poster-lg.has-art, .lg-lead .poster-lg.has-art { width: 160px !important; height: 240px !important; }
+  .film-poster-col { justify-self: center; }
+}
