@@ -63,7 +63,7 @@ export function CareerScreen({ st }: { st: GameState; dispatch: Dispatch<GameAct
           {maxed ? <p>Você chegou ao topo da carreira. 👑</p> : (
             <>
               <div className="career-xp"><div className="gs-progress big"><i style={{ width: (c.xp / c.need) * 100 + "%" }} /></div><b>{Math.floor(c.xp)} / {c.need} XP</b></div>
-              <p>Próximo: <b>{`Nível ${c.level + 1} · ${careerLevelInfo(c.level + 1).icone} ${CAREER_TITLES[c.level]}`}</b> — recompensa de <b>{fmt(levelReward(c.level + 1).cash)}</b> e +{levelReward(c.level + 1).rep} de reputação{LEVEL_PERKS[c.level + 1] ? <>, além da habilidade <b>{LEVEL_PERKS[c.level + 1].nome}</b></> : null}.</p>
+              <p>Próximo: <b>{`Nível ${c.level + 1}`} · {careerLevelInfo(c.level + 1).icone} <span>{CAREER_TITLES[c.level]}</span></b> — recompensa de <b>{fmt(levelReward(c.level + 1).cash)}</b> e +{levelReward(c.level + 1).rep} de reputação{LEVEL_PERKS[c.level + 1] ? <>, além da habilidade <b>{LEVEL_PERKS[c.level + 1].nome}</b></> : null}.</p>
             </>
           )}
         </div>

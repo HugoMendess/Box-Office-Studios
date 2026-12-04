@@ -1548,7 +1548,17 @@ export const EN_STATIC: Record<string, string> = {
 "Produza filmes do roteiro à estreia": "Make films from script to premiere",
 "Dispute as bilheterias do mundo todo": "Compete at box offices worldwide",
 "Ganhe prêmios e quebre recordes": "Win awards and break records",
-"Faça seu estúdio crescer na bolsa": "Grow your studio on the stock market"
+"Faça seu estúdio crescer na bolsa": "Grow your studio on the stock market",
+"Estagiário de Set": "Set Intern",
+"Showrunner": "Showrunner",
+"Diretor de Desenvolvimento": "Director of Development",
+"Executivo de Estúdio": "Studio Executive",
+"Presidente de Estúdio": "Studio President",
+"Magnata do Cinema": "Movie Mogul",
+"Rei das Bilheterias": "Box Office King",
+"Arquiteto de Franquias": "Franchise Architect",
+"Lenda Viva": "Living Legend",
+"Platina": "Platinum"
 };
 
 export const ES_STATIC: Record<string, string> = {
@@ -3099,7 +3109,17 @@ export const ES_STATIC: Record<string, string> = {
 "Produza filmes do roteiro à estreia": "Produce películas del guion al estreno",
 "Dispute as bilheterias do mundo todo": "Compite en las taquillas de todo el mundo",
 "Ganhe prêmios e quebre recordes": "Gana premios y rompe récords",
-"Faça seu estúdio crescer na bolsa": "Haz crecer tu estudio en la bolsa"
+"Faça seu estúdio crescer na bolsa": "Haz crecer tu estudio en la bolsa",
+"Estagiário de Set": "Becario de rodaje",
+"Showrunner": "Showrunner",
+"Diretor de Desenvolvimento": "Director de desarrollo",
+"Executivo de Estúdio": "Ejecutivo de estudio",
+"Presidente de Estúdio": "Presidente de estudio",
+"Magnata do Cinema": "Magnate del cine",
+"Rei das Bilheterias": "Rey de la taquilla",
+"Arquiteto de Franquias": "Arquitecto de franquicias",
+"Lenda Viva": "Leyenda viva",
+"Platina": "Platino"
 };
 
 /** [modelo pt, en, es] — {n} marca um trecho dinâmico. */
@@ -4823,6 +4843,21 @@ export const TEMPLATES: [string, string, string][] = [
 "Calendário a partir de {0}.",
 "Calendar starts in {0}.",
 "Calendario desde {0}."
+],
+[
+"Nível {0} · {1}",
+"Level {0} · {1}",
+"Nivel {0} · {1}"
+],
+[
+"Faixa {0}",
+"{0} tier",
+"Rango {0}"
+],
+[
+"Nível {0}",
+"Level {0}",
+"Nivel {0}"
 ]
 ];
 
