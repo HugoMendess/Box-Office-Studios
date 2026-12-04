@@ -1503,3 +1503,23 @@ html[data-device="mobile"] .mf-rec { gap: 2px 6px; }
 html[data-device="mobile"] .mf-status { grid-column: 1 / -1; justify-self: start; }
 
 .mf-filters input, .mf-filters select { width: auto !important; flex: 1 1 190px; }
+
+/* Termômetro da franquia */
+.fr-meter { margin-top: 14px; border-radius: 18px; padding: 14px; border: 1px solid rgba(110,168,255,.35); background: radial-gradient(120% 90% at 0% 0%, rgba(110,168,255,.12), transparent 60%), var(--panel); }
+.fr-meter.up { border-color: rgba(61,220,151,.4); background: radial-gradient(120% 90% at 0% 0%, rgba(61,220,151,.1), transparent 60%), var(--panel); }
+.fr-meter.down { border-color: rgba(255,123,140,.4); background: radial-gradient(120% 90% at 0% 0%, rgba(255,123,140,.1), transparent 60%), var(--panel); }
+.fr-head h3 { margin: 2px 0 3px; }
+.fr-head p { margin: 0; color: var(--sub); font-size: .76rem; }
+.fr-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.fr-grid > div { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 12px; background: rgba(0,0,0,.2); border: 1px solid var(--line); min-width: 0; }
+.fr-grid small { font-size: .56rem; letter-spacing: .08em; text-transform: uppercase; color: var(--sub); font-weight: 800; }
+.fr-grid b { font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-grid span { font-size: .66rem; color: var(--sub); }
+.fr-grid .cap { border-color: rgba(233,195,124,.45); background: rgba(233,195,124,.07); }
+.fr-grid .cap b { color: var(--gold); font-size: 1rem; }
+.fr-meter.up .cap b { color: #3ddc97; } .fr-meter.down .cap b { color: #ff7b8c; }
+.fr-bar { display: block; height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 4px; }
+.fr-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff7b8c, #f3d58f, #3ddc97); }
+@media (max-width: 1100px) { .fr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fr-grid .cap { grid-column: 1 / -1; } }
+html[data-device="mobile"] .fr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+html[data-device="mobile"] .fr-grid .cap { grid-column: 1 / -1; }

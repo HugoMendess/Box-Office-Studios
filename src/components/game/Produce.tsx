@@ -16,7 +16,8 @@ import {
   belowTheLine,
 } from "@/game/helpers";
 import { weeksLeftLabel } from "./FilmDetail";
-import { productionChapter, productionCostFactor } from "@/game/engine";
+import { franchiseAnchor, productionChapter, productionCostFactor } from "@/game/engine";
+import { predictFilm } from "@/game/casting";
 import { TrackingPanel } from "./Tracking";
 import { SuggestionStrip, TeamBoard } from "./Casting";
 import { isInSeason } from "@/game/helpers";
@@ -148,6 +149,33 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
         📅 Agendar e Lançar na Data Escolhida
       </button>
     </>
+  );
+}
+
+/** Termômetro da franquia: o que esperar do próximo capítulo. */
+function FranchiseMeter({ st, p }: { st: GameState; p: Production }) {
+  const pred = p.reviews ? { critics: p.reviews.critics, audience: p.reviews.audience } : (p.writer || p.dir || p.cast.length ? predictFilm(st, p) : null);
+  const a = franchiseAnchor(st, p, 0, pred);
+  if (!a.prevOpening) return null;
+  const lovePct = Math.round(a.love * 100);
+  const capRatio = a.cap / a.prevOpening;
+  const tone = capRatio >= 1.15 ? "up" : capRatio >= 0.95 ? "flat" : "down";
+  const mktRatio = a.mPrev > 0 ? a.mNew / a.mPrev : 1;
+  return (
+    <section className={`fr-meter ${tone}`}>
+      <div className="fr-head">
+        <span className="section-kicker">TERMÔMETRO DA FRANQUIA</span>
+        <h3>{`🧩 ${p.franchise === "Nova franquia" ? p.customFranchise : p.franchise} · capítulo ${a.chapter}`}</h3>
+        <p>O público mede cada capítulo pelo anterior. O teto realista de estreia depende de quanto os fãs gostaram do último filme, da qualidade do novo, do marketing e do desgaste da série.</p>
+      </div>
+      <div className="fr-grid">
+        <div><small>Filme anterior</small><b>{a.prevTitle}</b><span>{`estreia ${fmt(a.prevOpening)} · total ${fmt(a.prevGlobal)}`}</span></div>
+        <div><small>Carinho dos fãs</small><b>{lovePct >= 70 ? "💖 Muito alto" : lovePct >= 40 ? "🙂 Bom" : lovePct > 0 ? "😐 Morno" : "🥶 Frio"}</b><span className="fr-bar"><i style={{ width: Math.max(4, lovePct) + "%" }} /></span></div>
+        <div><small>Desgaste da série</small><b>{a.fatigue >= 1 ? "Nenhum ainda" : a.fatigue >= 0.95 ? "Leve" : a.fatigue >= 0.88 ? "Moderado" : "Alto"}</b><span>{a.chapter >= 4 ? "Filmes longos de franquia cansam o público." : "A série ainda tem novidade."}</span></div>
+        <div><small>Marketing vs. anterior</small><b>{a.mPrev > 0 ? `${Math.round(mktRatio * 100)}%` : "—"}</b><span>{mktRatio < 0.8 ? "Campanha menor: o teto cai." : mktRatio > 1.2 ? "Campanha maior: o teto sobe um pouco." : "Campanha parecida."}</span></div>
+        <div className="cap"><small>Teto realista de estreia (EUA)</small><b>{`até ~${fmt(a.cap)}`}</b><span>{`${capRatio >= 1 ? "+" : ""}${Math.round((capRatio - 1) * 100)}% vs. a estreia anterior${pred ? "" : " · monte a equipe para refinar"}`}</span></div>
+      </div>
+    </section>
   );
 }
 
@@ -331,6 +359,7 @@ export function ProductionScreen({ st, dispatch, p }: { st: GameState; dispatch:
           </span>
         </div>
       )}
+      {!p.acquiredReady && p.stage !== "setup" && <FranchiseMeter st={st} p={p} />}
       {body}
     </div>
   );

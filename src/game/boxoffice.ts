@@ -368,7 +368,9 @@ export function computeOpening(opts: {
   // fim de semana e a queda seguinte é maior. Isso evita que todo evento de
   // US$ 200M+ vire automaticamente um filme de US$ 2–3 bilhões.
   const frontload = openingUS >= 170e6 ? 0.10 : openingUS >= 120e6 ? 0.07 : openingUS >= 80e6 ? 0.04 : 0;
-  const finalDrop = clamp(dropFactor + frontload, 0.08, 0.70);
+  // Sequências são mais "front-loaded": os fãs correm na estreia.
+  const sequelFront = opts.sequel ? 0.06 : 0;
+  const finalDrop = clamp(dropFactor + frontload + sequelFront, 0.08, 0.70);
   return { openingUS, openingIntl: openingUS * intlRatio, dropFactor: finalDrop, intlRatio, intlLegs: defaultIntlLegs(genre) };
 }
 

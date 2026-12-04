@@ -1493,7 +1493,27 @@ export const EN_STATIC: Record<string, string> = {
 "Resultado": "Result",
 "em andamento": "ongoing",
 "📺 Streaming": "📺 Streaming",
-"Nenhum filme com esses filtros.": "No films match these filters."
+"Nenhum filme com esses filtros.": "No films match these filters.",
+"TERMÔMETRO DA FRANQUIA": "FRANCHISE THERMOMETER",
+"O público mede cada capítulo pelo anterior. O teto realista de estreia depende de quanto os fãs gostaram do último filme, da qualidade do novo, do marketing e do desgaste da série.": "Audiences judge each chapter by the previous one. The realistic opening ceiling depends on how much fans liked the last film, the new film's quality, marketing and series fatigue.",
+"Filme anterior": "Previous film",
+"Carinho dos fãs": "Fan affection",
+"💖 Muito alto": "💖 Very high",
+"🙂 Bom": "🙂 Good",
+"😐 Morno": "😐 Lukewarm",
+"🥶 Frio": "🥶 Cold",
+"Desgaste da série": "Series fatigue",
+"Nenhum ainda": "None yet",
+"Leve": "Light",
+"Moderado": "Moderate",
+"Alto": "High",
+"Filmes longos de franquia cansam o público.": "Long-running franchises tire audiences.",
+"A série ainda tem novidade.": "The series still feels fresh.",
+"Marketing vs. anterior": "Marketing vs. previous",
+"Campanha menor: o teto cai.": "Smaller campaign: the ceiling drops.",
+"Campanha maior: o teto sobe um pouco.": "Bigger campaign: the ceiling rises a bit.",
+"Campanha parecida.": "Similar campaign.",
+"Teto realista de estreia (EUA)": "Realistic opening ceiling (US)"
 };
 
 export const ES_STATIC: Record<string, string> = {
@@ -2989,7 +3009,27 @@ export const ES_STATIC: Record<string, string> = {
 "Resultado": "Resultado",
 "em andamento": "en curso",
 "📺 Streaming": "📺 Streaming",
-"Nenhum filme com esses filtros.": "Ninguna película con estos filtros."
+"Nenhum filme com esses filtros.": "Ninguna película con estos filtros.",
+"TERMÔMETRO DA FRANQUIA": "TERMÓMETRO DE LA FRANQUICIA",
+"O público mede cada capítulo pelo anterior. O teto realista de estreia depende de quanto os fãs gostaram do último filme, da qualidade do novo, do marketing e do desgaste da série.": "El público mide cada capítulo por el anterior. El techo realista de estreno depende de cuánto gustó la última película, la calidad de la nueva, el marketing y el desgaste de la serie.",
+"Filme anterior": "Película anterior",
+"Carinho dos fãs": "Cariño de los fans",
+"💖 Muito alto": "💖 Muy alto",
+"🙂 Bom": "🙂 Bueno",
+"😐 Morno": "😐 Tibio",
+"🥶 Frio": "🥶 Frío",
+"Desgaste da série": "Desgaste de la serie",
+"Nenhum ainda": "Ninguno aún",
+"Leve": "Leve",
+"Moderado": "Moderado",
+"Alto": "Alto",
+"Filmes longos de franquia cansam o público.": "Las franquicias largas cansan al público.",
+"A série ainda tem novidade.": "La serie aún se siente nueva.",
+"Marketing vs. anterior": "Marketing vs. anterior",
+"Campanha menor: o teto cai.": "Campaña menor: el techo baja.",
+"Campanha maior: o teto sobe um pouco.": "Campaña mayor: el techo sube un poco.",
+"Campanha parecida.": "Campaña similar.",
+"Teto realista de estreia (EUA)": "Techo realista de estreno (EE. UU.)"
 };
 
 /** [modelo pt, en, es] — {n} marca um trecho dinâmico. */
@@ -4613,6 +4653,66 @@ export const TEMPLATES: [string, string, string][] = [
 "{0} filme(s)",
 "{0} film(s)",
 "{0} película(s)"
+],
+[
+"🧩 {0} · capítulo {1}",
+"🧩 {0} · chapter {1}",
+"🧩 {0} · capítulo {1}"
+],
+[
+"estreia {0} · total {1}",
+"opening {0} · total {1}",
+"estreno {0} · total {1}"
+],
+[
+"até ~{0}",
+"up to ~{0}",
+"hasta ~{0}"
+],
+[
+"{0} vs. a estreia anterior · monte a equipe para refinar",
+"{0} vs. the previous opening · build the team to refine",
+"{0} vs. el estreno anterior · arma el equipo para afinar"
+],
+[
+"{0} vs. a estreia anterior",
+"{0} vs. the previous opening",
+"{0} vs. el estreno anterior"
+],
+[
+"\"{0}\" faz a maior estreia da franquia {1}",
+"\"{0}\" scores the biggest opening of the {1} franchise",
+"\"{0}\" logra el mayor estreno de la franquicia {1}"
+],
+[
+"{0} no fim de semana de abertura nos EUA, {1} sobre \"{2}\" ({3}).",
+"{0} in its US opening weekend, {1} over \"{2}\" ({3}).",
+"{0} en su fin de semana de estreno en EE. UU., {1} sobre \"{2}\" ({3})."
+],
+[
+"Sinal de desgaste: \"{0}\" estreia {1} abaixo de \"{2}\"",
+"Signs of fatigue: \"{0}\" opens {1} below \"{2}\"",
+"Señal de desgaste: \"{0}\" estrena {1} por debajo de \"{2}\""
+],
+[
+"A franquia {0} abre com {1} nos EUA, contra {2} do capítulo anterior. Analistas falam em cansaço do público com a série.",
+"The {0} franchise opens with {1} in the US, versus {2} for the previous chapter. Analysts point to audience fatigue with the series.",
+"La franquicia {0} abre con {1} en EE. UU., frente a {2} del capítulo anterior. Los analistas hablan de cansancio del público con la serie."
+],
+[
+"A franquia {0} abre com {1} nos EUA, contra {2} do capítulo anterior. O estúdio vai precisar de um filme mais forte para reacender o interesse.",
+"The {0} franchise opens with {1} in the US, versus {2} for the previous chapter. The studio will need a stronger film to rekindle interest.",
+"La franquicia {0} abre con {1} en EE. UU., frente a {2} del capítulo anterior. El estudio necesitará una película más fuerte para reavivar el interés."
+],
+[
+"\"{0}\" mantém o fôlego da franquia {1}",
+"\"{0}\" keeps the {1} franchise going strong",
+"\"{0}\" mantiene el impulso de la franquicia {1}"
+],
+[
+"Estreia de {0} nos EUA ({1} vs. \"{2}\").",
+"{0} US opening ({1} vs. \"{2}\").",
+"Estreno de {0} en EE. UU. ({1} vs. \"{2}\")."
 ]
 ];
 
