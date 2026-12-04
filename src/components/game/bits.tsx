@@ -1,0 +1,337 @@
+import { useEffect, useState, type Dispatch, type ReactNode } from "react";
+import { CUSTOM_MARKETING_MAX, avatarHue, clamp, customMarketingImpact, fmt } from "@/game/helpers";
+import { MARKETING_OPTIONS } from "@/game/constants";
+import { MARKETING_UNLOCK, STUDIO_RANKS } from "@/game/progression";
+import type { GameAction, GameState } from "@/game/types";
+
+export { Avatar } from "./Avatar";
+
+export function Stat({ v, l }: { v: string; l: string }) {
+  return (
+    <div className="stat">
+      <b>{v}</b>
+      {l}
+    </div>
+  );
+}
+
+export function Opt({
+  sel,
+  locked,
+  onClick,
+  children,
+}: {
+  sel?: boolean;
+  locked?: boolean;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={"opt" + (sel ? " sel" : "") + (locked ? " locked" : "")} onClick={locked ? undefined : onClick}>
+      {children}
+    </div>
+  );
+}
+
+export function Bar({ label, pct, cls }: { label: string; pct: number; cls?: string }) {
+  return (
+    <div className={cls || "barrow"}>
+      <span>{label}</span>
+      <div className={cls === "affinrow" ? "affinbg" : "barbg"}>
+        <div className={cls === "affinrow" ? "affinfg" : "barfg"} style={{ width: clamp(pct, 0, 100) + "%" }} />
+      </div>
+    </div>
+  );
+}
+
+export function WeekBars({ weeks }: { weeks: number[] }) {
+  const arr = weeks.slice(0, 7);
+  const max = Math.max(...arr, 1);
+  return (
+    <div className="week">
+      {arr.map((w, i) => (
+        <div key={i} style={{ height: Math.max(4, (w / max) * 100) + "%" }}>
+          <span>S{i + 1}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Toasts({ toast, dispatch }: { toast: GameState["toast"]; dispatch: Dispatch<GameAction> }) {
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => dispatch({ type: "CLEAR_TOAST" }), 3600);
+    return () => clearTimeout(t);
+  }, [toast, dispatch]);
+  if (!toast) return null;
+  return (
+    <div className="toastwrap">
+      <div className={"toast" + (toast.kind === "ok" ? " ok" : "")} key={toast.key}>
+        {toast.msg}
+      </div>
+    </div>
+  );
+}
+
+export function ConfirmModal({
+  confirm,
+  dispatch,
+}: {
+  confirm: GameState["confirm"];
+  dispatch: Dispatch<GameAction>;
+}) {
+  if (!confirm) return null;
+  return (
+    <div
+      className="modalwrap"
+      onClick={(e) => {
+        if ((e.target as HTMLElement).classList.contains("modalwrap")) dispatch({ type: "CANCEL_CONFIRM" });
+      }}
+    >
+      <div className="modalcard" style={{ maxWidth: 380, textAlign: "center" }}>
+        <p>{confirm.msg}</p>
+        <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+          <button className="ghost" style={{ flex: 1 }} onClick={() => dispatch({ type: "CANCEL_CONFIRM" })}>
+            Cancelar
+          </button>
+          <button className="launch" style={{ flex: 1, margin: 0 }} onClick={() => dispatch({ type: "DO_CONFIRM" })}>
+            Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AchievementsBox({ achievements }: { achievements: GameState["achievements"] }) {
+  if (!achievements.length) return null;
+  return (
+    <div className="card">
+      <h3>🏅 Conquistas</h3>
+      <div className="ach">
+        {achievements.map((a) => (
+          <span key={a.id}>{a.txt}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function HistoryTable({ history }: { history: GameState["history"] }) {
+  if (!history.length) return null;
+  const rows = history.slice().reverse().slice(0, 12);
+  return (
+    <div className="card">
+      <h3>📊 Histórico de Filmes</h3>
+      <div className="scroll">
+        <table>
+          <tbody>
+            <tr>
+              <th>Filme</th>
+              <th>Gênero</th>
+              <th>Receita Total</th>
+              <th>Lucro</th>
+              <th>Status</th>
+            </tr>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>
+                  {r.titulo}
+                  {r.won ? " 🏆" : ""}
+                </td>
+                <td>{r.genre}</td>
+                <td>{fmt(r.lifetimeGross)}</td>
+                <td className={"profit " + (r.profit >= 0 ? "pos" : "neg")}>{fmt(r.profit)}</td>
+                <td>
+                  <span className={"tag " + r.status}>
+                    {r.status === "hit" ? "SUCESSO" : r.status === "flop" ? "FRACASSO" : "MEDIANO"}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Lista de canais de marketing com bloqueio por rank do estúdio. */
+export function CustomMarketing({ value, dispatch }: { value: number; dispatch: Dispatch<GameAction> }) {
+  const [m, setM] = useState(Math.round(value / 1e6));
+  useEffect(() => { setM(Math.round(value / 1e6)); }, [value]);
+  const commit = (mm: number) => {
+    const v = Math.max(0, Math.min(CUSTOM_MARKETING_MAX / 1e6, Math.round(mm || 0)));
+    setM(v);
+    if (v * 1e6 !== value) dispatch({ type: "SET_MARKETING_BUDGET", value: v * 1e6 });
+  };
+  return (
+    <div className="mkt-custom">
+      <div className="mkt-custom-head">
+        <div><b>🎯 Verba livre de mídia</b><small>Invista quanto quiser, além dos canais abaixo. Retorno decrescente: dobrar a verba não dobra o alcance.</small></div>
+        <span className="mkt-custom-impact">+{customMarketingImpact(m * 1e6)}<small>alcance</small></span>
+      </div>
+      <div className="mkt-custom-row">
+        <input type="range" min={0} max={CUSTOM_MARKETING_MAX / 1e6} step={1} value={m} aria-label="Verba livre de mídia em milhões"
+          onChange={(e) => setM(Number(e.target.value))} onPointerUp={() => commit(m)} onTouchEnd={() => commit(m)} onKeyUp={() => commit(m)} onBlur={() => commit(m)} />
+        <label className="mkt-custom-input"><span>US$</span><input type="number" inputMode="numeric" min={0} max={CUSTOM_MARKETING_MAX / 1e6} value={m}
+          onChange={(e) => setM(Number(e.target.value.replace(/\D/g, "")) || 0)} onBlur={() => commit(m)} onKeyDown={(e) => { if (e.key === "Enter") commit(m); }} /><span>M</span></label>
+      </div>
+      <div className="mkt-chips">
+        {[0, 10, 25, 50, 100, 200].map((x) => <button key={x} type="button" className={m === x ? "on" : ""} onClick={() => commit(x)}>{x === 0 ? "Nenhuma" : `US$ ${x}M`}</button>)}
+      </div>
+    </div>
+  );
+}
+
+export function MarketingOptions({ selections, rank, dispatch, custom = 0 }: { selections: string[]; rank: number; dispatch: Dispatch<GameAction>; custom?: number }) {
+  const opts = MARKETING_OPTIONS.slice().sort((a, b) => (MARKETING_UNLOCK[a.id] ?? 0) - (MARKETING_UNLOCK[b.id] ?? 0));
+  return (
+    <>
+    <CustomMarketing value={custom} dispatch={dispatch} />
+    <div className="marketing-list">
+      {opts.map((m) => {
+        const active = selections.includes(m.id);
+        const need = MARKETING_UNLOCK[m.id] ?? 0;
+        const locked = !active && rank < need;
+        return (
+          <button type="button" key={m.id} className={"marketing-option " + (active ? "selected" : "") + (locked ? " locked" : "")} onClick={() => dispatch({ type: "TOGGLE_MARKETING", id: m.id })}>
+            <span className="marketing-option-icon">{locked ? "🔒" : m.icone}</span>
+            <span className="marketing-option-main"><b>{m.nome}</b><small>{active ? "✓ Contratado" : locked ? `Libera em ${STUDIO_RANKS[need].nome}` : "Adicionar"}</small></span>
+            <span className="marketing-option-impact"><b>+{m.impacto}</b><small>alcance</small></span>
+            <span className="marketing-option-price">{fmt(m.valor)}</span>
+          </button>
+        );
+      })}
+    </div>
+    </>
+  );
+}
+
+/** Paginação de listas: devolve a fatia da página atual e o controle. */
+export function usePaged<T>(items: T[], pageSize: number, resetKey: unknown = "", scrollTop = true) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(items.length / pageSize));
+  useEffect(() => { setPage(1); }, [resetKey]);
+  const safe = Math.min(page, pages);
+  const go = (p: number) => {
+    setPage(Math.max(1, Math.min(pages, p)));
+    if (scrollTop && typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  return { slice: items.slice((safe - 1) * pageSize, safe * pageSize), page: safe, pages, setPage: go, total: items.length, offset: (safe - 1) * pageSize };
+}
+
+export function Pager({ page, pages, onPage, total, label }: { page: number; pages: number; onPage: (p: number) => void; total?: number; label?: string }) {
+  if (pages <= 1) return null;
+  const nums: (number | "…")[] = [];
+  for (let i = 1; i <= pages; i++) {
+    if (i === 1 || i === pages || Math.abs(i - page) <= 1) nums.push(i);
+    else if (nums[nums.length - 1] !== "…") nums.push("…");
+  }
+  return (
+    <nav className="pager" aria-label={label || "Paginação"}>
+      <button className="pager-btn" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Página anterior">‹</button>
+      {nums.map((n, i) => n === "…" ? <span key={"e" + i} className="pager-gap">…</span> : (
+        <button key={n} className={"pager-btn" + (n === page ? " on" : "")} onClick={() => onPage(n)} aria-current={n === page ? "page" : undefined}>{n}</button>
+      ))}
+      <button className="pager-btn" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Próxima página">›</button>
+      {total != null && <span className="pager-total">{total} itens</span>}
+    </nav>
+  );
+}
+
+/** Cabeçalho padrão das telas do jogo. */
+export function PageHead({ kicker, title, desc, icon, children }: { kicker: string; title: string; desc?: ReactNode; icon?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="page-head">
+      <div className="page-head-copy">
+        <span className="gs-kicker">{kicker}</span>
+        <h2>{icon ? <span className="page-head-icon">{icon}</span> : null}{title}</h2>
+        {desc ? <p>{desc}</p> : null}
+      </div>
+      {children ? <div className="page-head-side">{children}</div> : null}
+    </header>
+  );
+}
+
+/** Abas segmentadas. */
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: ReactNode; count?: number }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="seg" role="tablist">
+      {options.map((o) => (
+        <button key={o.id} role="tab" aria-selected={value === o.id} className={value === o.id ? "on" : ""} onClick={() => onChange(o.id)}>
+          {o.label}{o.count != null ? <em>{o.count}</em> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const GENRE_ICON: Record<string, string> = {
+  acao: "💥", super: "🦸", comedia: "😂", drama: "🎭", terror: "👻", romance: "❤️", ficcao: "🚀", animacao: "🎨", suspense: "🔪", musical: "🎵",
+  biografico: "📖", fantasia: "🧙", thriller: "🕶️", slasher: "🩸", crime: "🕵️", horror: "🕯️", monstro: "👹", western: "🤠", holiday: "🎄", aventura: "🗺️",
+};
+
+/** "Pôster" gerado: gradiente por gênero + ícone + título. */
+export function Poster({ genreId, title, size = "md", studio }: { genreId?: string; title?: string; size?: "sm" | "md" | "lg"; studio?: string }) {
+  const hue = avatarHue((title || "") + (genreId || ""));
+  return (
+    <div className={"poster poster-" + size} data-genre={genreId || ""} style={{ ["--ph" as string]: hue }}>
+      <span className="poster-icon">{GENRE_ICON[genreId || ""] || "🎬"}</span>
+      {size !== "sm" && title ? <b className="poster-title">{title}</b> : null}
+      {size === "lg" && studio ? <small className="poster-studio">{studio}</small> : null}
+    </div>
+  );
+}
+
+export function gradeTone(grade: string) {
+  if (!grade) return "c";
+  if (grade.startsWith("A")) return "a";
+  if (grade.startsWith("B")) return "b";
+  if (grade.startsWith("C")) return "c";
+  return "d";
+}
+
+export type DeviceKind = "mobile" | "desktop";
+
+/** Celular = tela estreita, ou toque com até 1024px (inclui celular deitado). */
+export function detectDevice(): DeviceKind {
+  if (typeof window === "undefined") return "desktop";
+  const w = window.innerWidth;
+  const coarse = !!window.matchMedia?.("(pointer: coarse)").matches;
+  return w <= 760 || (coarse && w <= 1024) ? "mobile" : "desktop";
+}
+
+export function useDevice(): DeviceKind {
+  const [d, setD] = useState<DeviceKind>("desktop");
+  useEffect(() => {
+    const up = () => setD(detectDevice());
+    up();
+    window.addEventListener("resize", up);
+    window.addEventListener("orientationchange", up);
+    return () => { window.removeEventListener("resize", up); window.removeEventListener("orientationchange", up); };
+  }, []);
+  return d;
+}
+
+export function MenuShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="menu-stage">
+      <div className="menu-beams" aria-hidden><i /><i /></div>
+      <div className="wrap menu-wrap">
+        <div className="menu-logo">
+          <div className="menu-marquee">
+            <div className="menu-bulbs" aria-hidden>{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 6) * 0.18}s` }} />)}</div>
+            <span className="menu-eyebrow">Now showing</span>
+            <h1 className="menu-title">Box Office <span>Studios</span></h1>
+            <div className="menu-bulbs" aria-hidden>{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 6) * 0.18}s` }} />)}</div>
+          </div>
+          <div className="menu-subtitle">Construa o próximo grande império de Hollywood</div>
+        </div>
+        {children}
+        <div className="menu-credits">Simulador de estúdio · v2 “Premiere”</div>
+      </div>
+    </div>
+  );
+}

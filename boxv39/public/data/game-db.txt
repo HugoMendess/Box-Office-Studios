@@ -1,0 +1,9 @@
+# Box Office Studios — banco de save (formato texto)
+# O jogo grava o progresso automaticamente no navegador (localStorage)
+# usando este mesmo formato. Exporte/importe o arquivo
+# box-office-studios-save.txt para levar o save para o celular depois.
+#
+# version=3
+# studio=
+# year=1 week=3
+{"version":3,"note":"template vazio — o save real é gerado pelo jogo"}

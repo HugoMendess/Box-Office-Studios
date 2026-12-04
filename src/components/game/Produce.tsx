@@ -1,0 +1,557 @@
+import type { Dispatch } from "react";
+import { CROWD_NAME, FILM_TYPES, G, MARKETING_OPTIONS, RATINGS, STORY_STYLES, TIERS } from "@/game/constants";
+import { PLATFORMS } from "@/game/market";
+import {
+  feeTotal,
+  filmTitle,
+  fmt,
+  futureReleaseOptions,
+  gameDateLabel,
+  genreById,
+  durationLabel,
+  filmBudgetTotal,
+  getPerson,
+  marketingTotal,
+  marketingImpact,
+  belowTheLine,
+} from "@/game/helpers";
+import { weeksLeftLabel } from "./FilmDetail";
+import { productionChapter, productionCostFactor } from "@/game/engine";
+import { TrackingPanel } from "./Tracking";
+import { SuggestionStrip, TeamBoard } from "./Casting";
+import { isInSeason } from "@/game/helpers";
+import { weeksUntilRelease } from "@/game/lookup"
+import { Avatar, MarketingOptions, Opt, PageHead, Pager, usePaged } from "./bits";
+import { perks, rankIdx } from "@/game/progression";
+import type { GameAction, GameState, Production } from "@/game/types";
+
+function previewProductionBudget(p: Production) {
+  const fees = feeTotal(p);
+  return fees + belowTheLine(fees, p.genre);
+}
+
+function CastStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<GameAction>; p: Production }) {
+  const hasProt = p.cast.some((c) => c.role === "protagonista");
+  const hasCoad = p.cast.some((c) => c.role === "coadjuvante");
+  return (
+    <>
+      {p.sequel && <div className="sequel-banner">🎬 <b>Sequência</b> — a equipe original que aceitou voltar já está contratada. Revise o elenco, monte a campanha e inicie a filmagem.</div>}
+      <TeamBoard st={st} dispatch={dispatch} p={p} />
+      {!hasProt ? (
+        <SuggestionStrip st={st} dispatch={dispatch} p={p} role="elenco" castRole="protagonista" title="⭐ Quem será o protagonista?" />
+      ) : !hasCoad ? (
+        <SuggestionStrip st={st} dispatch={dispatch} p={p} role="elenco" castRole="coadjuvante" title="🎭 Escolha o coadjuvante" />
+      ) : p.cast.length < 10 ? (
+        <SuggestionStrip st={st} dispatch={dispatch} p={p} role="elenco" castRole="apoio" title="➕ Quer reforçar o elenco? (opcional)" />
+      ) : null}
+      <div className="marketing-panel">
+        <div className="marketing-panel-head">
+          <div><span className="section-kicker">ALCANCE DO FILME</span><h3 style={{margin:"2px 0 3px"}}>📣 Campanha de Marketing</h3><small>Escolha os canais que realmente serão usados. Quanto maior o investimento e o impacto, maior o alcance inicial e a sustentação da bilheteria.</small></div>
+          <div className="marketing-summary"><b>{fmt(marketingTotal(p))}</b><span>investido</span><strong>+{marketingImpact(p)}</strong><span>impacto</span></div>
+        </div>
+        <MarketingOptions selections={p.marketingSelections || []} custom={p.customMarketing || 0} rank={rankIdx(st)} dispatch={dispatch} />
+      </div>
+      <div className="budgethero">
+        <span>ORÇAMENTO DE PRODUÇÃO</span>
+        <b>{fmt(previewProductionBudget(p))}</b>
+        <small>Cachês: {fmt(feeTotal(p))} · Produção física/equipe: {fmt(belowTheLine(feeTotal(p), p.genre))}</small>
+        <span style={{marginTop:8}}>MARKETING</span>
+        <b>{fmt(marketingTotal(p))}</b>
+        <span style={{marginTop:8}}>ORÇAMENTO FINAL</span>
+        <b>{fmt(previewProductionBudget(p) + marketingTotal(p))}</b>
+        <span style={{marginTop:8}}>CAIXA JÁ COMPROMETIDO</span>
+        <b>{fmt(p.cashSpent || 0)}</b>
+        <small>O valor sai do caixa conforme você contrata profissionais e adiciona marketing. Ao iniciar a filmagem, o restante da produção é reservado.</small>
+      </div>
+      <button className="launch" disabled={!hasProt || !hasCoad} onClick={() => dispatch({ type: "FINISH_CAST" })}>
+        {!hasProt && !hasCoad ? "Falta escolher protagonista e coadjuvante" : !hasProt ? "Falta escolher o protagonista" : !hasCoad ? "Falta escolher o coadjuvante" : "🎥 Fechar Elenco e Iniciar Filmagem (10 semanas)"}
+      </button>
+    </>
+  );
+}
+
+function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<GameAction>; p: Production }) {
+  const tier = p.producao > 150e6 ? "block" : p.producao >= 20e6 ? "medio" : "indie";
+  const info = TIERS[tier];
+  const options = futureReleaseOptions(st);
+  const selectedYear = p.releaseYear || st.ano;
+  const selectedWeek = p.releaseWeek || options[0]?.week;
+  const reviewDelta = p.releaseDateSelected ? weeksUntilRelease(st, p.releaseYear, p.releaseWeek) : Infinity;
+  const criticsUnlocked = !!p.reviews && reviewDelta <= 2;
+  const audienceUnlocked = !!p.reviews && reviewDelta < 0;
+  const acq = !!p.acquiredReady;
+  const acqCost = Number(p.acquisitionProdCost || 0);
+  const acqBid = Number(p.acquisitionCost || 0);
+  return (
+    <>
+      {acq ? (
+        <>
+          <div className="auc-cost acq">
+            <div><small>Custo de produção{p.acquiredFrom ? ` · ${p.acquiredFrom}` : ""}</small><b>{fmt(acqCost)}</b></div>
+            <i>+</i>
+            <div><small>Compra no leilão</small><b>{fmt(acqBid)}</b></div>
+            <i>=</i>
+            <div className="tot"><small>Orçamento do filme</small><b>{fmt(acqCost + acqBid)}</b></div>
+          </div>
+          <p className="footnote">🎟️ Filme comprado pronto: não há equipe para contratar. Monte a campanha de marketing e escolha a data de estreia. Crítica do festival: {p.reviews ? p.reviews.critics + "%" : "—"}.</p>
+          <div className="marketing-panel">
+            <div className="marketing-panel-head">
+              <div><span className="section-kicker">ALCANCE DO FILME</span><h3 style={{margin:"2px 0 3px"}}>📣 Campanha de Marketing</h3><small>O lançamento depende da campanha: filmes comprados não têm estrelas para puxar a estreia.</small></div>
+              <div className="marketing-summary"><b>{fmt(marketingTotal(p))}</b><span>investido</span><strong>+{marketingImpact(p)}</strong><span>impacto</span></div>
+            </div>
+            <MarketingOptions selections={p.marketingSelections || []} custom={p.customMarketing || 0} rank={rankIdx(st)} dispatch={dispatch} />
+          </div>
+        </>
+      ) : (
+      <div className="tierbox">
+        🎬 Filmagem concluída! <b style={{ color: "var(--gold)" }}>{info.nome}</b> · produção líquida {fmt(p.producao)} após
+        cachês · crítica estimada {p.reviews ? p.reviews.critics : "—"}%.
+      </div>
+      )}
+      <div className="ratingbox">
+        <div><b>{criticsUnlocked ? p.reviews!.critics + "%" : "—"}</b><small>Crítica</small></div>
+        <div><b>{audienceUnlocked ? p.reviews!.audience + "%" : "—"}</b><small>Público</small></div>
+        <div><b>{audienceUnlocked ? p.reviews!.cinema : "—"}</b><small>{CROWD_NAME}</small></div>
+      </div>
+      {p.modo === "streaming" && (
+        <>
+          <label>Plataforma de streaming</label>
+          <div className="opts">
+            {PLATFORMS.map((pl) => (
+              <Opt key={pl.nome} sel={p.platform === pl.nome} onClick={() => dispatch({ type: "SET_PLATFORM", name: pl.nome })}>
+                {pl.nome}
+                <small>demanda {(pl.mult * 100).toFixed(0)}%</small>
+              </Opt>
+            ))}
+          </div>
+        </>
+      )}
+      <label>Data de lançamento — obrigatoriamente futura</label>
+      <select
+        value={selectedYear + "-" + selectedWeek}
+        onChange={(e) => {
+          const [y, w] = e.target.value.split("-").map(Number);
+          dispatch({ type: "SET_RELEASE", year: y, week: w });
+        }}
+      >
+        {options.map((o) => (
+          <option key={o.year + "-" + o.week} value={o.year + "-" + o.week}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      {p.modo !== "streaming" && p.releaseDateSelected && (
+        <TrackingPanel st={st} p={p} year={selectedYear} week={selectedWeek} dispatch={dispatch} compact onPickDate={(year, week) => dispatch({ type: "SET_RELEASE", year, week })} />
+      )}
+      {p.modo !== "streaming" && !p.releaseDateSelected && <p className="footnote">Escolha uma data para ver a projeção de estreia e os concorrentes daquela semana.</p>}
+      <button className="launch" onClick={() => dispatch({ type: "SCHEDULE_RELEASE" })}>
+        📅 Agendar e Lançar na Data Escolhida
+      </button>
+    </>
+  );
+}
+
+const STEPS: { label: string; stages: Production["stage"][] }[] = [
+  { label: "Conceito", stages: ["setup"] },
+  { label: "Roteiro", stages: ["writer", "writing"] },
+  { label: "Direção", stages: ["director"] },
+  { label: "Elenco", stages: ["cast"] },
+  { label: "Filmagem", stages: ["filming"] },
+  { label: "Estreia", stages: ["ready", "scheduled"] },
+];
+
+function ProdStepper({ p }: { p: Production }) {
+  const current = Math.max(0, STEPS.findIndex((s) => s.stages.includes(p.stage)));
+  return (
+    <ol className="prod-stepper">
+      {STEPS.map((s, i) => (
+        <li key={s.label} className={i < current ? "done" : i === current ? "now" : ""}>
+          <span>{i < current ? "✓" : i + 1}</span>
+          <b>{s.label}</b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function ProductionScreen({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<GameAction>; p: Production }) {
+  const genre = p.genre ? genreById(p.genre) : null;
+  let body = null;
+  if (p.stage === "setup") {
+    body = (
+      <>
+        <label>Nome do filme</label>
+        <input type="text" value={p.title} onChange={(e) => dispatch({ type: "SET_PROD_TEXT", field: "title", value: e.target.value })} placeholder="Ex.: O Último Horizonte" />
+        <div className="grid">
+          <div>
+            <label>Duração (minutos)</label>
+            <input
+              className="mobile-number-input"
+              type="number"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              min={40}
+              max={300}
+              step={1}
+              enterKeyHint="done"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              value={p.duration}
+              onKeyDown={(e) => {
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+                if (["Backspace", "Delete", "Tab", "Enter", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+                if (!/^[0-9]$/.test(e.key)) e.preventDefault();
+              }}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 3);
+                dispatch({ type: "SET_PROD_TEXT", field: "duration", value: digits });
+              }}
+              onBlur={() => {
+                const n = Number(p.duration);
+                const safe = Number.isFinite(n) ? Math.max(40, Math.min(300, n || 40)) : 120;
+                dispatch({ type: "SET_PROD_TEXT", field: "duration", value: String(safe) });
+              }}
+              placeholder="120"
+              aria-label="Duração do filme em minutos"
+            />
+            <small style={{ color: "var(--sub)" }}>40 a 300 minutos · será exibido como {durationLabel(p.duration || "120")}</small>
+          </div>
+          <div>
+            <label>Classificação indicativa</label>
+            <div className="opts">
+              {RATINGS.map((x) => (
+                <Opt key={x} sel={p.rating === x} onClick={() => dispatch({ type: "SET_PROD_TEXT", field: "rating", value: x })}>
+                  {x}
+                </Opt>
+              ))}
+            </div>
+          </div>
+        </div>
+        <label>Franquia</label>
+        <select value={p.franchise === "Nova franquia" ? "__new__" : p.franchise} onChange={(e) => dispatch({ type: "SET_PROD_FRANCHISE", value: e.target.value === "__new__" ? "Nova franquia" : e.target.value })}>
+          <option value="Sem franquia">Sem franquia — filme único</option>
+          {Array.from(new Set([
+            ...st.history.map((f) => f.franchise || ""),
+            ...st.activeReleases.map((f) => f.franchise || ""),
+            ...st.scheduledReleases.map((f) => f.franchise || ""),
+            ...st.productions.map((f) => f.franchise || ""),
+          ])).filter((x) => x && x !== "Sem franquia" && x !== "Nova franquia").sort().map((name) => <option key={name} value={name}>{name}</option>)}
+          <option value="__new__">＋ Criar nova franquia</option>
+        </select>
+        {p.franchise === "Nova franquia" && (
+          <input type="text" value={p.customFranchise || ""} onChange={(e) => dispatch({ type: "SET_PROD_CUSTOM_FRANCHISE", value: e.target.value })} placeholder="Nome da nova franquia" style={{ marginTop: 8 }} />
+        )}
+        <button className="launch" disabled={!p.title.trim() || !p.tipoFilme || !p.genre || !p.roteiroEstilo || !/^\d+$/.test(p.duration) || Number(p.duration) < 40 || Number(p.duration) > 300 || (p.franchise === "Nova franquia" && !p.customFranchise.trim())} onClick={() => dispatch({ type: "FINISH_SETUP" })}>
+          Continuar para escolher o roteirista
+        </button>
+      </>
+    );
+  } else if (p.stage === "writer") {
+    body = (
+      <>
+        <TeamBoard st={st} dispatch={dispatch} p={p} />
+        <SuggestionStrip st={st} dispatch={dispatch} p={p} role="roteiristas" title="✍️ Escolha quem vai escrever o roteiro" />
+        <p className="footnote">Direção e elenco liberam quando o roteiro ficar pronto (4 semanas). O roteiro avança sozinho conforme você avança as semanas.</p>
+      </>
+    );
+  } else if (p.stage === "writing" && p.writer) {
+    const writer = getPerson(st, "roteiristas", p.writer.id);
+    body = (
+      <>
+        <TeamBoard st={st} dispatch={dispatch} p={p} />
+        <div className="tierbox">
+          ✍️ Roteiro em produção por <b>{writer?.nome}</b>.
+          <div className="progressbg">
+            <div className="progressfg" style={{ width: Math.min(100, ((p.weekInStage || 0) / 4) * 100) + "%" }} />
+          </div>
+          <div style={{ fontSize: ".72rem", color: "var(--sub)", marginTop: 4 }}>
+            Semana {p.weekInStage || 0} de 4 — {weeksLeftLabel(st, p)}
+          </div>
+        </div>
+      </>
+    );
+  } else if (p.stage === "director") {
+    body = (
+      <>
+        <TeamBoard st={st} dispatch={dispatch} p={p} />
+        <SuggestionStrip st={st} dispatch={dispatch} p={p} role="diretores" title="🎬 Escolha quem vai dirigir" />
+      </>
+    );
+  } else if (p.stage === "cast") body = <CastStage st={st} dispatch={dispatch} p={p} />;
+  else if (p.stage === "filming") {
+    body = (
+      <div className="tierbox">
+        🎥 Filmagem em andamento.
+        <div className="progressbg">
+          <div className="progressfg" style={{ width: Math.min(100, ((p.weekInStage || 0) / 10) * 100) + "%" }} />
+        </div>
+        <div style={{ fontSize: ".72rem", color: "var(--sub)", marginTop: 4 }}>
+          Semana {p.weekInStage || 0} de 10 — {weeksLeftLabel(st, p)}
+        </div>
+      </div>
+    );
+  } else if (p.stage === "ready") body = <ReadyStage st={st} dispatch={dispatch} p={p} />;
+  if (p.sequel && ["writer", "writing", "director"].includes(p.stage)) {
+    body = (
+      <>
+        {body}
+        <div className="sequel-banner" style={{ marginTop: 16 }}>🎬 <b>Sequência</b> — o elenco que voltou já está garantido. Quer reforçar? Clique em uma vaga do quadro acima; você ainda pode mexer na etapa de elenco, antes da filmagem.</div>
+      </>
+    );
+  }
+
+  return (
+    <div className="card">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        <button className="ghost" onClick={() => dispatch({ type: "CLOSE_PRODUCTION_MANAGE" })}>
+          ← Voltar à lista
+        </button>
+        <button
+          className="ghost"
+          onClick={() =>
+            dispatch({ type: "ASK_CONFIRM", msg: "Cancelar esta produção? O progresso será perdido.", action: { type: "CANCEL_PROD" } })
+          }
+        >
+          Cancelar Produção
+        </button>
+      </div>
+      <h2 className="prod-film-title">{filmTitle(p)}</h2>
+      <p className="prod-film-kicker">
+        {genre ? `${genre.icone} ${genre.nome} · ` : ""}{p.modo === "streaming" ? "📺 Streaming" : "🎬 Cinema"}
+        {p.scriptQuality != null ? ` · 📜 Roteiro comprado (qualidade ${p.scriptQuality})` : ""}
+      </p>
+      {!p.acquiredReady && <ProdStepper p={p} />}
+      {!p.acquiredReady && productionCostFactor(st, p) < 1 && (
+        <div className="genre-cost-note">
+          <span>🩸</span>
+          <span>
+            <b>{`Terror sai barato: cachês e produção a ${Math.round(productionCostFactor(st, p) * 100)}% do preço normal`}</b>
+            <small>{productionChapter(st, p) > 1 ? `Capítulo ${productionChapter(st, p)} da franquia. Cada sequência encarece um pouco, até o preço cheio no 6º filme.` : "Filme original. Se a franquia crescer, as sequências vão encarecendo até o preço cheio no 6º filme."}</small>
+          </span>
+        </div>
+      )}
+      {body}
+    </div>
+  );
+}
+
+function prodStageInfo(p: Production) {
+  if (p.stage === "setup") return { label: "📝 Definindo o conceito", pct: null as number | null };
+  if (p.stage === "writer") return { label: "✍️ Aguardando escolha de roteirista", pct: null as number | null };
+  if (p.stage === "writing") return { label: "✍️ Roteiro em andamento — semana " + (p.weekInStage || 0) + "/4", pct: Math.min(100, ((p.weekInStage || 0) / 4) * 100) };
+  if (p.stage === "director") return { label: "🎬 Aguardando escolha de diretor(a)", pct: null };
+  if (p.stage === "cast") return { label: "🌟 Montando elenco (" + p.cast.length + "/10)", pct: null };
+  if (p.stage === "filming") return { label: "🎥 Filmagem em andamento — semana " + (p.weekInStage || 0) + "/10", pct: Math.min(100, ((p.weekInStage || 0) / 10) * 100) };
+  if (p.stage === "scheduled") return { label: "📅 Lançamento agendado", pct: null };
+  return { label: "✅ Pronto para lançar!", pct: null };
+}
+
+/**
+ * Semanas até o lançamento. Agendados: conta exata. Sem data: estimativa de
+ * quanto falta para o filme ficar pronto (roteiro 4 sem. + filmagem 10 sem.).
+ */
+function releaseEta(st: GameState, p: Production): { weeks: number; exact: boolean } {
+  if (p.stage === "scheduled") return { weeks: Math.max(0, weeksUntilRelease(st, p.releaseYear, p.releaseWeek)), exact: true };
+  const w = p.weekInStage || 0;
+  if (p.stage === "ready") return { weeks: 0, exact: false };
+  if (p.stage === "filming") return { weeks: Math.max(0, 10 - w), exact: false };
+  if (p.stage === "cast" || p.stage === "director") return { weeks: 10, exact: false };
+  if (p.stage === "writing") return { weeks: Math.max(0, 4 - w) + 10, exact: false };
+  return { weeks: 14, exact: false };
+}
+
+/** Ordem: agendados (o mais próximo primeiro), prontos sem data, depois os mais adiantados. */
+function releaseOrder(st: GameState, p: Production) {
+  const eta = releaseEta(st, p);
+  if (p.stage === "scheduled") return eta.weeks;
+  if (p.stage === "ready") return 1000;
+  return 2000 + eta.weeks;
+}
+
+export function ProductionsListScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
+  const items: Production[] = [...st.productions, ...st.scheduledReleases]
+    .sort((a, b) => releaseOrder(st, a) - releaseOrder(st, b));
+  const pg = usePaged(items, 6, "", false);
+  if (!items.length) return null;
+  return (
+    <div className="card">
+      <h3>🎬 Filmes em Produção ({items.length})</h3>
+      <p className="footnote" style={{ marginTop: -4 }}>Ordenados pelo lançamento: agendados mais próximos primeiro, depois os prontos sem data e os que ainda estão sendo feitos.</p>
+      <div className="prodlist">
+        {pg.slice.map((p) => {
+          const genre = p.genre ? genreById(p.genre) : null;
+          const info = prodStageInfo(p);
+          const ready = p.stage === "ready";
+          const scheduled = p.stage === "scheduled";
+          const left = weeksLeftLabel(st, p);
+          const eta = releaseEta(st, p);
+          const etaTone = scheduled ? (eta.weeks <= 2 ? "soon" : "sched") : ready ? "ready" : "prod";
+          return (
+            <div key={p.id} className="prodcard clickable" onClick={() => dispatch({ type: "VIEW_FILM", id: p.id })}>
+              <div className={`prod-eta ${etaTone}`}>
+                <b>{scheduled ? (eta.weeks <= 0 ? "Esta semana" : eta.weeks === 1 ? "1 semana" : `${eta.weeks} semanas`) : ready ? "Sem data" : `~${eta.weeks} semanas`}</b>
+                <span>{scheduled ? "para a estreia" : ready ? "escolha a estreia" : "até ficar pronto"}</span>
+              </div>
+              <div className="pctop">
+                <div className="prodcard-title">{filmTitle(p)}</div>
+                <button
+                  className="ghost"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (scheduled) dispatch({ type: "VIEW_FILM", id: p.id });
+                    else dispatch({ type: "MANAGE_PRODUCTION", id: p.id });
+                  }}
+                >
+                  {scheduled ? "Ver ficha" : ready ? "🚀 Lançar" : "Gerenciar"}
+                </button>
+              </div>
+              <div style={{ color: "var(--sub)", fontSize: ".74rem", marginTop: 2 }}>
+                {genre ? `${genre.icone} ${genre.nome} · ` : ""}{p.modo === "streaming" ? "📺 Streaming" : "🎬 Cinema"}
+              </div>
+              <div className={"pcstage" + (ready ? " needsaction" : "")}>{info.label}</div>
+              {scheduled && (
+                <div className="weeks-left">
+                  📅 {gameDateLabel(p.releaseYear, p.releaseWeek)} · {left}
+                </div>
+              )}
+              <div className="prod-budget">💰 Orçamento final: <b>{fmt(filmBudgetTotal(p) + marketingTotal(p))}</b></div>
+              {!scheduled && left && <div className="weeks-left">{left}</div>}
+              {info.pct !== null && (
+                <div className="progressbg">
+                  <div className="progressfg" style={{ width: info.pct + "%" }} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <Pager page={pg.page} pages={pg.pages} onPage={pg.setPage} />
+    </div>
+  );
+}
+
+export function NoProductionScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
+  const np = st.newProd;
+  return (
+    <div className="card">
+      <h3>🎬 Criar Novo Filme</h3>
+      <button type="button" className="prod-shortcut" onClick={() => dispatch({ type: "SET_VIEW", view: "scripts" })}>
+        <span>📜</span>
+        <span><b>Atalho: comprar um roteiro pronto</b><small>{(st.scriptMarket || []).length} roteiros à venda · pule as 4 semanas de escrita</small></span>
+        <span>→</span>
+      </button>
+      <button type="button" className="prod-shortcut" onClick={() => { dispatch({ type: "SET_STUDIO_TAB", tab: "leiloes" }); dispatch({ type: "SET_VIEW", view: "studios" }); }}>
+        <span>🎟️</span>
+        <span><b>Comprar um filme pronto em leilão</b><small>{(st.auctions || []).length} filme(s) de baixo orçamento à venda · só distribuir, sem filmar</small></span>
+        <span>→</span>
+      </button>
+      <div className="modebtns">
+        <button className={np.modo === "cinema" ? "on" : ""} onClick={() => dispatch({ type: "SET_NEWPROD_MODE", modo: "cinema" })}>
+          🎬 Cinema
+        </button>
+        <button className={np.modo === "streaming" ? "on" : ""} onClick={() => dispatch({ type: "SET_NEWPROD_MODE", modo: "streaming" })}>
+          📺 Direto Streaming
+        </button>
+      </div>
+      <h3>🎞️ Tipo de Filme</h3>
+      <div className="opts">
+        {FILM_TYPES.map((t) => (
+          <Opt key={t.id} sel={np.tipoFilme === t.id} onClick={() => dispatch({ type: "SET_NEWPROD_FIELD", field: "tipoFilme", value: t.id })}>
+            {t.nome}
+          </Opt>
+        ))}
+      </div>
+      {np.tipoFilme && (
+        <>
+          <h3 style={{ marginTop: 14 }}>🎭 Gênero</h3>
+          <p style={{ color: "var(--sub)", fontSize: ".76rem" }}>Ordenados da maior para a menor tendência.</p>
+          <div className="genre-grid">
+            {G.slice().sort((a,b) => (st.genreTrends[b.id] || 0) - (st.genreTrends[a.id] || 0)).map((g) => {
+              const trend = st.genreTrends[g.id] || 0;
+              const inSeason = isInSeason(g.id, st.week, st.ano);
+              return (
+                <button type="button" key={g.id} className={"genre-card" + (np.genre === g.id ? " sel" : "")} onClick={() => dispatch({ type: "SET_NEWPROD_GENRE", genre: g.id })}>
+                  <span className="genre-card-icon">{g.icone}</span>
+                  <span className="genre-card-name">{g.nome}</span>
+                  <span className="gs-progress"><i style={{ width: trend + "%" }} /></span>
+                  <span className="genre-card-foot"><b>{trend.toFixed(0)}%</b>{inSeason ? <em>em temporada</em> : trend >= 95 ? <em>em alta</em> : null}</span>
+                </button>
+              );
+            })}
+          </div>
+          <h3 style={{ marginTop: 14 }}>✍️ Estilo do roteiro</h3>
+          <div className="opts">
+            {STORY_STYLES.slice().sort((a,b) => b.tendencia-a.tendencia).map((style) => (
+              <Opt key={style.id} sel={np.roteiroEstilo === style.id} onClick={() => dispatch({ type: "SET_NEWPROD_FIELD", field: "roteiroEstilo", value: style.id })}>
+                {style.nome}<small>{style.tendencia}% de tendência</small>
+              </Opt>
+            ))}
+          </div>
+        </>
+      )}
+      <button className="launch" disabled={!np.tipoFilme || !np.genre || !np.roteiroEstilo} onClick={() => dispatch({ type: "START_PROD" })}>
+        Iniciar Pré-produção
+      </button>
+    </div>
+  );
+}
+
+export function ActiveReleasesBox({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
+  const pg = usePaged(st.activeReleases, 5, "", false);
+  if (!st.activeReleases.length) return null;
+  return (
+    <div className="card">
+      <h3>🎞️ Filmes em Circulação</h3>
+      {pg.slice.map((r) => (
+        <div
+          key={r.id}
+          className="picked clickable"
+          style={{ justifyContent: "space-between", flexWrap: "wrap" }}
+          onClick={() => dispatch({ type: "VIEW_FILM", id: r.id })}
+        >
+          <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+            <b>{r.titulo}</b>
+            <small style={{ color: "var(--sub)" }}>
+              {r.genreNome} · {r.stage === "negotiate" ? "🤝 Ofertas de streaming — precisa de decisão" : r.stage === "cinema" ? `🎬 Em cartaz · ${r.weeklyUS.length}º fim de semana` : r.stage === "vod" ? "💳 Em VOD" : r.stage === "bluray" ? "📀 Blu-ray / DVD" : `📺 Streaming · ${r.currentDeal?.platform || ""}`}
+              {" · "}Global {fmt(r.theatricalGlobal)}
+            </small>
+          </span>
+          <button
+            className="ghost"
+            onClick={(e) => {
+              e.stopPropagation();
+              dispatch({ type: "VIEW_FILM", id: r.id });
+            }}
+          >
+            Ver Filme
+          </button>
+        </div>
+      ))}
+      <Pager page={pg.page} pages={pg.pages} onPage={pg.setPage} />
+    </div>
+  );
+}
+
+export function MovieScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
+  const managed = st.productions.find((x) => x.id === st.managingProduction);
+  if (managed) {
+    return (
+      <>
+        <ActiveReleasesBox st={st} dispatch={dispatch} />
+        <ProductionScreen st={st} dispatch={dispatch} p={managed} />
+      </>
+    );
+  }
+  return (
+    <div className="screen">
+      <PageHead kicker="Estúdio" icon="🎬" title="Produzir" desc="Desenvolva novos filmes, acompanhe a linha de produção e lance seus projetos prontos.">
+        <div className="head-stat"><span>Em produção</span><b>{st.productions.length}</b></div>
+        <div className="head-stat"><span>Agendados</span><b>{st.scheduledReleases.length}</b></div>
+      </PageHead>
+      <ProductionsListScreen st={st} dispatch={dispatch} />
+      <NoProductionScreen st={st} dispatch={dispatch} />
+      <ActiveReleasesBox st={st} dispatch={dispatch} />
+    </div>
+  );
+}

@@ -1,0 +1,144 @@
+/* =====================================================================
+   Box Office Studios — ajustes finos para celulares (todos os tamanhos).
+   Carregado por último. Cobre: 320–430px retrato, telas baixas/paisagem,
+   áreas seguras (notch) e alvos de toque.
+   ===================================================================== */
+
+.gs-fab, .gs-mobile-item { display: none !important; }
+
+/* ---------- Mercado de verba livre (todas as larguras) ---------- */
+.mkt-custom { margin: 4px 0 12px; padding: 14px; border-radius: 16px; background: radial-gradient(400px 160px at 0% 0%, rgba(233,195,124,.12), transparent 70%), var(--panel); border: 1px solid rgba(233,195,124,.3); }
+.mkt-custom-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.mkt-custom-head b { display: block; font-size: .9rem; }
+.mkt-custom-head small { display: block; margin-top: 3px; font-size: .72rem; color: var(--sub); line-height: 1.45; }
+.mkt-custom-impact { flex: 0 0 auto; text-align: right; font-size: 1.3rem; font-weight: 900; color: var(--emerald); line-height: 1; }
+.mkt-custom-impact small { display: block; font-size: .56rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--sub); margin-top: 3px; }
+.mkt-custom-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.mkt-custom-row input[type=range] { flex: 1; min-width: 0; height: 28px; accent-color: var(--gold); }
+.mkt-custom-input { display: inline-flex; align-items: center; gap: 4px; margin: 0 !important; padding: 0 10px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line2); text-transform: none !important; letter-spacing: 0 !important; font-size: .8rem !important; color: var(--sub) !important; }
+.mkt-custom-input input { width: 64px !important; min-height: 38px !important; padding: 4px 2px !important; border: 0 !important; background: transparent !important; text-align: right; font-weight: 800; color: var(--txt) !important; font-size: 16px !important; }
+.mkt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.mkt-chips button { padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line2); background: var(--panel2); color: var(--sub); font: 700 .74rem var(--font-ui); }
+.mkt-chips button.on { border-color: var(--gold); color: var(--txt); background: rgba(233,195,124,.16); }
+
+/* ---------- Áreas seguras (notch / Dynamic Island / barra de gestos) ---------- */
+@supports (padding: max(0px)) {
+  .gs-hud, .gs-ticker, .gs-content { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+}
+
+/* ---------- Tablets e celulares (layout com barra de abas) ---------- */
+@media (max-width: 980px) {
+  .gs-mobile-item { display: flex !important; }
+  .gs-fab {
+    display: flex !important; position: fixed; z-index: 72;
+    right: max(14px, env(safe-area-inset-right)); bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    width: 62px; height: 62px; border-radius: 20px; border: 0;
+    flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: #1c1405; background: linear-gradient(180deg, #f6d99c, var(--gold) 50%, #c99a48);
+    box-shadow: 0 14px 30px -10px rgba(233,195,124,.75), 0 0 0 4px rgba(6,7,11,.7), inset 0 1px 0 rgba(255,255,255,.6);
+    font: 900 .56rem var(--font-ui); letter-spacing: .02em; transition: transform .12s;
+  }
+  .gs-fab:active { transform: scale(.93); }
+  .gs-content { padding-bottom: 160px; }
+  .gs-tabbar button { min-height: 48px; }
+  .gs-nav-item { min-height: 44px; }
+}
+
+/* ---------- Celulares em retrato ---------- */
+@media (max-width: 640px) {
+  /* Cabeçalho em uma linha só, rolando com a página (libera a tela). */
+  .gs-hud { position: relative !important; flex-wrap: nowrap !important; gap: 6px !important; padding-top: max(8px, env(safe-area-inset-top)) !important; padding-bottom: 8px !important; }
+  .gs-hud-stats { flex: 1 1 auto; min-width: 0; gap: 6px; overflow: visible; }
+  .gs-stat { padding: 5px 9px !important; border-radius: 12px !important; }
+  .gs-stat-label { font-size: .5rem !important; letter-spacing: .1em !important; }
+  .gs-stat.money { min-width: 0; padding-right: 9px !important; }
+  .gs-stat.money b { font-size: 1rem !important; }
+  .gs-delta { font-size: .58rem; }
+  .gs-stat.rep { padding: 4px !important; }
+  .gs-stat.rep > div:last-child { display: none !important; }
+  .gs-ring { width: 34px !important; height: 34px !important; flex-basis: 34px !important; }
+  .gs-ring span { width: 27px !important; height: 27px !important; }
+  .gs-timedock { width: auto !important; flex: 0 0 auto; gap: 5px !important; }
+  .gs-play, .gs-cal { display: none !important; }
+  .gs-skip { height: 42px !important; min-width: 42px !important; padding: 0 8px !important; border-radius: 12px !important; font-size: .74rem !important; gap: 3px !important; }
+  .gs-icon-btn { width: 40px; height: 40px; flex-basis: 40px; }
+  .gs-ticker { height: 28px; gap: 8px; }
+  .gs-ticker-tag { font-size: .52rem; padding: 2px 6px; }
+  .gs-ticker-inner { font-size: .7rem; }
+  .gs-tabbar button span { font-size: .58rem; }
+
+  /* Tipografia e espaçamentos */
+  .page-head h2 { font-size: 1.4rem !important; gap: 10px !important; }
+  .page-head p { font-size: .84rem; }
+  .gs-content { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .hq-hero h1 { font-size: 1.4rem !important; }
+  .hq-kpi > b { font-size: 1.1rem !important; }
+  .hq-panel, .film-panel { padding: 14px !important; }
+
+  /* Alvos de toque confortáveis */
+  .seg button, .bo-picker-group button, .pager-btn, .dur-chips button, .mkt-chips button { min-height: 40px; }
+  button.ghost { min-height: 42px; }
+
+  /* Modais em formato de "folha" com rolagem */
+  .modalcard { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .modalcard .launch, .modalcard .ghost { min-height: 48px; }
+
+  /* Listas e tabelas */
+  .gs-chart-row { grid-template-columns: 26px minmax(0, 1fr) 78px 54px !important; gap: 6px !important; font-size: .76rem !important; }
+  .scrolltable, .bo-table-wrap { -webkit-overflow-scrolling: touch; }
+  .mkt-custom-row { flex-wrap: wrap; }
+  .mkt-custom-row input[type=range] { flex-basis: 100%; }
+}
+
+/* ---------- Celulares pequenos (iPhone SE 1ª geração, Galaxy compactos) ---------- */
+@media (max-width: 360px) {
+  .gs-delta { display: none !important; }
+  .gs-stat.money b { font-size: .92rem !important; }
+  .gs-skip { min-width: 38px !important; padding: 0 6px !important; }
+  .gs-skip svg { width: 14px; height: 14px; }
+  .gs-tabbar button span { font-size: .52rem; }
+  .gs-fab { width: 56px; height: 56px; border-radius: 18px; }
+  .hq-kpis { gap: 6px !important; }
+  .hq-kpi { padding: 12px !important; }
+  .head-stat { padding: 7px 8px !important; }
+  .head-stat b { font-size: .92rem !important; }
+  .genre-grid { grid-template-columns: 1fr 1fr !important; gap: 6px !important; }
+  .stock-price b { font-size: 1.8rem !important; }
+  .film-hero h1 { font-size: 1.6rem !important; }
+  .film-kpis { gap: 6px !important; }
+  .ticket { padding: 12px !important; gap: 10px !important; }
+  .ticket .poster-sm { width: 52px; height: 76px; }
+  .ticket-nums { gap: 5px !important; }
+  .ms-card, .fac-card, .script-card { padding: 12px !important; }
+}
+
+/* ---------- Telas baixas / celular deitado ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  .gs-hud { position: relative !important; flex-wrap: nowrap !important; padding-top: 6px !important; padding-bottom: 6px !important; gap: 8px !important; }
+  .gs-hud-stats { flex: 1 1 auto; overflow: visible; }
+  .gs-stat.date, .gs-stat.rep > div:last-child { display: none !important; }
+  .gs-stat { padding: 5px 10px !important; }
+  .gs-timedock { width: auto !important; flex: 0 0 auto; }
+  .gs-play { height: 42px !important; padding: 0 14px !important; flex: 0 0 auto !important; }
+  .gs-play small { display: none; }
+  .gs-cal, .gs-skip { height: 42px !important; min-width: 42px !important; }
+  .gs-ticker { display: none !important; }
+  .gs-tabbar { padding: 3px 8px calc(3px + env(safe-area-inset-bottom, 0px)) !important; }
+  .gs-tabbar button { flex-direction: row !important; gap: 6px !important; min-height: 40px !important; padding: 4px !important; }
+  .gs-fab { display: none !important; }
+  .gs-content { padding-bottom: 80px !important; }
+  .modalwrap { align-items: center !important; padding: 8px !important; }
+  .modalcard { max-height: calc(100vh - 16px) !important; overflow-y: auto !important; border-radius: 18px !important; }
+  .modalcard.promo-card, .modalcard.result-card, .modalcard.gs-weekend, .modalcard.sequel-modal { max-height: calc(100vh - 16px) !important; }
+  .gs-sidebar { width: min(70vw, 300px); }
+  .menu-wrap { min-height: auto !important; padding: 12px 0 !important; }
+  .menu-logo { margin-bottom: 10px !important; }
+  .menu-marquee { padding: 8px 18px !important; }
+  .menu-title { font-size: 1.8rem !important; margin: 2px 0 6px !important; }
+  .film-hero { grid-template-columns: auto minmax(0, 1fr) !important; }
+  .film-hero .poster-lg { width: 110px; height: 150px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-fab { transition: none; }
+}
