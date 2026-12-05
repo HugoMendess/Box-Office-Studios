@@ -224,6 +224,7 @@ export function Hud({ st, dispatch, onOpenNav }: { st: GameState; dispatch: Disp
   const delta = st.money - prev;
   const rep = Math.round(st.rep);
   return (
+    <>
     <header className="gs-hud">
       <button className="gs-icon-btn gs-only-mobile" onClick={onOpenNav} aria-label="Abrir menu"><Menu size={20} /></button>
       <div className="gs-hud-stats">
@@ -260,6 +261,14 @@ export function Hud({ st, dispatch, onOpenNav }: { st: GameState; dispatch: Disp
         </button>
       </div>
     </header>
+    {/* Celular: faixa com a data atual (o bloco de data do HUD não cabe na linha). */}
+    <button className="gs-mdate" onClick={() => dispatch({ type: "TOGGLE_CAL", open: true })} aria-label="Abrir calendário">
+      <CalendarDays size={14} />
+      <b>{gameDateLabel(st.ano, st.week)}</b>
+      <span className="gs-mdate-week">Semana {st.week}/52</span>
+      <span className="gs-mdate-zone">{zone.icone} {zone.nome}</span>
+    </button>
+    </>
   );
 }
 
@@ -315,6 +324,7 @@ export function WeekendModal({ st, dispatch }: { st: GameState; dispatch: Dispat
   return (
     <div className="modalwrap" id="bomModal" onClick={(e) => { if ((e.target as HTMLElement).id === "bomModal") close(); }}>
       <div className="modalcard gs-weekend">
+        <button className="modal-x" onClick={close} aria-label="Fechar">✕</button>
         <div className="gs-weekend-head">
           <span className="gs-kicker">Relatório do fim de semana</span>
           <h3>{wk ? gameDateLabel(wk.year, wk.week) : "Bilheteria"}</h3>

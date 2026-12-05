@@ -1,4 +1,4 @@
-import { useState, type Dispatch } from "react";
+import { useEffect, useRef, useState, type Dispatch } from "react";
 import { CROWD_NAME, FILM_TYPES, G, MARKETING_OPTIONS, RATINGS, STORY_STYLES, TIERS } from "@/game/constants";
 import { PLATFORMS } from "@/game/market";
 import {
@@ -22,7 +22,7 @@ import { TrackingPanel } from "./Tracking";
 import { SuggestionStrip, TeamBoard } from "./Casting";
 import { isInSeason } from "@/game/helpers";
 import { weeksUntilRelease } from "@/game/lookup"
-import { Avatar, MarketingOptions, Opt, PageHead, Pager, usePaged } from "./bits";
+import { Avatar, MarketingOptions, Opt, PageHead, Pager, useDevice, usePaged } from "./bits";
 import { perks, rankIdx } from "@/game/progression";
 import type { GameAction, GameState, Production } from "@/game/types";
 
@@ -34,11 +34,32 @@ function previewProductionBudget(p: Production) {
 function CastStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<GameAction>; p: Production }) {
   const hasProt = p.cast.some((c) => c.role === "protagonista");
   const hasCoad = p.cast.some((c) => c.role === "coadjuvante");
+  // No celular: depois de fechar os papéis principais, os cards de sugestão
+  // ficam recolhidos atrás de um botão, e a tela desce até o próximo passo.
+  const mobile = useDevice() !== "desktop";
+  const [moreOpen, setMoreOpen] = useState(false);
+  const nextRef = useRef<HTMLDivElement>(null);
+  const prevLen = useRef(p.cast.length);
+  useEffect(() => {
+    const grew = p.cast.length > prevLen.current;
+    prevLen.current = p.cast.length;
+    if (!mobile || !grew) return;
+    const t = window.setTimeout(() => nextRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    return () => window.clearTimeout(t);
+  }, [p.cast.length, mobile]);
+  const collapsed = mobile && hasProt && hasCoad && !moreOpen;
   return (
     <>
       {p.sequel && <div className="sequel-banner">🎬 <b>Sequência</b> — a equipe original que aceitou voltar já está contratada. Revise o elenco, monte a campanha e inicie a filmagem.</div>}
       <TeamBoard st={st} dispatch={dispatch} p={p} />
-      {!hasProt ? (
+      <div ref={nextRef} className="cast-next-anchor" />
+      {collapsed ? (
+        p.cast.length < 10 && (
+          <button className="cast-more-btn" onClick={() => { setMoreOpen(true); window.setTimeout(() => nextRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}>
+            <span>＋</span><b>Adicionar mais atores</b><small>Opcional · reforce o elenco</small>
+          </button>
+        )
+      ) : !hasProt ? (
         <SuggestionStrip st={st} dispatch={dispatch} p={p} role="elenco" castRole="protagonista" title="⭐ Quem será o protagonista?" />
       ) : !hasCoad ? (
         <SuggestionStrip st={st} dispatch={dispatch} p={p} role="elenco" castRole="coadjuvante" title="🎭 Escolha o coadjuvante" />

@@ -112,25 +112,37 @@ export function MainMenu({
   );
 
   if (device === "mobile") {
-    const primary = items.filter((i) => i.tone === "primary");
-    const rest = items.filter((i) => i.tone !== "primary");
+    // Hierarquia de jogo: ação principal grande, secundária logo abaixo e
+    // atalhos pequenos (ajustes, sobre, sair) numa fileira no rodapé.
+    const main = items.filter((i) => i.id === "continue" || i.id === "new");
+    const del = items.find((i) => i.id === "delete");
+    const small = items.filter((i) => i.id === "settings" || i.id === "about" || i.id === "exit");
     return (
-      <div className="mm mm-mobile">
+      <div className="mm mm-mobile mm-v3">
         <div className="menu-beams" aria-hidden><i /><i /></div>
         <header className="mm-m-top">
           {logo}
           <p className="menu-subtitle">Construa o próximo grande império de Hollywood</p>
         </header>
-        {summary}
-        <div className="mm-m-actions">
-          {primary.map((i) => (
-            <button key={i.id} className="mm-m-primary" onClick={i.run}>
-              <span className="i">{i.icon}</span><span><b>{i.label}</b><small>{i.sub}</small></span>
-            </button>
-          ))}
-          <div className="mm-m-grid">
-            {rest.map((i) => (
-              <button key={i.id} className={"mm-m-tile" + (i.tone === "danger" ? " danger" : "")} onClick={i.run}>
+        <div className="mm-v3-body">
+          {summary && (
+            <div className="mm-v3-save">
+              {summary}
+              {del && <button className="mm-v3-del" onClick={del.run} aria-label={del.label} title={del.label}>🗑️</button>}
+            </div>
+          )}
+          <div className="mm-v3-main">
+            {main.map((i, idx) => (
+              <button key={i.id} className={"mm-v3-btn" + (idx === 0 ? " primary" : "")} onClick={i.run}>
+                <span className="i">{i.icon}</span>
+                <span className="t"><b>{i.label}</b><small>{i.sub}</small></span>
+                <span className="arrow">›</span>
+              </button>
+            ))}
+          </div>
+          <div className="mm-v3-row">
+            {small.map((i) => (
+              <button key={i.id} className={"mm-v3-chip" + (i.tone === "danger" ? " danger" : "")} onClick={i.run}>
                 <span className="i">{i.icon}</span><b>{i.label}</b>
               </button>
             ))}

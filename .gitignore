@@ -9,3 +9,7 @@ node_modules/@capacitor/**/.gradle/
 
 # Cache local do TanStack
 .tanstack/
+
+# Saídas de build/cache locais
+.vercel/
+node_modules/.nitro/

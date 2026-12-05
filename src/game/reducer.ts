@@ -88,6 +88,15 @@ function hireCastRole(st: GameState, role: CastRole): boolean {
   return true;
 }
 
+const SHALLOW_ACTIONS = new Set<string>([
+  "SET_VIEW", "TOGGLE_CAL", "VIEW_FILM", "VIEW_PERSON", "NAV_BACK", "CLOSE_FILM", "VIEW_FRANCHISE", "CLOSE_FRANCHISE",
+  "VIEW_STUDIO", "CLOSE_STUDIO", "NEXT_RESULT", "VIEW_RELEASE", "CLOSE_RELEASE", "SET_CHARTS_TAB", "SET_NOWPLAYING_TAB",
+  "VIEW_PLATFORM", "CLOSE_PLATFORM", "SET_STUDIO_TAB", "CLEAR_TOAST", "CLEAR_BOXMODAL", "SET_BOXOFFICE_CONTEXT",
+  "SET_LIST_CONTEXT", "CLEAR_FLASH", "CLEAR_TRACKING", "CLEAR_LEVELUP", "CLEAR_PROMOTION", "CLEAR_YEAREND",
+  "OPEN_PICKER", "CLOSE_PICKER", "PICKER_PAGE", "AWARDS_NEXT", "END_CONTINUE", "ASK_CONFIRM", "CANCEL_CONFIRM",
+  "MANAGE_PRODUCTION", "CLOSE_PRODUCTION_MANAGE",
+]);
+
 export function reducer(state: GameState | null, action: GameAction): GameState | null {
   if (action.type === "START") {
     const freshState = fresh(String(action.name || ""), String(action.icon || "🎬"), Number(action.budget || 500e6), Number(action.startYear || new Date().getFullYear()));
@@ -304,7 +313,18 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
     return { ...state, toast: null, picker };
   }
 
-  const st = structuredClone(state) as GameState;
+  // Ações de navegação/interface só trocam campos do topo do estado: uma cópia
+  // rasa basta. Clonar o jogo inteiro a cada toque deixava o celular lento.
+  const st = (SHALLOW_ACTIONS.has(action.type)
+    ? {
+        ...state,
+        navHistory: state.navHistory ? [...state.navHistory] : state.navHistory,
+        newsQueue: state.newsQueue ? [...state.newsQueue] : state.newsQueue,
+        pendingTracking: state.pendingTracking ? [...state.pendingTracking] : state.pendingTracking,
+        picker: state.picker ? { ...state.picker } : state.picker,
+        career: state.career ? { ...state.career } : state.career,
+      }
+    : structuredClone(state)) as GameState;
   st.toast = null;
   switch (action.type) {
     case "CLEAR_TOAST":
