@@ -1716,6 +1716,8 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
   const [pageSize, setPageSize] = useState(10);
   const [showOpeningInsights, setShowOpeningInsights] = useState(false);
   const boxOfficeTableRef = useRef<HTMLDivElement | null>(null);
+  // No celular a tabela larga vira uma lista de cards de ranking.
+  const mobileCards = useDevice() === "mobile";
 
   // Ao avançar 1/4/10 semanas, o ranking semanal acompanha automaticamente
   // a semana atual. A navegação manual continua disponível para consultar o histórico.
@@ -2004,6 +2006,112 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
   const biggestOpeningHistoryUS = allTimeOpeningFilms.slice().sort((a: any, b: any) => Number(b.openingUS || b.weeklyUS?.[0] || 0) - Number(a.openingUS || a.weeklyUS?.[0] || 0))[0] || null;
   const biggestOpeningHistoryGlobal = allTimeOpeningFilms.slice().sort((a: any, b: any) => Number(b.openingGlobal || b.opening || b.weeklyGlobal?.[0] || 0) - Number(a.openingGlobal || a.opening || a.weeklyGlobal?.[0] || 0))[0] || null;
 
+  /* ---------- Cards de ranking (celular) ---------- */
+  type BoCard = {
+    key: string; title: string; icon?: string; mine?: boolean; open: () => void; sub: string; tags: string[];
+    main: { l: string; v: number; txt?: string }; extra: { l: string; v: string; tone?: "pos" | "neg"; wide?: boolean }[]; list?: string[];
+  };
+  const isWeeklyRank = ranking === "weeklyUS" || ranking === "weeklyGlobal";
+  const pct = (v: number | null | undefined) => v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+  const cardOf = (r: any): BoCard => {
+    const m: any = metrics(r, isWeeklyRank);
+    const film = (main: BoCard["main"], extra: BoCard["extra"], tags: string[] = []): BoCard => ({
+      key: r.id,
+      title: String(r.titulo || r.title || "—"),
+      mine: !!r.isPlayer || r.studioNome === st.studio,
+      open: () => dispatch({ type: "VIEW_FILM", id: r.id }),
+      sub: [r.studioNome || "—", ranking === "year" && r.rerelease ? `${selectedYear} · orig. ${r.releaseYear || r.ano}` : (r.releaseYear || r.ano)].filter(Boolean).join(" · "),
+      tags, main, extra,
+    });
+    if (ranking === "studioGlobal" || ranking === "studioUS") {
+      const g = Number(ranking === "studioUS" ? r.studioGrossUS : r.studioGrossGlobal) || 0;
+      return { key: r.id, title: r.studioNome || "—", icon: "🏢", mine: r.studioNome === st.studio, open: () => dispatch({ type: "VIEW_STUDIO", name: r.studioNome || "—" }),
+        sub: `${r.studioFilms || 0} filmes`, tags: [], main: { l: ranking === "studioUS" ? "Bilheteria EUA" : "Bilheteria global", v: g },
+        extra: [{ l: "Média por filme", v: fmt(r.studioFilms ? g / r.studioFilms : 0) }] };
+    }
+    if (ranking === "franchiseGlobal" || ranking === "franchiseUS") {
+      const g = Number(ranking === "franchiseUS" ? r.franchiseGrossUS : r.franchiseGrossGlobal) || 0;
+      return { key: r.id, title: r.franchise, icon: "🎬", mine: r.studioNome === st.studio, open: () => dispatch({ type: "VIEW_FRANCHISE", name: r.franchise }),
+        sub: `${r.franchiseFilms || 0} filmes · ${r.studioNome || "—"}`, tags: [], main: { l: ranking === "franchiseUS" ? "Bilheteria EUA" : "Bilheteria global", v: g },
+        extra: [{ l: "Média", v: fmt(r.franchiseAverage || 0) }, { l: "Maior filme", v: `${r.franchiseBiggestFilm || "—"} · ${fmt(r.franchiseBiggestGlobal || 0)}`, wide: true }] };
+    }
+    if (ranking === "billionStudios") {
+      const n = Number(r.billion1Count || 0);
+      return { key: r.id, title: r.studioNome || "—", icon: "🏢", mine: r.studioNome === st.studio, open: () => dispatch({ type: "VIEW_STUDIO", name: r.studioNome || "—" }),
+        sub: `${r.billion2Count || 0} acima de US$ 2B`, tags: [], main: { l: n === 1 ? "filme de US$ 1B+" : "filmes de US$ 1B+", v: n, txt: String(n) },
+        extra: [{ l: "Soma dos bilionários", v: fmt(r.billion1Gross || 0) }], list: r.billion1Films || [] };
+    }
+    if (isWeeklyRank) {
+      const g = ranking === "weeklyGlobal";
+      const drop = g ? m.weeklyDropGlobal : m.weeklyDrop;
+      const tag = m.isRerelease ? `🔁 ${m.weekendNumber}º FDS` : m.weekendNumber === 1 ? "Estreia" : `${m.weekendNumber}º FDS`;
+      return film({ l: g ? "Fim de semana · global" : "Fim de semana · EUA", v: g ? m.weeklyGlobal : m.weeklyUS },
+        [{ l: "Variação", v: pct(drop), tone: drop == null ? undefined : drop < 0 ? "neg" : "pos" }, { l: g ? "Total global" : "Total EUA", v: fmt(g ? m.global : m.us) }], [tag]);
+    }
+    if (ranking === "openingUS" || ranking === "openingGlobal") {
+      const g = ranking === "openingGlobal";
+      const open = g ? m.openingGlobal : m.openingUS;
+      const total = g ? m.global : m.us;
+      return film({ l: g ? "Estreia global" : "Estreia EUA", v: open }, [{ l: g ? "Total global" : "Total EUA", v: fmt(total) }, { l: "Multiplicador", v: open ? (total / open).toFixed(2) + "x" : "—" }]);
+    }
+    if (ranking === "usAllTime") return film({ l: "Bilheteria EUA", v: m.us }, [{ l: "Internacional", v: fmt(m.intl) }, { l: "Global", v: fmt(m.global) }]);
+    if (ranking === "intlAllTime") return film({ l: "Bilheteria internacional", v: m.intl }, [{ l: "EUA", v: fmt(m.us) }, { l: "Global", v: fmt(m.global) }]);
+    if (ranking === "globalAllTime") return film({ l: "Bilheteria global", v: m.global }, [{ l: "EUA", v: fmt(m.us) }, { l: "Internacional", v: fmt(m.intl) }]);
+    if (ranking === "previewUS") return film({ l: "Pré-estreia EUA", v: m.previewUS }, [{ l: "Estreia EUA", v: fmt(m.openingUS) }, { l: "Total EUA", v: fmt(m.us) }]);
+    // Ano: o valor principal segue a ordenação escolhida.
+    const cols: { k: typeof yearSort; l: string; v: number }[] = [
+      { k: "global", l: "Global", v: m.global }, { k: "us", l: "EUA", v: m.us }, { k: "intl", l: "Internacional", v: m.intl }, { k: "preview", l: "Prévia EUA", v: m.previewUS },
+    ];
+    const main = cols.find((c) => c.k === yearSort) || cols[0];
+    const tags = r.rerelease ? ["🔁 Relançamento"] : r.includesRerelease ? ["+ relançamento"] : [];
+    return film({ l: main.k === "global" ? "Bilheteria global" : main.l, v: main.v }, cols.filter((c) => c !== main).map((c) => ({ l: c.l, v: fmt(c.v) })), tags);
+  };
+  const cards = mobileCards ? rows.map(cardOf) : [];
+  const cardMax = Math.max(1, ...cards.map((c) => c.main.v));
+  const rankOffset = (safePage - 1) * pageSize;
+  const mobileList = (
+    <>
+      <div className="bo-sortchips">
+        <span>{ranking === "year" ? "Ordenar por" : "Ordem"}</span>
+        <div>
+          {ranking === "year"
+            ? ([["global", "Global"], ["us", "EUA"], ["intl", "Internacional"], ["preview", "Prévia"]] as [typeof yearSort, string][]).map(([k, l]) => (
+                <button key={k} className={yearSort === k ? "on" : ""} onClick={() => { setYearSort(k); setPage(1); }}>{l}</button>
+              ))
+            : (<>
+                <button className={sortDir === "desc" ? "on" : ""} onClick={() => { setSortDir("desc"); setPage(1); }}>↓ Maior primeiro</button>
+                <button className={sortDir === "asc" ? "on" : ""} onClick={() => { setSortDir("asc"); setPage(1); }}>↑ Menor primeiro</button>
+              </>)}
+        </div>
+      </div>
+      <div ref={boxOfficeTableRef} className="bo-cards">
+        {cards.map((c, i) => {
+          const rank = rankOffset + i + 1;
+          return (
+            <button key={c.key} className={"bo-card" + (c.mine ? " mine" : "") + (rank <= 3 && sortDir === "desc" ? " podium p" + rank : "")} onClick={c.open}>
+              <span className="bo-card-rank">{rank}</span>
+              <span className="bo-card-body">
+                <span className="bo-card-title">{c.mine ? "👑 " : c.icon ? c.icon + " " : ""}{c.title}</span>
+                <span className="bo-card-sub">{c.sub}{c.tags.map((t) => <em key={t}>{t}</em>)}</span>
+                <span className="bo-card-main"><strong>{c.main.txt ?? fmt(c.main.v)}</strong><small>{c.main.l}</small></span>
+                <span className="bo-card-bar"><i style={{ width: Math.max(3, (c.main.v / cardMax) * 100) + "%" }} /></span>
+                {c.extra.length > 0 && (
+                  <span className="bo-card-extra">
+                    {c.extra.map((x) => <span key={x.l} className={(x.tone || "") + (x.wide ? " wide" : "")}><small>{x.l}</small><b>{x.v}</b></span>)}
+                  </span>
+                )}
+                {c.list && c.list.length > 0 && (
+                  <span className="bo-card-list">{c.list.slice(0, 4).map((f) => <span key={f}>• {f}</span>)}{c.list.length > 4 && <span>+{c.list.length - 4} filmes</span>}</span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+        {!cards.length && <p className="hq-empty">Ainda não há dados suficientes para este ranking.</p>}
+      </div>
+    </>
+  );
+
   const SortHead = ({ label, sort }: { label: string; sort: SortKey }) => (
     <button className="bo-sort" onClick={() => toggleSort(sort)}>{label} {sortKey === sort && ranking !== "year" ? (sortDir === "asc" ? "↑" : "↓") : "↕"}</button>
   );
@@ -2099,7 +2207,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
       {ranking === "billionStudios" ? <div className="franchise-stats" style={{ marginTop: 10 }}><Stat v={String(sourceRows.filter((r) => Number(r.billion1Count || 0) > 0).length)} l="Estúdios com filme US$ 1B+" /><Stat v={String(sourceRows.filter((r) => Number(r.billion2Count || 0) > 0).length)} l="Estúdios com filme US$ 2B+" /><Stat v={String(sourceRows.reduce((a, r) => a + Number(r.billion1Count || 0), 0))} l="Filmes US$ 1B+" /><Stat v={String(sourceRows.reduce((a, r) => a + Number(r.billion2Count || 0), 0))} l="Filmes US$ 2B+" /></div> : null}
       {ranking === "weeklyUS" && <div className="franchise-stats" style={{ marginTop: 10 }}><Stat v={fmt(weeklyTotalUS)} l={`Total arrecadado nos EUA · ${selectedYear}, fim de semana ${selectedWeek}`} /></div>}
       {ranking === "weeklyGlobal" && <div className="franchise-stats" style={{ marginTop: 10 }}><Stat v={fmt(weeklyTotalGlobal)} l={`Total arrecadado global · ${selectedYear}, fim de semana ${selectedWeek}`} /></div>}
-      <div ref={boxOfficeTableRef} className="scrolltable bo-table-wrap" style={{ marginTop: 14 }}><table className="bo-table"><thead><tr>
+      {mobileCards ? mobileList : <div ref={boxOfficeTableRef} className="scrolltable bo-table-wrap" style={{ marginTop: 14 }}><table className="bo-table"><thead><tr>
         <th>#</th>
         {(ranking === "studioGlobal" || ranking === "studioUS") ? <><th><SortHead label="Estúdio" sort="studio" /></th><th><SortHead label={ranking === "studioUS" ? "EUA" : "Global"} sort="studioGross" /></th><th>Filmes</th><th>Média/filme</th></> : (ranking === "franchiseGlobal" || ranking === "franchiseUS") ? <><th><SortHead label="Franquia" sort="title" /></th><th>Filmes</th><th><SortHead label={ranking === "franchiseUS" ? "EUA" : "Global"} sort="franchiseGross" /></th><th>Média</th><th>Maior filme</th></> : ranking === "billionStudios" ? <><th><SortHead label="Estúdio" sort="studio" /></th><th><SortHead label="1B+" sort="billionCount" /></th><th>2B+</th><th>Soma 1B+</th><th>Filmes</th></> : <><th><SortHead label="Título" sort="title" /></th><th><SortHead label="Ano" sort="year" /></th><th><SortHead label="Estúdio" sort="studio" /></th></>}
         {(ranking === "weeklyUS" || ranking === "weeklyGlobal") && <><th>Fim de semana</th><th><SortHead label="Semana" sort="weekly" /></th><th>Variação</th><th><SortHead label="Total" sort={ranking === "weeklyGlobal" ? "global" : "us"} /></th></>}
@@ -2133,7 +2241,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
           </tr>;
         })}
         {!rows.length && <tr><td colSpan={(ranking === "studioGlobal" || ranking === "studioUS") ? 5 : ((ranking === "franchiseGlobal" || ranking === "franchiseUS") ? 6 : (ranking === "billionStudios" ? 6 : (ranking === "year" ? 8 : 7)))}>Ainda não há dados suficientes para este ranking.</td></tr>}
-      </tbody></table></div>
+      </tbody></table></div>}
       <div className="bo-pagination">
         <button className="ghost" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>← Anterior</button>
         <span>Página <b>{safePage}</b> de <b>{totalPages}</b> · {totalRows} {ranking === "studioGlobal" || ranking === "studioUS" || ranking === "billionStudios" ? "estúdios" : (ranking === "franchiseGlobal" || ranking === "franchiseUS" ? "franquias" : "filmes")}</span>

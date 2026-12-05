@@ -303,3 +303,74 @@ html[data-theme="light"] .modal-x { background: rgba(255,255,255,.9); }
 }
 @media (max-width: 640px) { .card h3 + p.footnote, .card h3 + .footnote { display: none !important; } }
 @media (max-width: 640px) { .gs-chart-row.head { font-size: .5rem !important; } .gs-chart-row.head > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+
+/* =====================================================================
+   Bilheteria no celular — cards de ranking no lugar da tabela larga.
+   ===================================================================== */
+.bo-sortchips { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; }
+.bo-sortchips > span { flex: none; font-size: .56rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--sub); }
+.bo-sortchips > div { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.bo-sortchips > div::-webkit-scrollbar { display: none; }
+.bo-sortchips button { flex: none; min-height: 36px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line2); background: var(--panel); color: var(--sub); font: 800 .74rem var(--font-ui); white-space: nowrap; }
+.bo-sortchips button.on { color: #1c1405; border-color: transparent; background: linear-gradient(180deg, #f6d99c, var(--gold)); }
+
+.bo-cards { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 10px; }
+.bo-card {
+  position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; align-items: start; width: 100%;
+  padding: 12px 12px 12px 10px; border-radius: 16px; text-align: left; cursor: pointer; color: var(--txt);
+  border: 1px solid var(--line2); background: linear-gradient(180deg, var(--surface2), var(--surface)); transition: transform .12s;
+}
+.bo-card:active { transform: scale(.985); }
+.bo-card-rank {
+  width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; margin-top: 2px;
+  background: var(--panel2); border: 1px solid var(--line2); font: 900 1rem var(--font-display); color: var(--sub); font-variant-numeric: tabular-nums;
+}
+.bo-card-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bo-card-title { font: 700 1rem/1.2 var(--font-display); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bo-card-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: .7rem; color: var(--sub); }
+.bo-card-sub em { font-style: normal; font-size: .58rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; color: var(--gold); background: rgba(233,195,124,.12); border: 1px solid rgba(233,195,124,.3); }
+.bo-card-main { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.bo-card-main strong { font: 900 1.3rem/1 var(--font-ui); color: var(--gold); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.bo-card-main small { font-size: .58rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); }
+.bo-card-bar { display: block; height: 5px; margin: 6px 0 2px; border-radius: 99px; background: rgba(255,255,255,.06); overflow: hidden; }
+.bo-card-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #c99a48, var(--gold)); }
+.bo-card-extra { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; margin-top: 6px; }
+.bo-card-extra > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.035); border: 1px solid var(--line); }
+.bo-card-extra small { font-size: .52rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bo-card-extra b { font-size: .8rem; font-weight: 800; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bo-card-extra .pos b { color: var(--emerald); }
+.bo-card-extra .neg b { color: var(--red); }
+.bo-card-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: .72rem; color: var(--sub); }
+
+/* Pódio e filmes do jogador */
+.bo-card.podium .bo-card-rank { border: 0; color: #1c1405; }
+.bo-card.p1 .bo-card-rank { background: linear-gradient(160deg, #fbe3a8, #d4a24c); box-shadow: 0 6px 16px -6px rgba(233,195,124,.8); }
+.bo-card.p2 .bo-card-rank { background: linear-gradient(160deg, #eef1f6, #a9b1bf); }
+.bo-card.p3 .bo-card-rank { background: linear-gradient(160deg, #f1c49b, #b9773f); }
+.bo-card.p1 { border-color: rgba(233,195,124,.45); background: radial-gradient(260px 120px at 0% 0%, rgba(233,195,124,.14), transparent 70%), linear-gradient(180deg, var(--surface2), var(--surface)); }
+.bo-card.p1 .bo-card-main strong { font-size: 1.5rem; }
+.bo-card.mine { border-color: rgba(63,224,172,.45); box-shadow: inset 3px 0 0 var(--emerald); }
+.bo-card.mine .bo-card-bar i { background: linear-gradient(90deg, #2bb98c, var(--emerald)); }
+
+html[data-theme="light"] .bo-card-main strong { color: #9a6b12; }
+html[data-theme="light"] .bo-card-bar { background: rgba(0,0,0,.07); }
+html[data-theme="light"] .bo-card-extra > span { background: rgba(0,0,0,.03); }
+
+@media (max-width: 640px) {
+  /* Seletor de ranking: chips quebram linha em vez de sumir na lateral. */
+  .bo-picker { padding: 12px !important; gap: 10px !important; }
+  .bo-picker-group > div { flex-wrap: wrap !important; overflow: visible !important; gap: 6px !important; }
+  .bo-picker-group button { min-height: 36px !important; padding: 6px 10px !important; font-size: .72rem !important; }
+  .bo-toolbar p { font-family: var(--font-display); font-size: .92rem !important; font-weight: 700; color: var(--txt) !important; }
+  .bo-pagination { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; }
+  .bo-pagination > span { grid-column: 1 / -1; grid-row: 1; text-align: center; }
+  .bo-pagination button { width: 100%; }
+}
+.bo-card-extra { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)) !important; }
+.bo-card-extra > span { padding: 6px 7px; }
+.bo-card-extra b { white-space: nowrap; display: block !important; font-size: .78rem; }
+.bo-card-extra > span.wide { grid-column: 1 / -1; }
+.bo-card-extra > span.wide b { white-space: normal; }
+.bo-card-extra { display: flex !important; flex-wrap: wrap; }
+.bo-card-extra > span { flex: 1 1 0; }
+.bo-card-extra > span.wide { flex-basis: 100%; }
