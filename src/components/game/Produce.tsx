@@ -179,6 +179,86 @@ function FranchiseMeter({ st, p }: { st: GameState; p: Production }) {
   );
 }
 
+type FranchiseCard = { name: string; films: number; inProgress: number; gross: number; lastTitle: string; genreId: string; lastYear: number };
+
+function playerFranchises(st: GameState, currentId?: string): FranchiseCard[] {
+  const map = new Map<string, FranchiseCard>();
+  const valid = (x?: string) => !!x && x !== "Sem franquia" && x !== "Nova franquia";
+  const at = (name: string) => {
+    let c = map.get(name);
+    if (!c) { c = { name, films: 0, inProgress: 0, gross: 0, lastTitle: "", genreId: "", lastYear: 0 }; map.set(name, c); }
+    return c;
+  };
+  const released = [...st.history, ...st.activeReleases] as any[];
+  released.forEach((f) => {
+    if (!valid(f.franchise)) return;
+    const c = at(f.franchise);
+    c.films++;
+    c.gross += Number(f.theatricalGlobal || f.theatrical || 0);
+    const y = Number(f.releaseYear || f.ano || 0);
+    if (y >= c.lastYear) { c.lastYear = y; c.lastTitle = filmTitle(f); c.genreId = f.genreId || c.genreId; }
+  });
+  ([...st.scheduledReleases, ...st.productions] as any[]).forEach((f) => {
+    if (!valid(f.franchise) || f.id === currentId) return;
+    const c = at(f.franchise);
+    c.inProgress++;
+    if (!c.genreId) c.genreId = f.genreId || f.genre || "";
+  });
+  return [...map.values()].sort((x, y) => y.gross - x.gross || y.films - x.films);
+}
+
+/** Escolha da franquia em cartões: original, uma das suas franquias ou uma nova. */
+function FranchisePicker({ st, p, dispatch }: { st: GameState; p: Production; dispatch: Dispatch<GameAction> }) {
+  const list = playerFranchises(st, p.id);
+  const set = (value: string) => dispatch({ type: "SET_PROD_FRANCHISE", value });
+  const isNew = p.franchise === "Nova franquia";
+  const isNone = !p.franchise || p.franchise === "Sem franquia";
+  return (
+    <div className="frp">
+      <div className="frp-head">
+        <label>Franquia</label>
+        <small>{list.length ? `${list.length} ${list.length === 1 ? "franquia sua" : "franquias suas"}` : "Você ainda não tem franquias"}</small>
+      </div>
+      <div className="frp-grid" role="radiogroup" aria-label="Franquia do filme">
+        <button type="button" role="radio" aria-checked={isNone} className={"frp-card" + (isNone ? " on" : "")} onClick={() => set("Sem franquia")}>
+          <span className="frp-ico">🎬</span>
+          <span className="frp-txt"><b>Filme original</b><small>História nova, sem ligação com outros filmes.</small></span>
+        </button>
+        {list.map((f) => {
+          const on = p.franchise === f.name;
+          const g = f.genreId ? genreById(f.genreId) : null;
+          return (
+            <button key={f.name} type="button" role="radio" aria-checked={on} className={"frp-card" + (on ? " on" : "")} onClick={() => set(f.name)}>
+              <span className="frp-ico">{g?.icone || "🧩"}</span>
+              <span className="frp-txt">
+                <b>{f.name}</b>
+                <small>{f.lastTitle ? `Último: ${f.lastTitle}` : "Primeiro filme em produção"}</small>
+                <span className="frp-meta">
+                  {f.films > 0 && <i>{`${f.films} ${f.films === 1 ? "filme" : "filmes"}`}</i>}
+                  {f.gross > 0 && <i>{fmt(f.gross)}</i>}
+                  {f.inProgress > 0 && <i className="busy">{`${f.inProgress} em produção`}</i>}
+                  <i className="next">{`Cap. ${f.films + f.inProgress + 1}`}</i>
+                </span>
+              </span>
+            </button>
+          );
+        })}
+        <div className={"frp-card frp-new" + (isNew ? " on" : "")} role="radio" aria-checked={isNew} tabIndex={0}
+          onClick={() => { if (!isNew) set("Nova franquia"); }}
+          onKeyDown={(e) => { if (!isNew && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); set("Nova franquia"); } }}>
+          <span className="frp-ico">＋</span>
+          <span className="frp-txt">
+            <b>Criar nova franquia</b>
+            {isNew
+              ? <input type="text" autoFocus value={p.customFranchise || ""} onChange={(e) => dispatch({ type: "SET_PROD_CUSTOM_FRANCHISE", value: e.target.value })} placeholder="Nome da franquia" onClick={(e) => e.stopPropagation()} />
+              : <small>Este filme abre uma série com sequências.</small>}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const STEPS: { label: string; stages: Production["stage"][] }[] = [
   { label: "Conceito", stages: ["setup"] },
   { label: "Roteiro", stages: ["writer", "writing"] },
@@ -256,20 +336,7 @@ export function ProductionScreen({ st, dispatch, p }: { st: GameState; dispatch:
             </div>
           </div>
         </div>
-        <label>Franquia</label>
-        <select value={p.franchise === "Nova franquia" ? "__new__" : p.franchise} onChange={(e) => dispatch({ type: "SET_PROD_FRANCHISE", value: e.target.value === "__new__" ? "Nova franquia" : e.target.value })}>
-          <option value="Sem franquia">Sem franquia — filme único</option>
-          {Array.from(new Set([
-            ...st.history.map((f) => f.franchise || ""),
-            ...st.activeReleases.map((f) => f.franchise || ""),
-            ...st.scheduledReleases.map((f) => f.franchise || ""),
-            ...st.productions.map((f) => f.franchise || ""),
-          ])).filter((x) => x && x !== "Sem franquia" && x !== "Nova franquia").sort().map((name) => <option key={name} value={name}>{name}</option>)}
-          <option value="__new__">＋ Criar nova franquia</option>
-        </select>
-        {p.franchise === "Nova franquia" && (
-          <input type="text" value={p.customFranchise || ""} onChange={(e) => dispatch({ type: "SET_PROD_CUSTOM_FRANCHISE", value: e.target.value })} placeholder="Nome da nova franquia" style={{ marginTop: 8 }} />
-        )}
+        <FranchisePicker st={st} p={p} dispatch={dispatch} />
         <button className="launch" disabled={!p.title.trim() || !p.tipoFilme || !p.genre || !p.roteiroEstilo || !/^\d+$/.test(p.duration) || Number(p.duration) < 40 || Number(p.duration) > 300 || (p.franchise === "Nova franquia" && !p.customFranchise.trim())} onClick={() => dispatch({ type: "FINISH_SETUP" })}>
           Continuar para escolher o roteirista
         </button>

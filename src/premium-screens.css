@@ -508,3 +508,56 @@ input.search {
   .film-hero .poster-lg.has-art, .lg-lead .poster-lg.has-art { width: 160px !important; height: 240px !important; }
   .film-poster-col { justify-self: center; }
 }
+
+/* Pôster ampliado */
+.poster.has-art[role="button"] { cursor: zoom-in; }
+.poster.has-art[role="button"]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.poster-modal { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 20px;
+  background: rgba(3,4,8,.82); backdrop-filter: blur(10px); animation: pmFade .18s ease both; cursor: zoom-out; }
+.poster-modal-body { display: flex; flex-direction: column; align-items: center; gap: 12px; cursor: default; animation: pmPop .26s cubic-bezier(.2,1.2,.4,1) both; }
+.poster-modal-frame { position: relative; width: min(calc((100dvh - 120px) * 2 / 3), 92vw, 600px); aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 40px 90px -20px rgba(0,0,0,.95), 0 0 0 1px rgba(255,255,255,.12); }
+.poster-modal-frame .poster-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.poster-modal-bar { width: min(calc((100dvh - 120px) * 2 / 3), 92vw, 600px); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.poster-modal-bar b { font-family: var(--font-display); font-size: 1.05rem; color: #fff; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.poster-modal-bar .ghost { flex: none; min-height: 38px; font-size: .78rem !important; }
+.poster-modal-x { position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.2); background: rgba(20,22,30,.8); color: #fff; font-size: 1.6rem; line-height: 1; cursor: pointer; padding: 0 0 3px; }
+.poster-modal-x:hover { border-color: var(--gold); color: var(--gold); }
+@keyframes pmFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pmPop { from { opacity: 0; transform: scale(.94) translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Perfil dos estúdios de nicho (universo de heróis, terror barato, autoral) */
+.studio-card-profile { display: block; margin-top: 2px; color: var(--gold) !important; font-weight: 800; font-size: .66rem; letter-spacing: .04em; }
+
+/* =====================================================================
+   Seletor de franquia (criação do filme)
+   ===================================================================== */
+.frp { margin-top: 14px; }
+.frp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.frp-head label { margin: 0; }
+.frp-head small { color: var(--sub); font-size: .72rem; }
+.frp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 8px; max-height: 360px; overflow-y: auto; padding: 2px; }
+.frp-card { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 14px; text-align: left; border-radius: 14px;
+  border: 1px solid var(--line2); background: var(--panel2); color: var(--txt); font: inherit; cursor: pointer; transition: border-color .15s, background .15s, transform .12s; min-width: 0; }
+.frp-card:hover { border-color: rgba(233,195,124,.45); }
+.frp-card:active { transform: scale(.985); }
+.frp-card.on { border-color: var(--gold); background: radial-gradient(300px 120px at 0% 0%, rgba(233,195,124,.16), transparent 70%), var(--panel2); box-shadow: 0 0 0 1px var(--gold) inset; }
+.frp-card.on::after { content: "✓"; position: absolute; top: 10px; right: 12px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--gold); color: #1c1405; font-size: .7rem; font-weight: 900; }
+.frp-ico { flex: 0 0 40px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid var(--line2); font-size: 1.2rem; }
+.frp-card.on .frp-ico { border-color: rgba(233,195,124,.5); }
+.frp-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; padding-right: 18px; }
+.frp-txt b { font-size: .9rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frp-txt small { color: var(--sub); font-size: .72rem; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.frp-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.frp-meta i { font-style: normal; font-size: .64rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--sub); }
+.frp-meta i.busy { color: var(--gold); background: rgba(233,195,124,.12); }
+.frp-meta i.next { margin-left: auto; background: transparent; padding: 2px 0; letter-spacing: .06em; text-transform: uppercase; }
+.frp-card.on .frp-meta i.next { color: var(--gold); }
+.frp-new { border-style: dashed; }
+.frp-new.on { border-style: solid; }
+.frp-new input { margin-top: 4px !important; min-height: 38px; }
+@media (max-width: 640px) {
+  .frp-grid { grid-template-columns: 1fr; max-height: none; }
+  .frp-card { padding: 12px; }
+}

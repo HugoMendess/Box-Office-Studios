@@ -12,7 +12,6 @@ import {
   RIVAL_STUDIOS,
   RIVAL_TITLES,
   SCRIPT_LOGLINES,
-  SCRIPT_TITLE_PARTS,
   STORY_STYLES,
   STUDIOS,
   TIERS,
@@ -55,6 +54,7 @@ import { ageUpPeople, initPeople } from "./people";
 import { FACILITY_UNLOCK, RANK_PERKS, STUDIO_RANKS, computedRankIdx, perks, rankIdx } from "./progression";
 import { pushNews, weeklyNews } from "./news";
 import { careerPerks, checkMilestones, initCareer, trackWeekend, xpForCareerEnd, xpForRelease } from "./career";
+import { pickGenreTitle } from "./titles";
 import { initPlayerStock, initRivalStocks, markPlayerRelease, onPlayerCareerEnd, onPlayerOpening, playerStockShock, weeklyStockTick } from "./stocks";
 import {
   creditBoxOffice,
@@ -301,16 +301,11 @@ function talentDiscount(st: Pick<GameState, "facilities">) {
 /* ------------------------------------------------------------------ */
 
 function scriptTitle(st: GameState, genreId: string) {
-  const parts = SCRIPT_TITLE_PARTS[genreId] || SCRIPT_TITLE_PARTS.drama;
   const taken = new Set(
-    [...st.history, ...st.productions, ...st.scheduledReleases, ...st.activeReleases, ...st.marketFilms, ...(st.scriptMarket || [])]
+    [...st.history, ...st.productions, ...st.scheduledReleases, ...st.activeReleases, ...st.marketFilms, ...(st.releasedFilms || []), ...(st.scriptMarket || [])]
       .map((f: any) => String(f.titulo || f.title || "").toLocaleLowerCase()),
   );
-  for (let i = 0; i < 12; i++) {
-    const t = `${pick(parts[0])} ${pick(parts[1])}`;
-    if (!taken.has(t.toLocaleLowerCase())) return t;
-  }
-  return `${pick(parts[0])} ${pick(parts[1])} ${Math.floor(rand(2, 9))}`;
+  return pickGenreTitle(genreId, Math.random, (t) => taken.has(t.toLocaleLowerCase()));
 }
 
 function makeScriptOffer(st: GameState) {

@@ -51,7 +51,7 @@ function usedTitles(st: GameState) {
 }
 
 export function makeAuction(st: GameState): Auction {
-  const seller = pick(STUDIOS.filter((s) => s.tier === "indie"));
+  const seller = pick(STUDIOS.filter((s) => s.tier === "indie" && !s.perfil));
   const genreObj = pick([...G].filter((g) => g.id !== "super")) || pick([...G]);
   // Orçamentos baixos são bem mais comuns que os de US$ 40M+.
   const productionCost = round(5e6 + Math.pow(Math.random(), 1.6) * 45e6, 500_000);
@@ -79,7 +79,9 @@ export function makeAuction(st: GameState): Auction {
   a.bid = round(productionCost * rand(0.04, 0.1));
   a.buyNow = round(Math.max(premium * rand(1.25, 1.45), a.bid * 2.5), 500_000);
   // 2–4 estúdios interessados, cada um com o seu teto secreto.
-  const pool = STUDIOS.filter((s) => s.nome !== seller.nome && s.nome !== st.studio);
+  // O estúdio do universo de heróis não compra filmes avulsos; os estúdios de
+  // nicho (terror barato / autoral) só disputam os gêneros em que atuam.
+  const pool = STUDIOS.filter((s) => s.nome !== seller.nome && s.nome !== st.studio && s.perfil !== "universo" && (!s.perfil || s.especialidade.includes(genreObj.id)));
   const n = 2 + Math.floor(Math.random() * 3);
   const chosen = pool.slice().sort(() => Math.random() - 0.5).slice(0, n);
   a.rivals = chosen.map((s) => {

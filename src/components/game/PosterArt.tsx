@@ -268,7 +268,7 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
       art.push(<circle key="boom" cx={cx} cy={horizon - 40} r={55} fill={`url(#${uid}-glow)`} />);
       art.push(skyline(rng, horizon + 12, pal.sil, pal.accent, "sky", 70));
       for (let i = 0; i < 14; i++) art.push(<circle key={"sp" + i} cx={cx + (rng() - 0.5) * 140} cy={horizon - 40 + (rng() - 0.5) * 120} r={0.6 + rng() * 1.4} fill={pal.glow} opacity={0.8} />);
-      art.push(figure(100 + (rng() - 0.5) * 40, 300, 150, pal.sil, "hero"));
+      art.push(<g key="heroRim" stroke={pal.glow} strokeWidth={1.4} strokeOpacity={0.7}>{figure(100 + (rng() - 0.5) * 40, 300, 150, pal.sil, "hero")}</g>);
       break;
     }
     case "super": {
@@ -497,7 +497,11 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
     .slice(0, 3);
   const castLine = cast.map((n) => n.toUpperCase()).join("   ");
   const castFit = castLine.length * 6.4 * 0.62 + castLine.length * 1.6 > 184;
-  const billing = `${(info.studio || "").toUpperCase()} APRESENTA · ${cast.join(" · ").toUpperCase()} · DIREÇÃO ${(info.director || "").toUpperCase()}`;
+  const billing = [
+    info.studio ? `${info.studio.toUpperCase()} APRESENTA` : "",
+    ...cast.map((c) => c.toUpperCase()),
+    info.director ? `DIREÇÃO ${info.director.toUpperCase()}` : "",
+  ].filter(Boolean).join(" · ");
   const darkInk = parseInt(pal.ink.slice(1, 3), 16) < 128;
   const showText = detail !== "art";
   const full = detail === "full";
@@ -552,7 +556,7 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
           {full && (
             <g fontFamily="var(--font-ui), Arial Narrow, Arial, sans-serif" fill={pal.ink} textAnchor="middle">
               {info.director && <text x="100" y={layout === 0 ? 252 : 258} fontSize="5.2" letterSpacing="1.2" opacity="0.8">{`UM FILME DE ${info.director.toUpperCase()}`}</text>}
-              <text x="100" y={layout === 0 ? 262 : 268} fontSize="3.4" letterSpacing="0.3" opacity="0.45" {...(billing.length > 70 ? { textLength: 176, lengthAdjust: "spacingAndGlyphs" } : {})}>{billing.slice(0, 140)}</text>
+              {billing && <text x="100" y={layout === 0 ? 262 : 268} fontSize="3.4" letterSpacing="0.3" opacity="0.45" {...(billing.length > 70 ? { textLength: 176, lengthAdjust: "spacingAndGlyphs" } : {})}>{billing.slice(0, 140)}</text>}
               <text x="100" y={layout === 0 ? 280 : 276} fontSize="7.4" fontWeight="900" letterSpacing="2.2" fill={pal.accent}>{(info.dateLabel || (info.year ? String(info.year) : "EM BREVE")).toUpperCase()}</text>
             </g>
           )}

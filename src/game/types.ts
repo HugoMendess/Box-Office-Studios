@@ -143,6 +143,19 @@ export interface BoxOfficeRecords {
   history: { kind: "openingUS" | "openingGlobal" | "totalGlobal"; entry: RecordEntry }[];
 }
 
+export interface RivalUniverseState {
+  filmes: number;
+  equipes: number;
+  desdeEquipe: number;
+  fase: number;
+  /** Empolgação do público com o universo (0,55–1,4): sobe com notas A, cai com B- para baixo. */
+  hype: number;
+  heroi: Record<string, number>;
+  ultimo?: string;
+  /** Próxima data de lançamento, em semana absoluta (ano * 52 + semana). */
+  prox: number;
+}
+
 export interface NewsItem {
   id: string;
   year: number;
@@ -686,6 +699,8 @@ export interface GameState {
   newsFeed?: NewsItem[];
   newsFlags?: string[];
   records?: BoxOfficeRecords;
+  /** Estado dos universos compartilhados de heróis dos rivais (calendário, fase, hype). */
+  rivalUniverses?: Record<string, RivalUniverseState>;
   /** Relatórios de tracking aguardando exibição. */
   pendingTracking?: TrackingReport[];
   /** Carreira do produtor: XP, nível e marcos concluídos. */

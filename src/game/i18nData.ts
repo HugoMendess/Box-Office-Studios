@@ -1558,7 +1558,65 @@ export const EN_STATIC: Record<string, string> = {
 "Rei das Bilheterias": "Box Office King",
 "Arquiteto de Franquias": "Franchise Architect",
 "Lenda Viva": "Living Legend",
-"Platina": "Platinum"
+"Platina": "Platinum",
+"Nenhuma regra. Nenhuma saída.": "No rules. No way out.",
+"A contagem regressiva começou.": "The countdown has begun.",
+"Uma última missão.": "One last mission.",
+"Todo herói tem um começo.": "Every hero has a beginning.",
+"O mundo precisa de um herói.": "The world needs a hero.",
+"O poder tem um preço.": "Power has a price.",
+"Nada poderia dar errado. Tudo deu.": "Nothing could go wrong. Everything did.",
+"A confusão está só começando.": "The chaos is just getting started.",
+"Prepare-se para rir.": "Get ready to laugh.",
+"Este Natal, tudo pode acontecer.": "This Christmas, anything can happen.",
+"A magia está no ar.": "Magic is in the air.",
+"Algumas histórias mudam tudo.": "Some stories change everything.",
+"A verdade tem um preço.": "The truth has a price.",
+"Baseado em escolhas impossíveis.": "Based on impossible choices.",
+"Uma história real.": "A true story.",
+"O homem por trás da lenda.": "The man behind the legend.",
+"Não olhe para trás.": "Don't look back.",
+"Algo está esperando no escuro.": "Something is waiting in the dark.",
+"Ninguém sai daqui com vida.": "Nobody gets out alive.",
+"Ele voltou.": "He's back.",
+"Ele não está sozinho.": "He is not alone.",
+"Algo acordou.": "Something has awakened.",
+"Algumas histórias de amor são para sempre.": "Some love stories are forever.",
+"O amor não tem hora.": "Love keeps no schedule.",
+"Siga o ritmo do seu coração.": "Follow the rhythm of your heart.",
+"O show precisa continuar.": "The show must go on.",
+"O futuro começa agora.": "The future starts now.",
+"Nós não estamos sozinhos.": "We are not alone.",
+"Além das estrelas.": "Beyond the stars.",
+"A lenda está prestes a despertar.": "The legend is about to awaken.",
+"Um reino. Um destino.": "One kingdom. One destiny.",
+"A magia tem um preço.": "Magic has a price.",
+"A maior aventura de todas.": "The greatest adventure of all.",
+"O mapa é só o começo.": "The map is only the beginning.",
+"Ninguém é quem parece.": "No one is who they seem.",
+"Confie em ninguém.": "Trust no one.",
+"O silêncio também mata.": "Silence kills too.",
+"Todo crime deixa um rastro.": "Every crime leaves a trace.",
+"Na cidade, ninguém é inocente.": "In this city, no one is innocent.",
+"A lei chegou à cidade.": "The law has come to town.",
+"Uma bala. Uma chance.": "One bullet. One chance.",
+"Uma aventura para toda a família.": "An adventure for the whole family.",
+"Pequeno herói. Grande coração.": "Small hero. Big heart.",
+"EM BREVE": "COMING SOON",
+"Baixar pôster": "Download poster",
+"Lista": "List",
+"Pôsteres": "Posters",
+"Modo de exibição": "View mode",
+"Universo de super-heróis": "Superhero universe",
+"Terror de baixo orçamento": "Low-budget horror",
+"Terror e cinema autoral": "Arthouse horror & auteur cinema",
+"Filme original": "Original film",
+"História nova, sem ligação com outros filmes.": "A new story, not tied to other films.",
+"Criar nova franquia": "Create a new franchise",
+"Nome da franquia": "Franchise name",
+"Este filme abre uma série com sequências.": "This film launches a series with sequels.",
+"Primeiro filme em produção": "First film in production",
+"Você ainda não tem franquias": "You don't have any franchises yet"
 };
 
 export const ES_STATIC: Record<string, string> = {
@@ -3119,7 +3177,65 @@ export const ES_STATIC: Record<string, string> = {
 "Rei das Bilheterias": "Rey de la taquilla",
 "Arquiteto de Franquias": "Arquitecto de franquicias",
 "Lenda Viva": "Leyenda viva",
-"Platina": "Platino"
+"Platina": "Platino",
+"Nenhuma regra. Nenhuma saída.": "Sin reglas. Sin salida.",
+"A contagem regressiva começou.": "La cuenta regresiva comenzó.",
+"Uma última missão.": "Una última misión.",
+"Todo herói tem um começo.": "Todo héroe tiene un comienzo.",
+"O mundo precisa de um herói.": "El mundo necesita un héroe.",
+"O poder tem um preço.": "El poder tiene un precio.",
+"Nada poderia dar errado. Tudo deu.": "Nada podía salir mal. Todo salió mal.",
+"A confusão está só começando.": "El caos apenas comienza.",
+"Prepare-se para rir.": "Prepárate para reír.",
+"Este Natal, tudo pode acontecer.": "Esta Navidad, todo puede pasar.",
+"A magia está no ar.": "La magia está en el aire.",
+"Algumas histórias mudam tudo.": "Algunas historias lo cambian todo.",
+"A verdade tem um preço.": "La verdad tiene un precio.",
+"Baseado em escolhas impossíveis.": "Basado en decisiones imposibles.",
+"Uma história real.": "Una historia real.",
+"O homem por trás da lenda.": "El hombre detrás de la leyenda.",
+"Não olhe para trás.": "No mires atrás.",
+"Algo está esperando no escuro.": "Algo espera en la oscuridad.",
+"Ninguém sai daqui com vida.": "Nadie sale vivo de aquí.",
+"Ele voltou.": "Ha vuelto.",
+"Ele não está sozinho.": "No está solo.",
+"Algo acordou.": "Algo despertó.",
+"Algumas histórias de amor são para sempre.": "Algunas historias de amor son para siempre.",
+"O amor não tem hora.": "El amor no tiene horario.",
+"Siga o ritmo do seu coração.": "Sigue el ritmo de tu corazón.",
+"O show precisa continuar.": "El show debe continuar.",
+"O futuro começa agora.": "El futuro empieza ahora.",
+"Nós não estamos sozinhos.": "No estamos solos.",
+"Além das estrelas.": "Más allá de las estrellas.",
+"A lenda está prestes a despertar.": "La leyenda está por despertar.",
+"Um reino. Um destino.": "Un reino. Un destino.",
+"A magia tem um preço.": "La magia tiene un precio.",
+"A maior aventura de todas.": "La mayor aventura de todas.",
+"O mapa é só o começo.": "El mapa es solo el comienzo.",
+"Ninguém é quem parece.": "Nadie es quien parece.",
+"Confie em ninguém.": "No confíes en nadie.",
+"O silêncio também mata.": "El silencio también mata.",
+"Todo crime deixa um rastro.": "Todo crimen deja rastro.",
+"Na cidade, ninguém é inocente.": "En la ciudad, nadie es inocente.",
+"A lei chegou à cidade.": "La ley llegó al pueblo.",
+"Uma bala. Uma chance.": "Una bala. Una oportunidad.",
+"Uma aventura para toda a família.": "Una aventura para toda la familia.",
+"Pequeno herói. Grande coração.": "Pequeño héroe. Gran corazón.",
+"EM BREVE": "PRÓXIMAMENTE",
+"Baixar pôster": "Descargar póster",
+"Lista": "Lista",
+"Pôsteres": "Pósteres",
+"Modo de exibição": "Modo de vista",
+"Universo de super-heróis": "Universo de superhéroes",
+"Terror de baixo orçamento": "Terror de bajo presupuesto",
+"Terror e cinema autoral": "Terror y cine de autor",
+"Filme original": "Película original",
+"História nova, sem ligação com outros filmes.": "Una historia nueva, sin relación con otras películas.",
+"Criar nova franquia": "Crear una nueva franquicia",
+"Nome da franquia": "Nombre de la franquicia",
+"Este filme abre uma série com sequências.": "Esta película inicia una serie con secuelas.",
+"Primeiro filme em produção": "Primera película en producción",
+"Você ainda não tem franquias": "Aún no tienes franquicias"
 };
 
 /** [modelo pt, en, es] — {n} marca um trecho dinâmico. */
@@ -4858,6 +4974,61 @@ export const TEMPLATES: [string, string, string][] = [
 "Nível {0}",
 "Level {0}",
 "Nivel {0}"
+],
+[
+"UM FILME DE {0}",
+"A FILM BY {0}",
+"UNA PELÍCULA DE {0}"
+],
+[
+"{0} marca \"{1}\" e promete fechar a Fase {2} do {3}",
+"{0} dates \"{1}\" and promises to close Phase {2} of the {3}",
+"{0} fija \"{1}\" y promete cerrar la Fase {2} del {3}"
+],
+[
+"O evento reúne os heróis dos últimos filmes e estreia na semana {0} de {1}. Com orçamento perto de {2} milhões, é o lançamento mais aguardado do calendário.",
+"The event brings together the heroes of the latest films and opens in week {0} of {1}. With a budget near {2} million, it is the most anticipated release on the calendar.",
+"El evento reúne a los héroes de las últimas películas y se estrena en la semana {0} de {1}. Con un presupuesto cercano a {2} millones, es el estreno más esperado del calendario."
+],
+[
+"Cansaço de super-herói? \"{0}\" acende o alerta no {1}",
+"Superhero fatigue? \"{0}\" raises alarms for the {1}",
+"¿Fatiga de superhéroes? \"{0}\" enciende las alarmas en el {1}"
+],
+[
+"A recepção morna (nota {0} no CinemaTrend) derruba a empolgação com o universo. Analistas dizem que os próximos filmes precisam reconquistar o público.",
+"The lukewarm reception ({0} on CinemaTrend) deflates excitement for the universe. Analysts say the next films need to win audiences back.",
+"La tibia recepción (nota {0} en CinemaTrend) apaga el entusiasmo por el universo. Los analistas dicen que las próximas películas deben reconquistar al público."
+],
+[
+"{0} filme",
+"{0} film",
+"{0} película"
+],
+[
+"Último: {0}",
+"Latest: {0}",
+"Última: {0}"
+],
+[
+"{0} em produção",
+"{0} in production",
+"{0} en producción"
+],
+[
+"Cap. {0}",
+"Ch. {0}",
+"Cap. {0}"
+],
+[
+"{0} franquia sua",
+"{0} franchise of yours",
+"{0} franquicia tuya"
+],
+[
+"{0} franquias suas",
+"{0} franchises of yours",
+"{0} franquicias tuyas"
 ]
 ];
 

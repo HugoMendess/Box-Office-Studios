@@ -257,6 +257,15 @@ export function hydrateState(s: GameState): GameState {
   // Bolsa: saves antigos abrem capital no momento em que são carregados.
   if (!s.stock) s.stock = initPlayerStock(s);
   if (!s.stockMarket) s.stockMarket = initRivalStocks();
+  // Estúdios rivais adicionados depois do save ser criado entram no mercado agora.
+  {
+    const freshBooks = initStudioBooks(s.studio || "Meu Estúdio", s.icon || "🎬", s.money || 0);
+    const freshStocks = initRivalStocks();
+    for (const k of Object.keys(freshStocks)) {
+      if (!s.studioBooks[k] && freshBooks[k]) s.studioBooks[k] = freshBooks[k];
+      if (!s.stockMarket[k]) s.stockMarket[k] = freshStocks[k];
+    }
+  }
   // Carreira: saves antigos recebem o XP dos marcos já conquistados, em silêncio.
   if (!s.career) { s.career = initCareer(); checkMilestones(s, true); }
   s.newsFeed = Array.isArray(s.newsFeed) ? s.newsFeed : [];

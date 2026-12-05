@@ -240,7 +240,26 @@ export const SCRIPT_LOGLINES: Record<string, string[]> = {
 };
 export const BUDGET_TIERS = [100e6, 250e6, 500e6, 1e9];
 
-export const STUDIOS = [
+/**
+ * Perfil de produção dos rivais (inspirados no mercado real):
+ * - "universo": só faz o universo compartilhado de heróis (tipo Marvel Studios).
+ * - "terror-barato": terror em série, orçamentos de US$ 4–20M, quantidade acima de
+ *   qualidade, franquias de terror (tipo Blumhouse).
+ * - "arthouse": terror/drama autoral, orçamento minúsculo, crítica alta e
+ *   público dividido (tipo A24).
+ */
+export type RivalStudioProfile = "universo" | "terror-barato" | "arthouse";
+export type RivalStudio = {
+  nome: string;
+  tier: "gigante" | "medio" | "indie";
+  icone: string;
+  especialidade: string[];
+  perfil?: RivalStudioProfile;
+  /** Peso no sorteio de lançamentos avulsos (padrão 1; 0 = só lança pelo calendário próprio). */
+  peso?: number;
+};
+
+export const STUDIOS: RivalStudio[] = [
   { nome: "Titan Crown Pictures", tier: "gigante", icone: "🏛️", especialidade: ["super", "acao"] },
   { nome: "Meridian Paramount Films", tier: "gigante", icone: "📽️", especialidade: ["ficcao", "acao"] },
   { nome: "Universal Crest Studios", tier: "gigante", icone: "🎬", especialidade: ["super", "fantasia"] },
@@ -256,6 +275,49 @@ export const STUDIOS = [
   { nome: "Driftwood Art House", tier: "indie", icone: "🎭", especialidade: ["romance", "musical"] },
   { nome: "Paper Moon Pictures", tier: "indie", icone: "🎟️", especialidade: ["fantasia", "biografico"] },
   { nome: "Nightjar Independent Studios", tier: "indie", icone: "🎥", especialidade: ["terror", "suspense"] },
+  { nome: "Paragon Comics Studios", tier: "gigante", icone: "🦸", especialidade: ["super"], perfil: "universo", peso: 0 },
+  { nome: "Dreadhouse Productions", tier: "medio", icone: "🕯️", especialidade: ["terror", "horror", "slasher"], perfil: "terror-barato", peso: 5 },
+  { nome: "Hollow Oak Films", tier: "indie", icone: "🌒", especialidade: ["horror", "drama", "suspense"], perfil: "arthouse", peso: 2.2 },
+];
+
+/**
+ * Universo compartilhado de super-heróis de um rival (modelo MCU): filmes solo
+ * de vários heróis num calendário fixo (~3 por ano: maio, julho e novembro),
+ * e a cada N filmes um evento de equipe que fecha a "fase".
+ */
+export type RivalUniverse = {
+  id: string;
+  nome: string;
+  studio: string;
+  /** Semanas do ano em que o universo costuma lançar. */
+  slots: number[];
+  /** Quantos filmes solo entre um evento de equipe e outro. */
+  equipeACada: number;
+  herois: { id: string; nome: string; titulos: string[]; genre?: string; rating?: string }[];
+  equipe: { nome: string; titulos: string[] };
+};
+
+export const RIVAL_UNIVERSES: RivalUniverse[] = [
+  {
+    id: "paragon",
+    nome: "Universo Paragon",
+    studio: "Paragon Comics Studios",
+    slots: [18, 29, 45],
+    equipeACada: 5,
+    herois: [
+      { id: "ironclad", nome: "Couraça", titulos: ["Couraça", "Couraça 2", "Couraça 3: Colapso"] },
+      { id: "captain-valor", nome: "Capitão Valor", titulos: ["Capitão Valor: O Primeiro Escudo", "Capitão Valor: Frente Fria", "Capitão Valor: Lados Opostos"] },
+      { id: "stormborn", nome: "Relâmpago", titulos: ["Relâmpago", "Relâmpago: O Reino Sombrio", "Relâmpago: O Crepúsculo dos Deuses", "Relâmpago: Trovão e Ruína"] },
+      { id: "nova-viper", nome: "Víbora", titulos: ["Víbora", "Víbora: Dívida Vermelha"] },
+      { id: "star-outlaws", nome: "Bandidos das Estrelas", titulos: ["Bandidos das Estrelas", "Bandidos das Estrelas Vol. 2", "Bandidos das Estrelas Vol. 3"] },
+      { id: "doctor-arcanum", nome: "Doutor Arcano", titulos: ["Doutor Arcano", "Doutor Arcano: O Espelho da Loucura"] },
+      { id: "obsidian-king", nome: "Rei de Obsidiana", titulos: ["Rei de Obsidiana", "Rei de Obsidiana: Vida Longa ao Rei"] },
+      { id: "quantum-wasp", nome: "Vespa Quântica", titulos: ["Vespa Quântica", "Vespa Quântica e o Zangão", "Vespa Quântica: Subatômica"] },
+      { id: "spider-kid", nome: "Aracno", titulos: ["Aracno", "Aracno: Turno da Noite", "Aracno: Mundos Emaranhados"] },
+      { id: "blood-moon", nome: "Lâmina Lunar", titulos: ["Lâmina Lunar", "Lâmina Lunar: Caçador da Noite"], rating: "R" },
+    ],
+    equipe: { nome: "Os Paragons", titulos: ["Os Paragons", "Paragons: A Era das Sombras", "Paragons: Cerco Infinito", "Paragons: Juízo Final", "Paragons: Domínio Secreto", "Paragons: Guerra do Multiverso"] },
+  },
 ];
 
 export const TIERS = {
@@ -301,14 +363,31 @@ export const RIVAL_STUDIOS = ["Estúdios Fênix", "Cinemundo Pictures", "Aurora 
 
 // Universos recorrentes dos grandes estúdios rivais. Eles têm presença constante
 // no mercado para que o jogador enfrente concorrentes que também constroem franquias.
-export const RIVAL_FRANCHISES = [
-  { id: "aegis-vanguard", nome: "Aegis Vanguard", genre: "super", studio: "Universal Crest Studios", prefixos: ["Aegis Vanguard", "Aegis: Eclipse", "Aegis: Reign", "Aegis: Genesis", "Aegis: Endgame"] },
-  { id: "nightfall-protocol", nome: "Nightfall Protocol", genre: "acao", studio: "Titan Crown Pictures", prefixos: ["Nightfall Protocol", "Nightfall: Blackout", "Nightfall: Redline", "Nightfall: Zero Hour", "Nightfall: Final Directive"] },
-  { id: "meridian-frontier", nome: "Meridian Frontier", genre: "ficcao", studio: "Meridian Paramount Films", prefixos: ["Meridian Frontier", "Meridian: Beyond", "Meridian: Exodus", "Meridian: Dark Orbit", "Meridian: Ascension"] },
-  { id: "hollow-kingdom", nome: "Hollow Kingdom", genre: "fantasia", studio: "Zenith Entertainment Group", prefixos: ["Hollow Kingdom", "Hollow Kingdom: The Crown", "Hollow Kingdom: Bloodline", "Hollow Kingdom: Reckoning"] },
-  { id: "black-harbor", nome: "Black Harbor", genre: "thriller", studio: "Silverline Pictures", prefixos: ["Black Harbor", "Black Harbor: Cold Case", "Black Harbor: The Deep", "Black Harbor: Last Call"] },
-  { id: "red-moon", nome: "Red Moon", genre: "terror", studio: "Northbridge Motion Pictures", prefixos: ["Red Moon", "Red Moon: After Dark", "Red Moon: Blood Tide", "Red Moon: Awakening"] },
-] as const;
+export const RIVAL_FRANCHISES: { id: string; nome: string; genre: string; studio: string; prefixos: readonly string[] }[] = [
+  { id: "aegis-vanguard", nome: "Égide", genre: "super", studio: "Universal Crest Studios", prefixos: ["Égide", "Égide: Eclipse", "Égide: O Reinado", "Égide: Gênese", "Égide: O Confronto Final"] },
+  { id: "nightfall-protocol", nome: "Protocolo Noturno", genre: "acao", studio: "Titan Crown Pictures", prefixos: ["Protocolo Noturno", "Protocolo Noturno: Apagão", "Protocolo Noturno: Linha Vermelha", "Protocolo Noturno: Hora Zero", "Protocolo Noturno: Diretriz Final"] },
+  { id: "meridian-frontier", nome: "Meridiano", genre: "ficcao", studio: "Meridian Paramount Films", prefixos: ["Meridiano", "Meridiano: Além das Estrelas", "Meridiano: Êxodo", "Meridiano: Órbita Sombria", "Meridiano: Ascensão"] },
+  { id: "hollow-kingdom", nome: "O Reino Vazio", genre: "fantasia", studio: "Zenith Entertainment Group", prefixos: ["O Reino Vazio", "O Reino Vazio: A Coroa", "O Reino Vazio: Linhagem", "O Reino Vazio: O Acerto de Contas"] },
+  { id: "black-harbor", nome: "Porto Negro", genre: "thriller", studio: "Silverline Pictures", prefixos: ["Porto Negro", "Porto Negro: Caso Arquivado", "Porto Negro: Águas Profundas", "Porto Negro: Última Chamada"] },
+  { id: "red-moon", nome: "Lua Vermelha", genre: "terror", studio: "Northbridge Motion Pictures", prefixos: ["Lua Vermelha", "Lua Vermelha: Depois do Anoitecer", "Lua Vermelha: Maré de Sangue", "Lua Vermelha: O Despertar"] },
+  // Franquias inspiradas nas grandes séries de cada major.
+  { id: "monarch-titans", nome: "Titãs", genre: "monstro", studio: "Titan Crown Pictures", prefixos: ["Titãs", "Titãs: O Rei das Ruínas", "Titãs: Duelo de Reis", "Titãs: Novo Império"] },
+  { id: "ghost-directive", nome: "Diretiva Fantasma", genre: "acao", studio: "Meridian Paramount Films", prefixos: ["Diretiva Fantasma", "Diretiva Fantasma: Nação Oculta", "Diretiva Fantasma: Efeito Colateral", "Diretiva Fantasma: Território Hostil", "Diretiva Fantasma: A Última Missão"] },
+  { id: "iron-colossus", nome: "Colossos de Aço", genre: "ficcao", studio: "Meridian Paramount Films", prefixos: ["Colossos de Aço", "Colossos de Aço: A Vingança", "Colossos de Aço: Lua Negra", "Colossos de Aço: A Era das Feras"] },
+  { id: "primal-island", nome: "Ilha Primordial", genre: "aventura", studio: "Universal Crest Studios", prefixos: ["Ilha Primordial", "Ilha Primordial: O Vale Perdido", "Ilha Primordial: Extinção", "Ilha Primordial: Renascimento"] },
+  { id: "pocket-pals", nome: "Amigos de Bolso", genre: "animacao", studio: "Zenith Entertainment Group", prefixos: ["Amigos de Bolso", "Amigos de Bolso 2", "Amigos de Bolso 3", "Amigos de Bolso 4"] },
+  { id: "frostbound", nome: "Coração de Gelo", genre: "animacao", studio: "Zenith Entertainment Group", prefixos: ["Coração de Gelo", "Coração de Gelo 2", "Coração de Gelo: O Degelo"] },
+  { id: "bad-partners", nome: "Parceiros do Perigo", genre: "comedia", studio: "Continental Crown Pictures", prefixos: ["Parceiros do Perigo", "Parceiros do Perigo 2", "Parceiros do Perigo Para Sempre", "Parceiros do Perigo: Até o Fim"] },
+  { id: "last-bullet", nome: "A Última Bala", genre: "acao", studio: "Silverline Pictures", prefixos: ["A Última Bala", "A Última Bala: Capítulo 2", "A Última Bala: Capítulo 3", "A Última Bala: Capítulo 4"] },
+  { id: "deadlock", nome: "Cativeiro", genre: "slasher", studio: "Northbridge Motion Pictures", prefixos: ["Cativeiro", "Cativeiro 2", "Cativeiro 3", "Cativeiro: O Recomeço"] },
+  { id: "ember-trials", nome: "Provas de Fogo", genre: "ficcao", studio: "Blue Harbor Studios", prefixos: ["Provas de Fogo", "Provas de Fogo: Incêndio", "Provas de Fogo: Cinzas – Parte 1", "Provas de Fogo: Cinzas – Parte 2"] },
+  { id: "summer-vows", nome: "Promessas de Verão", genre: "romance", studio: "Cobalt Meridian Media", prefixos: ["Promessas de Verão", "Promessas de Verão: O Segundo Verão", "Promessas de Verão: Para Sempre"] },
+  // Dreadhouse: o terror barato que vira franquia em um fim de semana.
+  { id: "the-cleansing", nome: "A Noite Sem Lei", genre: "terror", studio: "Dreadhouse Productions", prefixos: ["A Noite Sem Lei", "A Noite Sem Lei: Caos nas Ruas", "A Noite Sem Lei: Voto de Sangue", "A Noite Sem Lei: O Começo", "A Noite Sem Lei: Sem Fim"] },
+  { id: "static-night", nome: "Estática", genre: "horror", studio: "Dreadhouse Productions", prefixos: ["Estática", "Estática 2", "Estática 3", "Estática: A Origem", "Estática: A Última Gravação"] },
+  { id: "hollowmask", nome: "Além da Porta", genre: "horror", studio: "Dreadhouse Productions", prefixos: ["Além da Porta", "Além da Porta: Capítulo 2", "Além da Porta: A Chave Perdida", "Além da Porta: O Quarto Escuro"] },
+  { id: "dollface", nome: "Bonequinha", genre: "slasher", studio: "Dreadhouse Productions", prefixos: ["Bonequinha", "Bonequinha 2.0", "Bonequinha: Reinicialização"] },
+];
 export const DEFAULT_FRANCHISES = [
   "Sem franquia", "Galaxy Wars", "Dark City", "Chronicles of Olympus", "Neon District", "Monsterverse",
 ];

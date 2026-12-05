@@ -1,9 +1,10 @@
-import { useEffect, useState, type Dispatch, type ReactNode } from "react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode } from "react";
 import { CUSTOM_MARKETING_MAX, avatarHue, clamp, customMarketingImpact, fmt } from "@/game/helpers";
 import { MARKETING_OPTIONS } from "@/game/constants";
 import { MARKETING_UNLOCK, STUDIO_RANKS } from "@/game/progression";
 import type { GameAction, GameState } from "@/game/types";
-import { PosterArt, type PosterInfo } from "./PosterArt";
+import { PosterArt, downloadPosterPng, type PosterInfo } from "./PosterArt";
+import { createPortal } from "react-dom";
 
 export { Avatar } from "./Avatar";
 
@@ -293,10 +294,64 @@ export function posterInfoOf(f: any, fallback: PosterInfo = {}): PosterInfo {
 export function Poster({ genreId, title, size = "md", studio, film }: { genreId?: string; title?: string; size?: "sm" | "md" | "lg"; studio?: string; film?: any }) {
   const info = posterInfoOf(film, { title, genreId, studio });
   const hasTitle = !!(info.title && info.title.trim());
+  const [open, setOpen] = useState(false);
   return (
-    <div className={"poster has-art poster-" + size} data-genre={info.genreId || ""}>
-      <PosterArt info={info} detail={size === "sm" || !hasTitle ? "art" : size === "md" ? "title" : "full"} />
-    </div>
+    <>
+      <div
+        className={"poster has-art poster-" + size}
+        data-genre={info.genreId || ""}
+        role="button"
+        tabIndex={0}
+        title="Ver pôster"
+        onClick={(e) => { e.stopPropagation(); e.preventDefault(); setOpen(true); }}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); setOpen(true); } }}
+      >
+        <PosterArt info={info} detail={size === "sm" || !hasTitle ? "art" : size === "md" ? "title" : "full"} />
+      </div>
+      {open && <PosterModal info={info} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** Pôster em tela cheia; fecha ao clicar fora, no ✕ ou com Esc. */
+function PosterModal({ info, onClose }: { info: PosterInfo; onClose: () => void }) {
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [onClose]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div
+      className="poster-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label={info.title || "Pôster"}
+      onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}
+    >
+      <button className="poster-modal-x" aria-label="Fechar" onClick={(e) => { e.stopPropagation(); onClose(); }}>×</button>
+      <div className="poster-modal-body" onClick={(e) => e.stopPropagation()}>
+        <div className="poster-modal-frame" ref={frame}>
+          <PosterArt info={info} detail="full" />
+        </div>
+        <div className="poster-modal-bar">
+          <b>{info.title}</b>
+          <button
+            className="ghost"
+            onClick={() => {
+              const svg = frame.current?.querySelector("svg.poster-art") as SVGSVGElement | null;
+              if (svg) void downloadPosterPng(svg, `Pôster - ${info.title || "filme"}`);
+            }}
+          >
+            🖼️ Baixar pôster
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

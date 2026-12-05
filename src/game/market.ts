@@ -1,4 +1,5 @@
-import { BASE_GENRE_TRENDS, DURATIONS, G, POPCORN, PRESTIGE, RATINGS, RIVAL_FRANCHISES, RIVAL_TITLES, STUDIOS, TIERS } from "./constants";
+import { BASE_GENRE_TRENDS, DURATIONS, G, POPCORN, PRESTIGE, RATINGS, RIVAL_FRANCHISES, RIVAL_UNIVERSES, STUDIOS, TIERS } from "./constants";
+import type { RivalStudio, RivalUniverse } from "./constants";
 import { audienceDrivenDropFactor, secondWeekendBand, autoStreamBid, blurayFromTheatrical, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, rescaleOpeningSeries, vodFromTheatrical, weeklyDrop } from "./boxoffice";
 import {
   budgetTier,
@@ -16,7 +17,8 @@ import {
 import { creditBoxOffice, marketAsHistory } from "./studios";
 import { openingSurprise, rivalStockShock } from "./stocks";
 import { pushNews } from "./news";
-import type { Auction, GameState, MarketFilm } from "./types";
+import { pickGenreTitle } from "./titles";
+import type { Auction, GameState, MarketFilm, RivalUniverseState } from "./types";
 
 export type CatalogFilm = {
   id: string;
@@ -46,11 +48,6 @@ export type CatalogFilm = {
 const _studioCatalogCache: Record<string, CatalogFilm[]> = {};
 const _catalogTitleRegistry: Record<string, Set<string>> = {};
 
-const TITLE_SUFFIXES = [
-  "Ascensão", "Queda", "Código Zero", "Horizonte", "Último Legado", "Ponto de Ruptura",
-  "Além do Véu", "Linha de Fogo", "Maré Sombria", "O Último Guardião", "Guerra Silenciosa",
-  "Novo Império", "Céu em Chamas", "Cidade Fantasma", "A Última Aliança", "Terra de Ninguém",
-];
 
 function titleTaken(st: GameState, title: string) {
   const key = title.trim().toLocaleLowerCase();
@@ -58,44 +55,14 @@ function titleTaken(st: GameState, title: string) {
     .some((f: any) => String(f.titulo || f.title || "").trim().toLocaleLowerCase() === key);
 }
 
-export function uniqueMarketTitle(st: GameState, rnd: () => number, genreId: string, studioName: string) {
-  const baseCandidates = RIVAL_TITLES.slice();
-  const start = Math.floor(rnd() * baseCandidates.length);
-  for (let n = 0; n < baseCandidates.length; n++) {
-    const base = baseCandidates[(start + n) % baseCandidates.length];
-    if (!titleTaken(st, base)) return base;
-    for (const suffix of TITLE_SUFFIXES) {
-      const candidate = `${base}: ${suffix}`;
-      if (!titleTaken(st, candidate)) return candidate;
-    }
-  }
-  const studioWord = studioName.split(/\s+/).filter(Boolean)[0] || "Studios";
-  const genreWord = genreId === "super" ? "Vanguarda" : genreId === "ficcao" ? "Horizonte" : genreId === "terror" ? "Escuridão" : "Legado";
-  let candidate = `${genreWord}: ${studioWord}`;
-  let i = 2;
-  while (titleTaken(st, candidate)) candidate = `${genreWord}: ${studioWord} ${i++}`;
-  return candidate;
+export function uniqueMarketTitle(st: GameState, rnd: () => number, genreId: string, _studioName?: string) {
+  return pickGenreTitle(genreId, rnd, (t) => titleTaken(st, t));
 }
 
-function uniqueCatalogTitle(name: string, i: number, genreId: string, rnd: () => number, used: Set<string>) {
-  const start = Math.floor(rnd() * RIVAL_TITLES.length);
-  for (let n = 0; n < RIVAL_TITLES.length; n++) {
-    const base = RIVAL_TITLES[(start + n) % RIVAL_TITLES.length];
-    if (!used.has(base.toLocaleLowerCase())) {
-      used.add(base.toLocaleLowerCase());
-      return base;
-    }
-    const suffix = TITLE_SUFFIXES[(i + n) % TITLE_SUFFIXES.length];
-    const candidate = `${base}: ${suffix}`;
-    if (!used.has(candidate.toLocaleLowerCase())) {
-      used.add(candidate.toLocaleLowerCase());
-      return candidate;
-    }
-  }
-  const archetype = genreId === "super" ? "Sentinela" : genreId === "ficcao" ? "Horizonte" : genreId === "terror" ? "Ecos" : "Legado";
-  const candidate = `${archetype} ${i + 1}`;
-  used.add(candidate.toLocaleLowerCase());
-  return candidate;
+function uniqueCatalogTitle(_name: string, _i: number, genreId: string, rnd: () => number, used: Set<string>) {
+  const t = pickGenreTitle(genreId, rnd, (x) => used.has(x.toLocaleLowerCase()));
+  used.add(t.toLocaleLowerCase());
+  return t;
 }
 
 export function mixedScores(rnd: () => number, genreId: string, craft: number, starPower: number) {
@@ -168,15 +135,21 @@ export function studioCatalogFor(name: string, startYear = new Date().getFullYea
   const registryKey = `${startYear}|${effectiveCurrentYear}`;
   const usedTitles = _catalogTitleRegistry[registryKey] || (_catalogTitleRegistry[registryKey] = new Set<string>());
   const out: CatalogFilm[] = Array.from({ length: 8 }, (_, i) => {
-    const genre = G[(Math.abs(name.length + i * 3) + i) % G.length];
+    const profileGenres = studio?.perfil ? studio.especialidade : null;
+    const genre = profileGenres
+      ? (G.find((g) => g.id === profileGenres[(i + Math.floor(rnd() * 3)) % profileGenres.length]) || G[0])
+      : G[(Math.abs(name.length + i * 3) + i) % G.length];
     const craft = srand(28, 92);
     const starPower = srand(30, 90);
     const scores = mixedScores(rnd, genre.id, craft, starPower);
     const quality = (scores.critics + scores.audience) / 2;
     const audience = Math.round(clamp((BASE_GENRE_TRENDS[genre.id] || 60) * 0.58 + quality * 0.42 + (rnd() * 4 - 2), 20, 98));
     const budget =
-      studio?.tier === "gigante" ? srand(90e6, 220e6) : studio?.tier === "medio" ? srand(25e6, 90e6) : srand(4e6, 22e6);
-    const opening = budget * srand(0.24, 0.62);
+      studio?.perfil === "universo" ? srand(150e6, 260e6)
+      : studio?.perfil === "terror-barato" ? srand(4e6, 18e6)
+      : studio?.perfil === "arthouse" ? srand(2.5e6, 14e6)
+      : studio?.tier === "gigante" ? srand(90e6, 220e6) : studio?.tier === "medio" ? srand(25e6, 90e6) : srand(4e6, 22e6);
+    const opening = budget * (studio?.perfil === "terror-barato" ? srand(1.4, 3.2) : studio?.perfil === "arthouse" ? srand(0.4, 1.3) : srand(0.24, 0.62));
     const lifetime = opening * srand(2.3, 3.8);
     const title = uniqueCatalogTitle(name, i, genre.id, rnd, usedTitles);
     return {
@@ -192,7 +165,9 @@ export function studioCatalogFor(name: string, startYear = new Date().getFullYea
       cinemaScore: cinemaLetter(audience),
       tomato: tomatoLabel(scores.critics),
       won: rnd() < 0.12,
-      franchise: i % 3 === 0 ? name.split(" ")[0] + " Saga" : "Sem franquia",
+      franchise: studio?.perfil === "universo" ? (RIVAL_UNIVERSES.find((u) => u.studio === name)?.nome || "Sem franquia")
+        : studio?.perfil === "arthouse" ? "Sem franquia"
+        : i % 3 === 0 ? "Saga " + name.split(" ")[0] : "Sem franquia",
       studioNome: name,
       duration: DURATIONS[Math.floor(srand(0, DURATIONS.length))],
       rating: RATINGS[Math.floor(srand(0, RATINGS.length))],
@@ -248,7 +223,94 @@ function spacedMarketReleaseDate(st: GameState, studioNome: string, desiredYear:
   return { year: desiredYear, week: desiredWeek };
 }
 
-type MarketOverride = { studio: string; genreId: string; titulo: string; budget: number; critics: number; audience: number; rating?: string; duration?: string };
+type MarketOverride = {
+  studio: string; genreId: string; titulo: string; budget: number; critics: number; audience: number; rating?: string; duration?: string;
+  /** Franquia/universo ao qual o filme pertence. */
+  franchise?: string;
+  /** Escala "equivalente" usada para o potencial de estreia (terror barato rende como filme maior). */
+  openingBudget?: number;
+  marketing?: number;
+  eventMult?: number;
+  sequel?: boolean;
+  /** Data fixa (calendário de universo). */
+  at?: { year: number; week: number };
+  /** Ajuste direto na nota do público exibida (arthouse divide a plateia). */
+  audienceShift?: number;
+  /** Evento (filme de equipe): fração da compressão de estreias gigantes que é ignorada. */
+  event?: number;
+};
+
+const UNIVERSE_NAMES = new Set(RIVAL_UNIVERSES.map((u) => u.nome));
+
+function weightedPick<T>(items: [T, number][]): T {
+  const total = items.reduce((a, [, w]) => a + Math.max(0, w), 0);
+  let r = Math.random() * total;
+  for (const [v, w] of items) { r -= Math.max(0, w); if (r <= 0) return v; }
+  return items[items.length - 1][0];
+}
+
+function pickRivalStudio(): RivalStudio {
+  return weightedPick(STUDIOS.map((s) => [s, s.peso ?? 1] as [RivalStudio, number]));
+}
+
+function franchiseCount(st: GameState, nome: string) {
+  return [...st.marketFilms, ...(st.releasedFilms || [])].filter((f: any) => (f.franchise || "") === nome).length;
+}
+
+function franchiseTitleFor(st: GameState, fr: { nome: string; prefixos: readonly string[] }) {
+  const prior = franchiseCount(st, fr.nome);
+  // Depois da lista oficial, as continuações viram "Franquia 6", como no cinema real.
+  return prior < fr.prefixos.length ? fr.prefixos[prior] : `${fr.nome} ${prior + 1}`;
+}
+
+/**
+ * Filmes dos estúdios de nicho:
+ * - Dreadhouse (modelo Blumhouse): terror de US$ 4–20M, qualidade irregular,
+ *   muitas franquias. Estreia rende como um filme bem maior (gênero barato).
+ * - Hollow Oak (modelo A24): terror/drama autoral de US$ 2–16M, crítica alta,
+ *   público dividido, estreia pequena e um ou outro fenômeno.
+ */
+function profileOverride(st: GameState, studio: RivalStudio, forced?: (typeof RIVAL_FRANCHISES)[number] | null): MarketOverride {
+  if (studio.perfil === "terror-barato") {
+    const own = RIVAL_FRANCHISES.filter((f) => f.studio === studio.nome);
+    const fr = forced || (own.length && Math.random() < 0.5 ? pick(own) : null);
+    const genreId = fr?.genre || weightedPick<string>([["horror", 4], ["terror", 3], ["slasher", 2], ["suspense", 1]]);
+    const chapter = fr ? franchiseCount(st, fr.nome) + 1 : 1;
+    const budget = Math.min(22e6, (fr ? rand(7e6, 18e6) : 3.5e6 + Math.pow(Math.random(), 1.5) * 13e6) * (1 + Math.max(0, chapter - 2) * 0.07));
+    const sc = mixedScores(Math.random, genreId, rand(22, 76), rand(18, 58));
+    const titleBase = fr ? franchiseTitleFor(st, fr) : uniqueMarketTitle(st, Math.random, genreId, studio.nome);
+    return {
+      studio: studio.nome, genreId,
+      titulo: titleTaken(st, titleBase) ? uniqueMarketTitle(st, Math.random, genreId, studio.nome) : titleBase,
+      budget, critics: sc.critics, audience: sc.audience,
+      rating: Math.random() < 0.82 ? "R" : "PG-13",
+      duration: pick(["90", "90", "105"]),
+      franchise: fr?.nome,
+      sequel: chapter > 1,
+      // ~1 em 12 vira o "terror do ano" (estreia de US$ 40M+ com orçamento minúsculo).
+      openingBudget: budget * rand(3.2, 5.4) * (chapter > 1 ? 1.2 : 1) * (Math.random() < 0.08 ? 2.2 : 1),
+      marketing: rand(6e6, 16e6),
+      audienceShift: rand(0, 7),
+    };
+  }
+  // arthouse
+  const genreId = weightedPick<string>([["horror", 5], ["terror", 2], ["drama", 2.2], ["suspense", 1.5]]);
+  const breakout = Math.random() < 0.07;
+  const budget = rand(2.5e6, 16e6);
+  const sc = mixedScores(Math.random, genreId, rand(72, 97), rand(28, 70));
+  const critics = Math.round(clamp(Math.max(sc.critics, rand(80, 98)), 0, 99));
+  const horrorish = genreId === "horror" || genreId === "terror";
+  return {
+    studio: studio.nome, genreId,
+    titulo: uniqueMarketTitle(st, Math.random, genreId, studio.nome),
+    budget, critics, audience: sc.audience,
+    rating: Math.random() < 0.9 ? "R" : "PG-13",
+    duration: pick(["105", "120", "135", "150"]),
+    openingBudget: budget * rand(1.0, 2.0) * (breakout ? 2.4 : 1),
+    marketing: rand(3e6, 9e6),
+    audienceShift: breakout ? rand(8, 14) : horrorish ? -rand(8, 20) : -rand(0, 8),
+  };
+}
 
 /** Filme arrematado por um rival em leilão: entra na fila de estreias dele. */
 export function marketFilmFromAuction(st: GameState, a: Auction, studio: string): MarketFilm {
@@ -261,8 +323,14 @@ export function marketFilmFromAuction(st: GameState, a: Auction, studio: string)
 
 function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranchiseId?: string, ov?: MarketOverride): MarketFilm {
   const forcedFranchise = forcedFranchiseId ? RIVAL_FRANCHISES.find((f) => f.id === forcedFranchiseId) : null;
-  const studio = ov ? (STUDIOS.find((s) => s.nome === ov.studio) || pick(STUDIOS)) : forcedFranchise ? (STUDIOS.find((s) => s.nome === forcedFranchise.studio) || pick(STUDIOS)) : pick(STUDIOS);
-  const eligibleFranchises = RIVAL_FRANCHISES.filter((f) => f.studio === studio.nome || (studio.tier === "gigante" && f.genre === studio.especialidade[0]));
+  const studio = ov ? (STUDIOS.find((s) => s.nome === ov.studio) || pickRivalStudio()) : forcedFranchise ? (STUDIOS.find((s) => s.nome === forcedFranchise.studio) || pickRivalStudio()) : pickRivalStudio();
+  if (!ov && (studio.perfil === "terror-barato" || studio.perfil === "arthouse")) return makeMarketFilm(st, kind, undefined, profileOverride(st, studio, forcedFranchise));
+  if (!ov && studio.perfil === "universo") {
+    const U = RIVAL_UNIVERSES.find((u) => u.studio === studio.nome);
+    if (U) return makeUniverseFilm(st, U, universeState(st, U), kind);
+  }
+  // Cada estúdio só toca as próprias franquias.
+  const eligibleFranchises = RIVAL_FRANCHISES.filter((f) => f.studio === studio.nome);
   const useFranchise = Math.random() < (studio.tier === "gigante" ? 0.52 : studio.tier === "medio" ? 0.30 : 0.18) && eligibleFranchises.length > 0;
   const franchise = ov ? null : forcedFranchise || (useFranchise ? pick(eligibleFranchises) : null);
   const spec = franchise?.genre || pick(studio.especialidade);
@@ -272,24 +340,27 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
   const scores = ov ? { ...mixedScores(Math.random, genreObj.id, craft, starPower), critics: ov.critics, audience: ov.audience } : mixedScores(Math.random, genreObj.id, craft, starPower);
   const budget = ov ? ov.budget :
     studio.tier === "gigante" ? rand(95e6, 250e6) : studio.tier === "medio" ? rand(28e6, 110e6) : rand(5e6, 28e6);
-  const marketing = budget * rand(0.22, 0.55);
+  const marketing = ov?.marketing ?? budget * rand(0.22, 0.55);
   // Terror custa bem menos para ser feito (e encarece com a franquia), mas o
   // potencial de bilheteria segue a escala "equivalente" de um filme comum.
   const rivalChapter = franchise ? 1 + [...st.marketFilms, ...(st.releasedFilms || [])].filter((f: any) => (f.franchise || "") === franchise.nome).length : 1;
   const costFactor = ov ? 1 : genreCostFactor(genreObj.id, rivalChapter);
-  const tier = budgetTier(budget);
+  const tier = budgetTier(ov?.openingBudget ?? budget);
   const rating = ov?.rating || pick(RATINGS);
   const weeksAhead = kind === "upcoming" ? Math.floor(rand(2, 12)) : 0;
   let year = st.ano;
   let week = st.week + weeksAhead;
   while (week > 52) { week -= 52; year++; }
-  const spaced = spacedMarketReleaseDate(st, studio.nome, year, week);
-  year = spaced.year;
-  week = spaced.week;
+  if (ov?.at) { year = ov.at.year; week = ov.at.week; }
+  else {
+    const spaced = spacedMarketReleaseDate(st, studio.nome, year, week);
+    year = spaced.year;
+    week = spaced.week;
+  }
   const releaseWeekForSeason = week;
   const inSeason = isInSeason(genreObj.id, releaseWeekForSeason, year);
   // Nota do público exibida no CinemaTrend — a mesma que define as pernas.
-  const trendAudience = Math.round(clamp((st.genreTrends[genreObj.id] || 50) * 0.58 + (scores.critics + scores.audience) / 2 * 0.42 + rand(-2, 2), 20, 98));
+  const trendAudience = Math.round(clamp((st.genreTrends[genreObj.id] || 50) * 0.58 + (scores.critics + scores.audience) / 2 * 0.42 + rand(-2, 2) + (ov?.audienceShift || 0), 20, 98));
   const rivalCinema = cinemaLetter(trendAudience);
   const nextY = week >= 52 ? year + 1 : year, nextW = week >= 52 ? 1 : week + 1;
   const openingsAt = (y: number, w: number) => st.marketFilms.filter((f) => f.releaseYear === y && f.releaseWeek === w).map((f) => Number(f.openingUS || f.weeklyUS?.[0] || 0));
@@ -297,7 +368,7 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
     cinemaScore: rivalCinema,
     rivalsSameWeek: openingsAt(year, week),
     rivalsNextWeek: openingsAt(nextY, nextW),
-    production: budget,
+    production: ov?.openingBudget ?? budget,
     quality: (scores.critics + scores.audience) / 2,
     critics: scores.critics,
     audience: scores.audience,
@@ -306,8 +377,8 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
     trendPct: st.genreTrends[genreObj.id] || 50,
     inSeason,
     decemberSeason: releaseWeekForSeason >= 49,
-    sequel: !!franchise && Math.random() < 0.38,
-    eventMult: 1,
+    sequel: ov ? !!ov.sequel : !!franchise && Math.random() < 0.38,
+    eventMult: ov?.eventMult ?? 1,
     tier,
     genreId: genreObj.id,
     rating,
@@ -317,17 +388,13 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
   });
   // Mesma compressão de estreias gigantes aplicada ao jogador.
   {
-    const us = compressOpening(opening.openingUS, true, marketEra(st));
+    const comp = compressOpening(opening.openingUS, true, marketEra(st));
+    const us = ov?.event ? comp + Math.max(0, opening.openingUS - comp) * ov.event : comp;
     const k = opening.openingUS > 0 ? us / opening.openingUS : 1;
     opening.openingUS = us;
     opening.openingIntl *= k;
   }
-  const priorFranchiseFilms = franchise
-    ? [...st.marketFilms, ...(st.releasedFilms || [])].filter((f: any) => (f.franchise || "") === franchise.nome).length
-    : 0;
-  const franchiseTitle = franchise
-    ? franchise.prefixos[Math.min(priorFranchiseFilms, franchise.prefixos.length - 1)] + (priorFranchiseFilms >= franchise.prefixos.length ? ` ${priorFranchiseFilms + 1}` : "")
-    : uniqueMarketTitle(st, Math.random, genreObj.id, studio.nome);
+  const franchiseTitle = franchise ? franchiseTitleFor(st, franchise) : uniqueMarketTitle(st, Math.random, genreObj.id, studio.nome);
   const title = ov ? ov.titulo : titleTaken(st, franchiseTitle) ? uniqueMarketTitle(st, Math.random, genreObj.id, studio.nome) : franchiseTitle;
   // Ao iniciar uma partida, os filmes que já estão "em cartaz" começam no
   // 1º fim de semana. As semanas seguintes só são acumuladas quando o jogador
@@ -351,7 +418,7 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
     titulo: title, title,
     studioNome: studio.nome,
     genreId: genreObj.id, genre: genreObj.nome,
-    franchise: franchise?.nome || "Sem franquia",
+    franchise: ov?.franchise || franchise?.nome || "Sem franquia",
     duration: ov?.duration || pick(DURATIONS), rating,
     filmBudget: budget * costFactor, marketing: marketing * costFactor,
     critics: scores.critics, audience: trendAudience,
@@ -369,6 +436,114 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
   };
 }
 
+// ---------------------------------------------------------------------------
+// Universos compartilhados de heróis (modelo MCU)
+// ---------------------------------------------------------------------------
+
+const absOf = (year: number, week: number) => year * 52 + week;
+const fromAbs = (abs: number) => ({ year: Math.floor((abs - 1) / 52), week: ((abs - 1) % 52) + 1 });
+
+function nextUniverseSlot(U: RivalUniverse, fromAbsWeek: number) {
+  for (let a = fromAbsWeek; a < fromAbsWeek + 60; a++) if (U.slots.includes(fromAbs(a).week)) return a;
+  return fromAbsWeek + 17;
+}
+
+function universeState(st: GameState, U: RivalUniverse): RivalUniverseState {
+  st.rivalUniverses = st.rivalUniverses || {};
+  let u = st.rivalUniverses[U.id];
+  if (!u) {
+    u = st.rivalUniverses[U.id] = { filmes: 0, equipes: 0, desdeEquipe: 0, fase: 1, hype: 1, heroi: {}, prox: nextUniverseSlot(U, absOf(st.ano, st.week) + 3) };
+  }
+  return u;
+}
+
+/** Monta o próximo filme do universo e avança o calendário/fase. */
+function makeUniverseFilm(st: GameState, U: RivalUniverse, u: RivalUniverseState, kind: "upcoming" | "cinema", atAbs?: number): MarketFilm {
+  const isTeam = u.desdeEquipe >= U.equipeACada;
+  let titulo: string;
+  let chapter = 1;
+  let heroId = "";
+  let rating = "PG-13";
+  if (isTeam) {
+    const n = u.equipes;
+    titulo = n < U.equipe.titulos.length ? U.equipe.titulos[n] : `${U.equipe.nome} ${n + 1}`;
+  } else {
+    // Heróis entram aos poucos: cada fase apresenta novos nomes.
+    const unlocked = U.herois.slice(0, Math.min(U.herois.length, 3 + u.fase * 2));
+    let pool = unlocked.filter((h) => h.id !== u.ultimo && (u.heroi[h.id] || 0) < h.titulos.length);
+    if (!pool.length) pool = U.herois.filter((h) => h.id !== u.ultimo);
+    // Origens novas um pouco mais frequentes que continuações.
+    const hero = weightedPick(pool.map((h) => [h, (u.heroi[h.id] || 0) === 0 ? 1.3 : 1] as [typeof h, number]));
+    heroId = hero.id;
+    chapter = (u.heroi[hero.id] || 0) + 1;
+    titulo = chapter <= hero.titulos.length ? hero.titulos[chapter - 1] : `${hero.nome} ${chapter}`;
+    rating = hero.rating || "PG-13";
+  }
+  for (let k = 2; titleTaken(st, titulo) && k < 20; k++) titulo = `${titulo.replace(/ \d+$/, "")} ${k}`;
+  // Desgaste: depois de muitos filmes o universo passa a errar mais (fase 4 do MCU).
+  const fatigue = Math.max(0, u.filmes - 10) * 0.022;
+  const misfire = Math.random() < Math.min(0.45, (isTeam ? 0.05 : 0.12) + fatigue + Math.max(0, 1 - u.hype) * 0.3);
+  const critics = Math.round(misfire ? rand(40, 66) : rand(isTeam ? 80 : 72, 96));
+  const audience = Math.round(misfire ? rand(56, 76) : rand(isTeam ? 86 : 78, 97));
+  const budget = isTeam ? rand(330e6, 400e6) : chapter === 1 ? rand(150e6, 200e6) : rand(185e6, 250e6);
+  const eventMult = (isTeam ? 1.9 + Math.min(0.5, u.equipes * 0.16) : chapter === 1 ? 0.5 : 0.58 + Math.min(0.18, chapter * 0.05)) * u.hype;
+  const now = absOf(st.ano, st.week);
+  const when = fromAbs(atAbs ?? (kind === "cinema" ? now : Math.max(u.prox, now + 1)));
+  const studio = STUDIOS.find((s) => s.nome === U.studio)!;
+  const film = makeMarketFilm(st, kind, undefined, {
+    studio: studio.nome, genreId: "super", titulo, budget, critics, audience, rating,
+    duration: pick(isTeam ? ["150", "165", "180"] : ["120", "135", "135", "150"]),
+    franchise: U.nome, eventMult, sequel: isTeam || chapter > 1, at: when, event: isTeam ? 0.62 : undefined, audienceShift: misfire ? -rand(6, 14) : 0,
+    marketing: budget * rand(isTeam ? 0.45 : 0.35, isTeam ? 0.6 : 0.5),
+  });
+  u.filmes++;
+  if (isTeam) {
+    pushNews(st, { id: `univ-${U.id}-team-${u.equipes}`, cat: "estreias", studio: studio.nome, filmId: film.id, tone: "neutral", weight: 9,
+      headline: `${studio.nome} marca "${titulo}" e promete fechar a Fase ${u.fase} do ${U.nome}`,
+      body: `O evento reúne os heróis dos últimos filmes e estreia na semana ${when.week} de ${when.year}. Com orçamento perto de ${Math.round(budget / 1e6)} milhões, é o lançamento mais aguardado do calendário.` });
+    u.equipes++;
+    u.desdeEquipe = 0;
+    u.fase++;
+    u.ultimo = undefined;
+  } else {
+    u.heroi[heroId] = chapter;
+    u.ultimo = heroId;
+    u.desdeEquipe++;
+  }
+  u.prox = nextUniverseSlot(U, absOf(when.year, when.week) + 6);
+  return film;
+}
+
+/** Mantém sempre o próximo filme de cada universo anunciado com antecedência. */
+export function scheduleRivalUniverses(st: GameState) {
+  const now = absOf(st.ano, st.week);
+  for (const U of RIVAL_UNIVERSES) {
+    const u = universeState(st, U);
+    if (st.marketFilms.some((f) => f.franchise === U.nome && f.stage === "upcoming")) continue;
+    if (u.prox < now + 2) u.prox = nextUniverseSlot(U, now + 2);
+    if (u.prox - now > 14) continue;
+    st.marketFilms.push(makeUniverseFilm(st, U, u, "upcoming"));
+  }
+}
+
+/** A reação do público a cada estreia mexe na empolgação com o universo inteiro. */
+function universeAfterOpening(st: GameState, f: MarketFilm) {
+  const U = RIVAL_UNIVERSES.find((x) => x.nome === f.franchise);
+  if (!U) return;
+  const u = universeState(st, U);
+  const g = String(f.cinemaScore || "B");
+  const delta = g === "A+" ? 0.05 : g === "A" ? 0.025 : g === "A-" ? 0 : g === "B+" ? -0.03 : g === "B" ? -0.07 : g === "B-" ? -0.1 : g.startsWith("C") ? -0.14 : -0.2;
+  const before = u.hype;
+  // Desgaste natural depois de muitos filmes no mesmo universo.
+  const wear = u.filmes > 12 ? 0.015 : 0;
+  u.hype = clamp(u.hype + delta - wear, 0.55, 1.25);
+  if (before >= 0.85 && u.hype < 0.85) {
+    pushNews(st, { id: `univ-${U.id}-fatigue-${u.filmes}`, cat: "estreias", studio: U.studio, filmId: f.id, tone: "down", weight: 7,
+      headline: `Cansaço de super-herói? "${f.titulo}" acende o alerta no ${U.nome}`,
+      body: `A recepção morna (nota ${g} no CinemaTrend) derruba a empolgação com o universo. Analistas dizem que os próximos filmes precisam reconquistar o público.` });
+  }
+}
+
 function rebalanceSameWeekendMarket(films: MarketFilm[], st: GameState) {
   const groups = new Map<string, MarketFilm[]>();
   films.forEach((f) => {
@@ -381,6 +556,8 @@ function rebalanceSameWeekendMarket(films: MarketFilm[], st: GameState) {
   groups.forEach((group) => {
     const sorted = group.slice().sort((a, b) => Number(b.openingUS || 0) - Number(a.openingUS || 0));
     sorted.forEach((f, rank) => {
+      // O evento de um universo de heróis pode estrear acima do teto normal.
+      if (rank === 0 && UNIVERSE_NAMES.has(f.franchise)) return;
       const cap = competitiveOpeningCap(rank, sorted.length, maturity);
       const current = Number(f.openingUS || f.weeklyUS?.[0] || 0);
       if (current > cap) rescaleOpeningSeries(f, cap);
@@ -404,12 +581,10 @@ export function seedMarket(st: GameState) {
   const addSeedFilm = (film: MarketFilm) => {
     const original = String(film.titulo || film.title || "Filme").trim() || "Filme";
     let candidate = original;
-    let n = 0;
-    while (usedTitles.has(candidate.toLocaleLowerCase())) {
-      const suffix = TITLE_SUFFIXES[n % TITLE_SUFFIXES.length];
-      candidate = `${original}: ${suffix}`;
-      n++;
-      if (n > TITLE_SUFFIXES.length * 2) candidate = `${original} ${n}`;
+    if (usedTitles.has(candidate.toLocaleLowerCase())) {
+      candidate = film.franchise && film.franchise !== "Sem franquia"
+        ? `${original} ${2 + Math.floor(Math.random() * 3)}`
+        : pickGenreTitle(film.genreId, Math.random, (t) => usedTitles.has(t.toLocaleLowerCase()));
     }
     film.titulo = candidate;
     film.title = candidate;
@@ -417,11 +592,18 @@ export function seedMarket(st: GameState) {
     films.push(film);
   };
 
+  for (const U of RIVAL_UNIVERSES) {
+    const u = universeState(st, U);
+    addSeedFilm(makeUniverseFilm(st, U, u, "cinema", absOf(st.ano, st.week)));
+    addSeedFilm(makeUniverseFilm(st, U, u, "upcoming", u.prox));
+  }
   addSeedFilm(makeMarketFilm(st, "cinema", "aegis-vanguard"));
   addSeedFilm(makeMarketFilm(st, "upcoming", "nightfall-protocol"));
   addSeedFilm(makeMarketFilm(st, "cinema", "meridian-frontier"));
-  for (let i = films.length; i < 10; i++) addSeedFilm(makeMarketFilm(st, "cinema"));
-  for (let i = films.length; i < 18; i++) addSeedFilm(makeMarketFilm(st, "upcoming"));
+  addSeedFilm(makeMarketFilm(st, "cinema", Math.random() < 0.5 ? "static-night" : "the-cleansing"));
+  addSeedFilm(makeMarketFilm(st, "upcoming", "hollowmask"));
+  for (let i = films.length; i < 11; i++) addSeedFilm(makeMarketFilm(st, "cinema"));
+  for (let i = films.length; i < 20; i++) addSeedFilm(makeMarketFilm(st, "upcoming"));
   rebalanceSameWeekendMarket(films, st);
   films.forEach((f) => {
     if (f.stage === "cinema") {
@@ -468,6 +650,7 @@ export function processMarket(st: GameState) {
         // Estúdios rivais também reagem na bolsa às próprias estreias (com
         // menos intensidade: são empresas maiores e diversificadas).
         rivalStockShock(st, f.studioNome, openingSurprise(us + intl, Number(f.filmBudget || 0) + Number(f.marketing || 0)) * 0.45);
+        if (UNIVERSE_NAMES.has(f.franchise)) universeAfterOpening(st, f);
       }
     } else if (f.stage === "cinema") {
       if (f.weeklyUS.length < f.cinemaWeeksTotal) {
@@ -597,6 +780,7 @@ export function processMarket(st: GameState) {
     }
   });
   st.marketFilms = st.marketFilms.filter((f) => f.stage !== "catalog");
+  scheduleRivalUniverses(st);
   const upcomingCount = st.marketFilms.filter((f) => f.stage === "upcoming").length;
   const cartaz = st.marketFilms.filter((f) => f.stage === "cinema").length;
   if (upcomingCount < 8 && Math.random() < 0.7) st.marketFilms.push(makeMarketFilm(st, "upcoming"));

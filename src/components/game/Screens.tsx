@@ -1272,7 +1272,7 @@ export function StudiosScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
             const showing = st.marketFilms.filter((f) => f.studioNome === s.nome && f.stage === "cinema").length;
             return (
               <button key={s.nome} className="studio-card" onClick={() => dispatch({ type: "VIEW_STUDIO", name: s.nome })}>
-                <span className="studio-card-top"><span className="studio-card-logo">{s.icone}</span><span><b>{s.nome}</b><small>{tierLabel[s.tier] || s.tier}</small></span></span>
+                <span className="studio-card-top"><span className="studio-card-logo">{s.icone}</span><span><b>{s.nome}</b><small>{tierLabel[s.tier] || s.tier}</small>{s.perfil && <small className="studio-card-profile">{PROFILE_LABEL[s.perfil]}</small>}</span></span>
                 <span className="chips">{s.especialidade.map((id) => <span key={id} className="chip-s">{genreById(id).icone} {genreById(id).nome}</span>)}</span>
                 <span className="studio-card-nums">
                   <span><small>Bilheteria {st.ano}</small><b>{fmt(yearByStudio.get(s.nome) || b?.yearGlobal || 0)}</b></span>
@@ -1287,6 +1287,12 @@ export function StudiosScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
     </div>
   );
 }
+
+const PROFILE_LABEL: Record<string, string> = {
+  universo: "Universo de super-heróis",
+  "terror-barato": "Terror de baixo orçamento",
+  arthouse: "Terror e cinema autoral",
+};
 
 export function ChartsScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
   const tab = st.chartsTab || "streaming";
