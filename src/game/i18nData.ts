@@ -1616,7 +1616,9 @@ export const EN_STATIC: Record<string, string> = {
 "Nome da franquia": "Franchise name",
 "Este filme abre uma série com sequências.": "This film launches a series with sequels.",
 "Primeiro filme em produção": "First film in production",
-"Você ainda não tem franquias": "You don't have any franchises yet"
+"Você ainda não tem franquias": "You don't have any franchises yet",
+"Continuar um filme original": "Continue an original film",
+"O primeiro filme vira o capítulo 1 de uma nova franquia": "The first film becomes chapter 1 of a new franchise"
 };
 
 export const ES_STATIC: Record<string, string> = {
@@ -3235,7 +3237,9 @@ export const ES_STATIC: Record<string, string> = {
 "Nome da franquia": "Nombre de la franquicia",
 "Este filme abre uma série com sequências.": "Esta película inicia una serie con secuelas.",
 "Primeiro filme em produção": "Primera película en producción",
-"Você ainda não tem franquias": "Aún no tienes franquicias"
+"Você ainda não tem franquias": "Aún no tienes franquicias",
+"Continuar um filme original": "Continuar una película original",
+"O primeiro filme vira o capítulo 1 de uma nova franquia": "La primera película se convierte en el capítulo 1 de una nueva franquicia"
 };
 
 /** [modelo pt, en, es] — {n} marca um trecho dinâmico. */
@@ -5029,6 +5033,16 @@ export const TEMPLATES: [string, string, string][] = [
 "{0} franquias suas",
 "{0} franchises of yours",
 "{0} franquicias tuyas"
+],
+[
+"Vira a franquia \"{0}\"",
+"Becomes the \"{0}\" franchise",
+"Se convierte en la franquicia \"{0}\""
+],
+[
+"Ver todos os filmes originais ({0})",
+"See all original films ({0})",
+"Ver todas las películas originales ({0})"
 ]
 ];
 

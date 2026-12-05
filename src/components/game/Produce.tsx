@@ -1,4 +1,4 @@
-import type { Dispatch } from "react";
+import { useState, type Dispatch } from "react";
 import { CROWD_NAME, FILM_TYPES, G, MARKETING_OPTIONS, RATINGS, STORY_STYLES, TIERS } from "@/game/constants";
 import { PLATFORMS } from "@/game/market";
 import {
@@ -16,7 +16,7 @@ import {
   belowTheLine,
 } from "@/game/helpers";
 import { weeksLeftLabel } from "./FilmDetail";
-import { franchiseAnchor, productionChapter, productionCostFactor } from "@/game/engine";
+import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor } from "@/game/engine";
 import { predictFilm } from "@/game/casting";
 import { TrackingPanel } from "./Tracking";
 import { SuggestionStrip, TeamBoard } from "./Casting";
@@ -213,6 +213,17 @@ function FranchisePicker({ st, p, dispatch }: { st: GameState; p: Production; di
   const set = (value: string) => dispatch({ type: "SET_PROD_FRANCHISE", value });
   const isNew = p.franchise === "Nova franquia";
   const isNone = !p.franchise || p.franchise === "Sem franquia";
+  const [allOriginals, setAllOriginals] = useState(false);
+  // Filmes seus lançados como história original, que podem ganhar sequência.
+  const originals = ([...st.history, ...st.activeReleases] as any[])
+    .filter((f) => !f.franchise || f.franchise === "Sem franquia")
+    .filter((f, i, arr) => arr.findIndex((x) => x.id === f.id) === i)
+    .sort((a, b) => Number(b.theatricalGlobal || b.theatrical || 0) - Number(a.theatricalGlobal || a.theatrical || 0));
+  // O original escolhido sempre aparece, mesmo fora dos 6 primeiros.
+  const shownOriginals = allOriginals ? originals : [
+    ...originals.slice(0, 6),
+    ...originals.slice(6).filter((f) => f.id === p.sequelOfId),
+  ];
   return (
     <div className="frp">
       <div className="frp-head">
@@ -255,6 +266,40 @@ function FranchisePicker({ st, p, dispatch }: { st: GameState; p: Production; di
           </span>
         </div>
       </div>
+      {originals.length > 0 && (
+        <>
+          <div className="frp-head frp-sub">
+            <label>Continuar um filme original</label>
+            <small>O primeiro filme vira o capítulo 1 de uma nova franquia</small>
+          </div>
+          <div className="frp-grid">
+            {shownOriginals.map((f) => {
+              const on = p.sequelOfId === f.id;
+              const g = f.genreId ? genreById(f.genreId) : null;
+              const name = on ? p.franchise : franchiseNameForSource(st, f);
+              return (
+                <button key={f.id} type="button" role="radio" aria-checked={on} className={"frp-card" + (on ? " on" : "")} onClick={() => dispatch({ type: "SET_PROD_SEQUEL_OF", id: f.id })}>
+                  <span className="frp-ico">{g?.icone || "🎬"}</span>
+                  <span className="frp-txt">
+                    <b>{filmTitle(f)}</b>
+                    <small>{`Vira a franquia "${name}"`}</small>
+                    <span className="frp-meta">
+                      {Number(f.theatricalGlobal || f.theatrical || 0) > 0 && <i>{fmt(Number(f.theatricalGlobal || f.theatrical || 0))}</i>}
+                      {f.cinemaScore && <i>{`${CROWD_NAME} ${f.cinemaScore}`}</i>}
+                      <i className="next">Cap. 2</i>
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {originals.length > 6 && (
+            <button type="button" className="ghost frp-more" onClick={() => setAllOriginals(!allOriginals)}>
+              {allOriginals ? "Mostrar menos" : `Ver todos os filmes originais (${originals.length})`}
+            </button>
+          )}
+        </>
+      )}
     </div>
   );
 }

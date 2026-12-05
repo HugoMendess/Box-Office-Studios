@@ -2,10 +2,11 @@ import { useId, type ReactNode } from "react";
 import { hashStr, seededRand } from "@/game/helpers";
 
 /* ------------------------------------------------------------------ */
-/* Pôsteres procedurais                                                */
+/* Pôsteres procedurais — estilo "blockbuster"                         */
 /* Cada filme ganha um pôster único e estável (mesmo título → mesmo    */
-/* pôster), desenhado em SVG a partir do gênero, título, elenco,       */
-/* direção, estúdio e classificação. Não depende de imagens externas.  */
+/* pôster), desenhado em SVG: cena em camadas com profundidade,        */
+/* personagens com poses, luz de contorno, fumaça, faíscas, gradação   */
+/* de cor de cinema, título metálico e bloco de créditos condensado.   */
 /* ------------------------------------------------------------------ */
 
 export type PosterInfo = {
@@ -21,86 +22,88 @@ export type PosterInfo = {
 };
 
 type Rng = () => number;
-type Pal = { top: string; bot: string; accent: string; sil: string; ink: string; glow: string };
+type Pal = { top: string; bot: string; accent: string; sil: string; ink: string; glow: string; haze: string };
+type P2 = [number, number];
 
 /** Paletas por família de gênero (cada filme sorteia uma). */
 const PALETTES: Record<string, Pal[]> = {
   acao: [
-    { top: "#1b2a3a", bot: "#e2572b", accent: "#ffb347", sil: "#0b0f16", ink: "#fff4e0", glow: "#ff8a3d" },
-    { top: "#0e1c2b", bot: "#2b6d8c", accent: "#ff9a3c", sil: "#05090e", ink: "#ffffff", glow: "#ffb066" },
-    { top: "#2a0f0a", bot: "#b8361c", accent: "#ffd27a", sil: "#120604", ink: "#fff1d6", glow: "#ff6a2b" },
+    { top: "#1a2433", bot: "#c2461f", accent: "#ff9b3d", sil: "#0a0c10", ink: "#fff4e0", glow: "#ffb067", haze: "#6b4a3a" },
+    { top: "#0c1824", bot: "#2b5f7a", accent: "#ff8a2b", sil: "#05080c", ink: "#ffffff", glow: "#ffc27a", haze: "#3d5566" },
+    { top: "#22100c", bot: "#9c2f16", accent: "#ffd27a", sil: "#0e0503", ink: "#fff1d6", glow: "#ff7a33", haze: "#6a3426" },
   ],
   super: [
-    { top: "#0a1230", bot: "#2346a8", accent: "#ffd23f", sil: "#050916", ink: "#ffffff", glow: "#6aa8ff" },
-    { top: "#1a0610", bot: "#a3162e", accent: "#ffd76a", sil: "#0b0306", ink: "#fff2e0", glow: "#ff4d5e" },
-    { top: "#081a16", bot: "#13806a", accent: "#c9ff6a", sil: "#030b09", ink: "#eafff6", glow: "#3ff0b8" },
+    { top: "#07101f", bot: "#2c5677", accent: "#ff8a2b", sil: "#06090e", ink: "#eef5ff", glow: "#8fd3ff", haze: "#4a6b86" },
+    { top: "#12060c", bot: "#8a1f2c", accent: "#ffc94d", sil: "#0b0306", ink: "#fff2e0", glow: "#ff6a5e", haze: "#6e3540" },
+    { top: "#061411", bot: "#1a6a5c", accent: "#d6ff5c", sil: "#030b09", ink: "#eafff6", glow: "#5ff0c2", haze: "#2f6a60" },
+    { top: "#0d0a1f", bot: "#3b2f8a", accent: "#ffb23f", sil: "#05040d", ink: "#f2efff", glow: "#a99bff", haze: "#4a4380" },
   ],
   comedia: [
-    { top: "#ffd93b", bot: "#ff9f1c", accent: "#e63946", sil: "#2b1a05", ink: "#1d1205", glow: "#fff3a8" },
-    { top: "#7bdff2", bot: "#2ec4b6", accent: "#ff3c7e", sil: "#062a2a", ink: "#08201f", glow: "#ffffff" },
-    { top: "#ff8fab", bot: "#fb6f92", accent: "#ffe66d", sil: "#3b0918", ink: "#2a0611", glow: "#fff0f5" },
+    { top: "#ffe066", bot: "#ff9f1c", accent: "#e63946", sil: "#2b1a05", ink: "#1d1205", glow: "#fff6c2", haze: "#ffd28a" },
+    { top: "#8ee3f5", bot: "#2ec4b6", accent: "#ff3c7e", sil: "#062a2a", ink: "#08201f", glow: "#ffffff", haze: "#bff3ee" },
+    { top: "#ffa3bd", bot: "#fb6f92", accent: "#ffe66d", sil: "#3b0918", ink: "#2a0611", glow: "#fff0f5", haze: "#ffd0dc" },
   ],
   holiday: [
-    { top: "#0b3d2e", bot: "#14532d", accent: "#e63946", sil: "#04170f", ink: "#fff8ec", glow: "#ffd166" },
-    { top: "#1d2b5c", bot: "#3b5aa8", accent: "#ffd166", sil: "#0b1230", ink: "#ffffff", glow: "#fff4c2" },
+    { top: "#0b3d2e", bot: "#1f6b45", accent: "#e63946", sil: "#04170f", ink: "#fff8ec", glow: "#ffd166", haze: "#3f7a5e" },
+    { top: "#1d2b5c", bot: "#4a6bc0", accent: "#ff4d5a", sil: "#0b1230", ink: "#ffffff", glow: "#fff4c2", haze: "#7f95d6" },
   ],
   drama: [
-    { top: "#2b2620", bot: "#8a6a45", accent: "#f2d3a0", sil: "#120e0a", ink: "#fbf1e1", glow: "#ffdca8" },
-    { top: "#1b2330", bot: "#5b6e86", accent: "#e8eef6", sil: "#0b0f15", ink: "#f4f7fb", glow: "#c9d7ea" },
-    { top: "#2a1a1f", bot: "#7d4b52", accent: "#f6c7b6", sil: "#12090b", ink: "#fff0ea", glow: "#f4b39d" },
+    { top: "#efe6d8", bot: "#c9b79a", accent: "#7a4a2a", sil: "#2a2119", ink: "#1e1812", glow: "#fff6e6", haze: "#e6d6bd" },
+    { top: "#dfe7ef", bot: "#9fb2c6", accent: "#2d4a6b", sil: "#1a2431", ink: "#121a24", glow: "#ffffff", haze: "#c7d4e2" },
+    { top: "#f1dcd2", bot: "#c99486", accent: "#6b2a2a", sil: "#2a1414", ink: "#1f0f0f", glow: "#fff1ea", haze: "#e5bfb3" },
   ],
   terror: [
-    { top: "#050506", bot: "#3b0a10", accent: "#e0102e", sil: "#000000", ink: "#f2e9e9", glow: "#ff2d4a" },
-    { top: "#04080a", bot: "#1d3a33", accent: "#b8f5d0", sil: "#000203", ink: "#e9fff4", glow: "#7affc1" },
-    { top: "#0a0710", bot: "#3a2457", accent: "#e8d7ff", sil: "#030106", ink: "#f4edff", glow: "#b98bff" },
+    { top: "#050506", bot: "#3b0a10", accent: "#e0102e", sil: "#000000", ink: "#f2e9e9", glow: "#ff2d4a", haze: "#3a1a1e" },
+    { top: "#04080a", bot: "#1d3a33", accent: "#b8f5d0", sil: "#000203", ink: "#e9fff4", glow: "#7affc1", haze: "#20403a" },
+    { top: "#0a0710", bot: "#3a2457", accent: "#e8d7ff", sil: "#030106", ink: "#f4edff", glow: "#b98bff", haze: "#3a2a52" },
   ],
   romance: [
-    { top: "#2d1b4e", bot: "#f08a8a", accent: "#ffe0c2", sil: "#1a0d24", ink: "#fff5f0", glow: "#ffc4b0" },
-    { top: "#4a1d3a", bot: "#ff9e7a", accent: "#fff1c9", sil: "#200b19", ink: "#fff8f2", glow: "#ffd6a8" },
-    { top: "#13294b", bot: "#e58fb1", accent: "#fff0f6", sil: "#08121f", ink: "#ffffff", glow: "#ffc2da" },
+    { top: "#2d1b4e", bot: "#f08a8a", accent: "#ffe0c2", sil: "#1a0d24", ink: "#fff5f0", glow: "#ffc4b0", haze: "#c77a8e" },
+    { top: "#4a1d3a", bot: "#ff9e7a", accent: "#fff1c9", sil: "#200b19", ink: "#fff8f2", glow: "#ffd6a8", haze: "#c9786e" },
+    { top: "#13294b", bot: "#e58fb1", accent: "#fff0f6", sil: "#08121f", ink: "#ffffff", glow: "#ffc2da", haze: "#9a7aa8" },
   ],
   ficcao: [
-    { top: "#030617", bot: "#1b1f5e", accent: "#5ff6ff", sil: "#01020a", ink: "#e8fdff", glow: "#4de3ff" },
-    { top: "#0d0221", bot: "#5b1a75", accent: "#ff4fd8", sil: "#05010d", ink: "#ffeefe", glow: "#ff7ae6" },
-    { top: "#02110f", bot: "#0f4c4a", accent: "#ffb84d", sil: "#010605", ink: "#eafffb", glow: "#ffd08a" },
+    { top: "#020512", bot: "#1b1f5e", accent: "#5ff6ff", sil: "#01020a", ink: "#e8fdff", glow: "#4de3ff", haze: "#2a3a7a" },
+    { top: "#0b0220", bot: "#5b1a75", accent: "#ff4fd8", sil: "#05010d", ink: "#ffeefe", glow: "#ff7ae6", haze: "#5a2a78" },
+    { top: "#02110f", bot: "#164f4a", accent: "#ffb84d", sil: "#010605", ink: "#eafffb", glow: "#ffd08a", haze: "#2a5f58" },
   ],
   fantasia: [
-    { top: "#0a1a2f", bot: "#3f6f8f", accent: "#ffe9a8", sil: "#06101c", ink: "#fff9e6", glow: "#ffe08a" },
-    { top: "#1a0b2e", bot: "#6a3d9a", accent: "#ffd6ff", sil: "#0b0414", ink: "#fbf0ff", glow: "#e5b3ff" },
-    { top: "#0b2016", bot: "#2f7a52", accent: "#f7ffb0", sil: "#04100a", ink: "#f2fff2", glow: "#d6ff8a" },
+    { top: "#0a1a2f", bot: "#4a7a99", accent: "#ffe9a8", sil: "#06101c", ink: "#fff9e6", glow: "#ffe08a", haze: "#6f93ad" },
+    { top: "#170a2a", bot: "#6a3d9a", accent: "#ffd6ff", sil: "#0b0414", ink: "#fbf0ff", glow: "#e5b3ff", haze: "#7a5aa3" },
+    { top: "#0b2016", bot: "#2f7a52", accent: "#f7ffb0", sil: "#04100a", ink: "#f2fff2", glow: "#d6ff8a", haze: "#4f8a68" },
   ],
   noir: [
-    { top: "#07090d", bot: "#2b3440", accent: "#e23b3b", sil: "#020304", ink: "#f2f2f2", glow: "#ff5a5a" },
-    { top: "#0d0b07", bot: "#4a3b22", accent: "#f2c14e", sil: "#050402", ink: "#fbf3df", glow: "#ffd36b" },
-    { top: "#050b12", bot: "#173a52", accent: "#9ad7ff", sil: "#010407", ink: "#eef8ff", glow: "#7cc8ff" },
+    { top: "#07090d", bot: "#2b3440", accent: "#e23b3b", sil: "#020304", ink: "#f2f2f2", glow: "#ffe0a3", haze: "#3a4450" },
+    { top: "#0d0b07", bot: "#4a3b22", accent: "#f2c14e", sil: "#050402", ink: "#fbf3df", glow: "#ffd36b", haze: "#5a4a30" },
+    { top: "#050b12", bot: "#173a52", accent: "#9ad7ff", sil: "#010407", ink: "#eef8ff", glow: "#bfe6ff", haze: "#2a4a62" },
   ],
   western: [
-    { top: "#3a1c0b", bot: "#f08a2c", accent: "#ffe3a3", sil: "#1a0b03", ink: "#fff3dc", glow: "#ffc266" },
-    { top: "#2b1408", bot: "#c4532a", accent: "#ffd08a", sil: "#140802", ink: "#fff0dc", glow: "#ff9b52" },
+    { top: "#3a1c0b", bot: "#f08a2c", accent: "#ffe3a3", sil: "#1a0b03", ink: "#fff3dc", glow: "#ffc266", haze: "#b86a3a" },
+    { top: "#2b1408", bot: "#c4532a", accent: "#ffd08a", sil: "#140802", ink: "#fff0dc", glow: "#ff9b52", haze: "#8a4a2a" },
   ],
   animacao: [
-    { top: "#5ec8ff", bot: "#b8f0ff", accent: "#ff6b9a", sil: "#2a5d3a", ink: "#ffffff", glow: "#fff7c2" },
-    { top: "#ffb3d1", bot: "#ffe3a3", accent: "#6c63ff", sil: "#5a3e8c", ink: "#ffffff", glow: "#ffffff" },
-    { top: "#7b6cff", bot: "#ffb86b", accent: "#3df2c5", sil: "#2b2266", ink: "#ffffff", glow: "#fff2b3" },
+    { top: "#4fb8ff", bot: "#c6f2ff", accent: "#ff6b9a", sil: "#2f7a45", ink: "#ffffff", glow: "#fff7c2", haze: "#9fdcff" },
+    { top: "#ff9fc6", bot: "#ffe3a3", accent: "#6c63ff", sil: "#7a4fb0", ink: "#ffffff", glow: "#ffffff", haze: "#ffd0e0" },
+    { top: "#6c5cff", bot: "#ffb86b", accent: "#3df2c5", sil: "#3b2b8a", ink: "#ffffff", glow: "#fff2b3", haze: "#b39cff" },
   ],
   musical: [
-    { top: "#12061f", bot: "#7a1f5c", accent: "#ffd66b", sil: "#07020d", ink: "#fff6e0", glow: "#ffe08a" },
-    { top: "#0a0f2b", bot: "#c2185b", accent: "#80ffea", sil: "#04061a", ink: "#ffffff", glow: "#ff8ac0" },
+    { top: "#12061f", bot: "#7a1f5c", accent: "#ffd66b", sil: "#07020d", ink: "#fff6e0", glow: "#ffe08a", haze: "#5a2a5a" },
+    { top: "#0a0f2b", bot: "#c2185b", accent: "#80ffea", sil: "#04061a", ink: "#ffffff", glow: "#ff8ac0", haze: "#5a2a6a" },
   ],
   biografico: [
-    { top: "#1f1a14", bot: "#6b5a40", accent: "#e9d8b4", sil: "#0d0b08", ink: "#f8f0dd", glow: "#f1dfb6" },
-    { top: "#15191f", bot: "#4a5563", accent: "#f3e3c3", sil: "#07090c", ink: "#f6f1e7", glow: "#e6d3ad" },
+    { top: "#ece3d3", bot: "#b8a27c", accent: "#5a3e1e", sil: "#231b10", ink: "#1b150c", glow: "#fff8ea", haze: "#dccaa8" },
+    { top: "#e4e6ea", bot: "#8a96a6", accent: "#2a3442", sil: "#141a22", ink: "#10151c", glow: "#ffffff", haze: "#c3cad4" },
   ],
   aventura: [
-    { top: "#0f2a3a", bot: "#e0a458", accent: "#fff1c1", sil: "#081620", ink: "#fffaf0", glow: "#ffd98a" },
-    { top: "#12301f", bot: "#87b15f", accent: "#ffe9a8", sil: "#071a10", ink: "#fbfff2", glow: "#f6ff9e" },
+    { top: "#0f2a3a", bot: "#e0a458", accent: "#fff1c1", sil: "#081620", ink: "#fffaf0", glow: "#ffd98a", haze: "#7a8a70" },
+    { top: "#12301f", bot: "#a7c46a", accent: "#ffe9a8", sil: "#071a10", ink: "#fbfff2", glow: "#f6ff9e", haze: "#5f8a5a" },
   ],
 };
 const FAMILY: Record<string, string> = {
   acao: "acao", super: "super", comedia: "comedia", holiday: "holiday", drama: "drama", biografico: "biografico",
   terror: "terror", horror: "terror", slasher: "terror", monstro: "terror", romance: "romance", musical: "musical",
   ficcao: "ficcao", fantasia: "fantasia", aventura: "aventura", thriller: "noir", suspense: "noir", crime: "noir",
-  western: "western", animacao: "animacao",
+  western: "western", animacao: "animacao", documentario: "drama",
 };
 
 /** Frases de efeito por gênero (traduzidas pelo dicionário da interface). */
@@ -132,301 +135,604 @@ function hashOf(info: PosterInfo) {
   return hashStr(`${(info.title || "").trim().toLowerCase()}|${info.genreId || ""}`);
 }
 
-/* ------------------------------ formas ------------------------------ */
+/* ------------------------------ util ------------------------------ */
 
-function figure(x: number, base: number, h: number, fill: string, key: string, coat = true) {
-  const w = h * (coat ? 0.14 : 0.11);
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+function hex(c: string): [number, number, number] {
+  const h = c.replace("#", "");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+/** Mistura duas cores hex (t = 0 → a, t = 1 → b). */
+function mix(a: string, b: string, t: number) {
+  const A = hex(a), B = hex(b);
+  return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("");
+}
+const pickOf = <T,>(rng: Rng, arr: T[]) => arr[Math.floor(rng() * arr.length)];
+
+/* ---------------------------- personagens ---------------------------- */
+
+type Pose = "stand" | "power" | "fight" | "aim" | "raise" | "cheer" | "walk" | "crouch" | "back";
+type Prop = "none" | "sword" | "hammer" | "shield" | "gun" | "staff" | "bow" | "mic" | "knife";
+type Body = { head: P2; sh: [P2, P2]; hip: [P2, P2]; arms: [[P2, P2], [P2, P2]]; legs: [[P2, P2], [P2, P2]] };
+
+const T0 = { head: [0, -90] as P2, sh: [[-14, -79], [14, -79]] as [P2, P2], hip: [[-8, -47], [8, -47]] as [P2, P2] };
+const POSES: Record<Pose, Body> = {
+  stand: { ...T0, arms: [[[-15, -64], [-17, -48]], [[15, -64], [17, -48]]], legs: [[[-7, -25], [-9, 0]], [[7, -25], [9, 0]]] },
+  back: { ...T0, arms: [[[-14, -64], [-15, -49]], [[14, -64], [15, -49]]], legs: [[[-6, -25], [-8, 0]], [[6, -25], [8, 0]]] },
+  power: { ...T0, arms: [[[-22, -64], [-10, -51]], [[22, -64], [10, -51]]], legs: [[[-12, -25], [-18, 0]], [[12, -25], [18, 0]]] },
+  fight: { ...T0, arms: [[[-18, -67], [-8, -79]], [[20, -69], [28, -82]]], legs: [[[-11, -26], [-20, 0]], [[11, -26], [16, 0]]] },
+  aim: { ...T0, arms: [[[6, -71], [24, -78]], [[22, -78], [35, -79]]], legs: [[[-10, -25], [-16, 0]], [[10, -25], [14, 0]]] },
+  raise: { ...T0, arms: [[[-16, -64], [-19, -49]], [[17, -95], [19, -110]]], legs: [[[-10, -25], [-14, 0]], [[10, -25], [14, 0]]] },
+  cheer: { ...T0, arms: [[[-20, -95], [-26, -110]], [[20, -95], [26, -110]]], legs: [[[-9, -25], [-13, 0]], [[9, -25], [13, 0]]] },
+  walk: { ...T0, arms: [[[-11, -64], [-6, -49]], [[14, -63], [22, -51]]], legs: [[[-3, -25], [-13, 0]], [[8, -24], [10, 0]]] },
+  // Aterrissagem de herói: um joelho no chão, punho apoiado.
+  crouch: { head: [9, -57], sh: [[-3, -48], [17, -50]], hip: [[-3, -25], [9, -25]], arms: [[[-16, -40], [-30, -30]], [[21, -28], [25, 0]]], legs: [[[-17, -18], [-19, 0]], [[14, -3], [30, -1]]] },
+};
+
+type Figure = { x: number; base: number; h: number; pose: Pose; prop?: Prop; flip?: boolean; cape?: string; depth?: number; hat?: boolean; mask?: boolean; shirt?: string; pants?: string; skin?: string; face?: boolean; glowEyes?: string; chest?: string };
+
+function torsoPath(b: Body) {
+  const [sl, sr] = b.sh, [hl, hr] = b.hip;
+  const wl: P2 = [sl[0] + (hl[0] - sl[0]) * 0.72 + 2, sl[1] + (hl[1] - sl[1]) * 0.72];
+  const wr: P2 = [sr[0] + (hr[0] - sr[0]) * 0.72 - 2, sr[1] + (hr[1] - sr[1]) * 0.72];
+  const mid: P2 = [(sl[0] + sr[0]) / 2, (sl[1] + sr[1]) / 2 - 3];
+  return `M${sl[0]} ${sl[1]} Q${mid[0]} ${mid[1]} ${sr[0]} ${sr[1]} L${wr[0]} ${wr[1]} L${hr[0] + 1} ${hr[1] + 3} L${hl[0] - 1} ${hl[1] + 3} L${wl[0]} ${wl[1]} Z`;
+}
+
+/** Segmentos dos membros: parte de cima (coxa/braço) e de baixo (canela/antebraço). */
+function limbSegs(b: Body, which: "arms" | "legs", part: 0 | 1) {
+  const set = which === "arms" ? b.arms : b.legs;
+  const roots = which === "arms" ? b.sh : b.hip;
+  return set.map(([j, e], i) => part === 0 ? `M${roots[i][0]} ${roots[i][1]} L${j[0]} ${j[1]}` : `M${j[0]} ${j[1]} L${e[0]} ${e[1]}`).join(" ");
+}
+
+function propShape(prop: Prop, b: Body, color: string, accent: string, k: string): ReactNode {
+  const h = b.arms[1][1], l = b.arms[0][1];
+  switch (prop) {
+    case "sword": return <g key={k}><path d={`M${h[0]} ${h[1] + 4} L${h[0] + 5} ${h[1] - 46}`} stroke={color} strokeWidth={2.8} strokeLinecap="round" /><path d={`M${h[0] - 6} ${h[1] - 3} L${h[0] + 7} ${h[1] - 6}`} stroke={color} strokeWidth={2.4} strokeLinecap="round" /></g>;
+    case "hammer": return <g key={k}><path d={`M${h[0]} ${h[1] + 8} L${h[0]} ${h[1] - 18}`} stroke={color} strokeWidth={2.8} /><rect x={h[0] - 8} y={h[1] - 29} width={16} height={11} rx={1.5} fill={color} /></g>;
+    case "shield": return <g key={k}><circle cx={l[0] - 2} cy={l[1] - 4} r={13} fill={color} /><circle cx={l[0] - 2} cy={l[1] - 4} r={10} fill="none" stroke={accent} strokeWidth={2.2} opacity={0.9} /><circle cx={l[0] - 2} cy={l[1] - 4} r={3.6} fill={accent} opacity={0.9} /></g>;
+    case "gun": return <path key={k} d={`M${h[0] - 2} ${h[1]} L${h[0] + 15} ${h[1] - 1.5}`} stroke={color} strokeWidth={3.6} strokeLinecap="round" />;
+    case "staff": return <g key={k}><path d={`M${h[0]} ${h[1] + 40} L${h[0] + 1} ${h[1] - 42}`} stroke={color} strokeWidth={2.4} strokeLinecap="round" /><circle cx={h[0] + 1} cy={h[1] - 45} r={4} fill={accent} /><circle cx={h[0] + 1} cy={h[1] - 45} r={9} fill={accent} opacity={0.25} /></g>;
+    case "bow": return <path key={k} d={`M${h[0] - 2} ${h[1] - 24} Q${h[0] + 14} ${h[1]} ${h[0] - 2} ${h[1] + 24}`} stroke={color} strokeWidth={2.2} fill="none" />;
+    case "mic": return <g key={k}><path d={`M${h[0]} ${h[1]} L${h[0] - 2} ${h[1] + 9}`} stroke={color} strokeWidth={2.4} /><circle cx={h[0]} cy={h[1] - 2} r={3.2} fill={color} /></g>;
+    case "knife": return h[1] > -70
+      ? <path key={k} d={`M${h[0] - 2} ${h[1] + 2} L${h[0] + 1} ${h[1] + 24} L${h[0] + 4} ${h[1] + 2} Z`} fill={color} />
+      : <path key={k} d={`M${h[0]} ${h[1] + 2} L${h[0] + 3} ${h[1] - 16} L${h[0] + 6} ${h[1] - 3} Z`} fill={color} />;
+    default: return null;
+  }
+}
+
+/** Desenha um personagem com pose, adereço, capa e luz de contorno. */
+function person(f: Figure, fill: string, rim: string | null, accent: string, propColor: string, k: string): ReactNode {
+  const b = POSES[f.pose];
+  const u = f.h / 100;
+  // Cabelo varia por personagem (0 = raspado/capacete, 1 = curto, 2 = comprido, 3 = rabo de cavalo).
+  const hair = Math.abs(Math.round(f.x * 7 + f.h * 3)) % 4;
+  const hairColor = ["#2a1a10", "#4a2e1a", "#c99a5b", "#111111"][Math.abs(Math.round(f.x + f.h)) % 4];
+  const parts = (color: string, isRim: boolean) => {
+    const shirt = !isRim && f.shirt ? f.shirt : color;
+    const pants = !isRim && f.pants ? f.pants : color;
+    const skin = !isRim && f.skin ? f.skin : color;
+    return (
+      <>
+        {f.cape && <path d={`M${b.sh[0][0]} ${b.sh[0][1]} L${b.sh[1][0]} ${b.sh[1][1]} C${b.sh[1][0] + 12} ${b.sh[1][1] + 30} ${b.sh[1][0] + 22} ${b.sh[1][1] + 62} ${b.sh[1][0] + 16} ${-2} Q${0} ${6} ${b.sh[0][0] - 16} ${-4} C${b.sh[0][0] - 20} ${b.sh[0][1] + 50} ${b.sh[0][0] - 8} ${b.sh[0][1] + 24} ${b.sh[0][0]} ${b.sh[0][1]} Z`} fill={isRim ? color : f.cape} />}
+        <path d={limbSegs(b, "legs", 0)} stroke={pants} strokeWidth={11.5} strokeLinecap="round" fill="none" />
+        <path d={limbSegs(b, "legs", 1)} stroke={pants} strokeWidth={8} strokeLinecap="round" fill="none" />
+        {b.legs.map(([, e], i) => <ellipse key={"ft" + i} cx={e[0] + (i ? 2 : -2)} cy={e[1] - 1.5} rx={5.5} ry={2.6} fill={pants} />)}
+        <path d={torsoPath(b)} fill={shirt} />
+        <path d={limbSegs(b, "arms", 0)} stroke={shirt} strokeWidth={8.4} strokeLinecap="round" fill="none" />
+        <path d={limbSegs(b, "arms", 1)} stroke={shirt} strokeWidth={6.2} strokeLinecap="round" fill="none" />
+        <circle cx={b.arms[0][1][0]} cy={b.arms[0][1][1]} r={3.6} fill={skin} />
+        <circle cx={b.arms[1][1][0]} cy={b.arms[1][1][1]} r={3.6} fill={skin} />
+        <path d={`M${b.head[0]} ${b.head[1] + 4} L${(b.sh[0][0] + b.sh[1][0]) / 2} ${(b.sh[0][1] + b.sh[1][1]) / 2}`} stroke={skin} strokeWidth={6.5} />
+        <ellipse cx={b.head[0]} cy={b.head[1]} rx={5.9} ry={6.9} fill={skin} />
+        {!f.hat && !f.mask && hair !== 0 && (
+          <path fill={isRim ? color : f.skin ? hairColor : color} d={
+            hair === 1 ? `M${b.head[0] - 6.8} ${b.head[1] - 1} Q${b.head[0] - 7} ${b.head[1] - 9.5} ${b.head[0]} ${b.head[1] - 9} Q${b.head[0] + 7.5} ${b.head[1] - 9} ${b.head[0] + 6.8} ${b.head[1] - 1} Q${b.head[0]} ${b.head[1] - 5} ${b.head[0] - 6.8} ${b.head[1] - 1} Z`
+            : hair === 2 ? `M${b.head[0] - 7} ${b.head[1] + 1} Q${b.head[0] - 8} ${b.head[1] - 10} ${b.head[0]} ${b.head[1] - 9.5} Q${b.head[0] + 8} ${b.head[1] - 10} ${b.head[0] + 7} ${b.head[1] + 1} L${b.head[0] + 8.5} ${b.head[1] + 13} L${b.head[0] + 4} ${b.head[1] + 11} L${b.head[0] + 5} ${b.head[1] - 2} L${b.head[0] - 5} ${b.head[1] - 2} L${b.head[0] - 4} ${b.head[1] + 11} L${b.head[0] - 8.5} ${b.head[1] + 13} Z`
+            : `M${b.head[0] - 6.8} ${b.head[1] - 1} Q${b.head[0] - 7} ${b.head[1] - 9.5} ${b.head[0]} ${b.head[1] - 9} Q${b.head[0] + 7} ${b.head[1] - 9.5} ${b.head[0] + 6.8} ${b.head[1] - 2} Q${b.head[0] + 12} ${b.head[1] - 3} ${b.head[0] + 11} ${b.head[1] + 9} Q${b.head[0] + 8} ${b.head[1] + 2} ${b.head[0] + 5} ${b.head[1] - 3} Q${b.head[0]} ${b.head[1] - 5} ${b.head[0] - 6.8} ${b.head[1] - 1} Z`
+          } />
+        )}
+        {f.hat && <g fill={isRim ? color : pants}><ellipse cx={b.head[0]} cy={b.head[1] - 5} rx={13} ry={2.4} /><rect x={b.head[0] - 7} y={b.head[1] - 14} width={14} height={9} rx={3} /></g>}
+        {!isRim && f.mask && <g><ellipse cx={b.head[0]} cy={b.head[1] + 0.5} rx={6.2} ry={7} fill="#e9e4d8" /><ellipse cx={b.head[0] - 2.4} cy={b.head[1] - 1} rx={1.4} ry={1.9} fill="#000" /><ellipse cx={b.head[0] + 2.4} cy={b.head[1] - 1} rx={1.4} ry={1.9} fill="#000" /></g>}
+        {!isRim && f.face && <g><circle cx={b.head[0] - 2.4} cy={b.head[1] - 1} r={1.1} fill="#1b1b2f" /><circle cx={b.head[0] + 2.4} cy={b.head[1] - 1} r={1.1} fill="#1b1b2f" /><path d={`M${b.head[0] - 3} ${b.head[1] + 2.4} Q${b.head[0]} ${b.head[1] + 5.4} ${b.head[0] + 3} ${b.head[1] + 2.4}`} stroke="#1b1b2f" strokeWidth={1} fill="none" strokeLinecap="round" /></g>}
+        {!isRim && f.glowEyes && <g fill={f.glowEyes}><rect x={b.head[0] - 4} y={b.head[1] - 2} width={3} height={1.3} rx={0.6} /><rect x={b.head[0] + 1} y={b.head[1] - 2} width={3} height={1.3} rx={0.6} /></g>}
+        {!isRim && f.chest && <circle cx={(b.sh[0][0] + b.sh[1][0]) / 2} cy={(b.sh[0][1] + b.hip[0][1]) / 2 - 8} r={2.6} fill={f.chest} />}
+        {f.prop && f.prop !== "none" && (isRim ? <g opacity={0.9}>{propShape(f.prop, b, color, color, "rp")}</g> : propShape(f.prop, b, propColor, accent, "p"))}
+      </>
+    );
+  };
+  const d = 1.1 / u;
   return (
-    <g key={key} fill={fill}>
-      <circle cx={x} cy={base - h * 0.9} r={h * 0.075} />
-      <path d={`M${x - w} ${base} L${x - w * 0.7} ${base - h * 0.45} L${x - w * 1.05} ${base - h * 0.78} Q${x} ${base - h * 0.84} ${x + w * 1.05} ${base - h * 0.78} L${x + w * 0.7} ${base - h * 0.45} L${x + w} ${base} Z`} />
+    <g key={k} transform={`translate(${r1(f.x)} ${r1(f.base)}) scale(${r1((f.flip ? -1 : 1) * u * 100) / 100} ${r1(u * 100) / 100})`}>
+      {rim && <g opacity={0.85} transform={`translate(${r1(d)} ${r1(-d * 0.4)})`}>{parts(rim, true)}</g>}
+      {rim && <g opacity={0.6} transform={`translate(${r1(-d)} ${r1(-d * 0.4)})`}>{parts(rim, true)}</g>}
+      {parts(fill, false)}
     </g>
   );
 }
 
-function skyline(rng: Rng, base: number, fill: string, win: string, key: string, maxH = 120) {
-  const out: ReactNode[] = [];
-  let x = -6;
-  let i = 0;
-  while (x < 206) {
-    const w = 12 + rng() * 22;
-    const h = maxH * (0.35 + rng() * 0.65);
-    out.push(<rect key={`${key}b${i}`} x={x} y={base - h} width={w} height={h + 2} fill={fill} />);
-    if (rng() < 0.55) {
-      for (let wy = base - h + 6; wy < base - 6; wy += 9) {
-        for (let wx = x + 3; wx < x + w - 4; wx += 6) {
-          if (rng() < 0.28) out.push(<rect key={`${key}w${i}-${wx}-${wy}`} x={wx} y={wy} width={2.4} height={3.2} fill={win} opacity={0.7} />);
-        }
-      }
-    }
-    x += w - 1;
-    i++;
+/** Time em formação de pirâmide (estilo pôster de equipe de heróis). */
+function teamLayout(rng: Rng, n: number, base: number, centerH: number): Figure[] {
+  const poses: Pose[] = ["power", "stand", "fight", "raise", "aim", "walk"];
+  const props: Prop[] = ["hammer", "shield", "bow", "gun", "sword", "staff", "none", "none"];
+  const out: Figure[] = [];
+  const slots: { dx: number; db: number; s: number }[] = [
+    { dx: 0, db: 0, s: 1 },
+    { dx: -40, db: -8, s: 0.84 }, { dx: 40, db: -8, s: 0.84 },
+    { dx: -72, db: -15, s: 0.72 }, { dx: 72, db: -15, s: 0.72 },
+    { dx: -20, db: 10, s: 0.62 },
+  ];
+  const take = Math.max(1, Math.min(slots.length, n));
+  for (let i = 0; i < take; i++) {
+    const sl = slots[i];
+    const pose: Pose = i === 0 ? pickOf(rng, ["power", "stand", "raise"] as Pose[]) : i === 5 ? "crouch" : pickOf(rng, poses);
+    const prop: Prop = pose === "raise" ? pickOf(rng, ["hammer", "sword", "staff"] as Prop[]) : pickOf(rng, props);
+    out.push({ x: 100 + sl.dx + (rng() - 0.5) * 6, base: base + sl.db, h: centerH * sl.s, pose, prop, flip: sl.dx > 0 ? rng() < 0.8 : sl.dx < 0 ? rng() < 0.2 : rng() < 0.5, depth: i === 0 ? 0 : i <= 2 ? 1 : i <= 4 ? 2 : 0 });
   }
-  return <g key={key}>{out}</g>;
+  // Desenha de trás para a frente.
+  return out.sort((a, b) => (b.depth || 0) - (a.depth || 0) || a.base - b.base);
 }
 
-function mountains(rng: Rng, base: number, fill: string, key: string, peakMin = 60, peakMax = 130, opacity = 1) {
-  const pts: string[] = [`-10,${base + 10}`];
-  let x = -10;
-  while (x < 210) {
-    const pw = 30 + rng() * 45;
-    const ph = peakMin + rng() * (peakMax - peakMin);
-    pts.push(`${x + pw / 2},${base - ph}`);
-    x += pw;
-    pts.push(`${x},${base - ph * (0.2 + rng() * 0.3)}`);
-  }
-  pts.push(`210,${base + 10}`);
-  return <polygon key={key} points={pts.join(" ")} fill={fill} opacity={opacity} />;
-}
+/* ------------------------------ cenário ------------------------------ */
 
-function stars(rng: Rng, n: number, fill: string, key: string, maxY = 180) {
+function blobs(rng: Rng, n: number, x: P2, y: P2, rr: P2, fill: string, k: string, op: P2 = [0.3, 0.6]) {
   return (
-    <g key={key} fill={fill}>
-      {Array.from({ length: n }, (_, i) => <circle key={i} cx={rng() * 200} cy={rng() * maxY} r={0.4 + rng() * 1.1} opacity={0.4 + rng() * 0.6} />)}
+    <g key={k} fill={fill}>
+      {Array.from({ length: n }, (_, i) => <ellipse key={i} cx={r1(x[0] + rng() * (x[1] - x[0]))} cy={r1(y[0] + rng() * (y[1] - y[0]))} rx={r1(rr[0] + rng() * (rr[1] - rr[0]))} ry={r1((rr[0] + rng() * (rr[1] - rr[0])) * 0.6)} opacity={r1((op[0] + rng() * (op[1] - op[0])) * 100) / 100} />)}
     </g>
   );
 }
 
-function rays(cx: number, cy: number, n: number, fill: string, key: string, opacity = 0.18) {
+function embers(rng: Rng, n: number, fill: string, k: string, y: P2 = [0, 300]) {
   return (
-    <g key={key} fill={fill} opacity={opacity}>
+    <g key={k} fill={fill}>
+      {Array.from({ length: n }, (_, i) => <circle key={i} cx={r1(rng() * 200)} cy={r1(y[0] + rng() * (y[1] - y[0]))} r={r1(0.3 + rng() * 1.1)} opacity={r1((0.4 + rng() * 0.6) * 100) / 100} />)}
+    </g>
+  );
+}
+
+function stars(rng: Rng, n: number, fill: string, k: string, maxY = 180) {
+  return (
+    <g key={k} fill={fill}>
+      {Array.from({ length: n }, (_, i) => <circle key={i} cx={r1(rng() * 200)} cy={r1(rng() * maxY)} r={r1(0.3 + rng() * 0.9)} opacity={r1((0.3 + rng() * 0.7) * 100) / 100} />)}
+    </g>
+  );
+}
+
+function shafts(cx: number, cy: number, n: number, spread: number, fill: string, k: string, op = 0.1) {
+  return (
+    <g key={k} fill={fill} opacity={op}>
       {Array.from({ length: n }, (_, i) => {
-        const a = (i / n) * Math.PI * 2;
-        const b = a + Math.PI / n;
-        return <polygon key={i} points={`${cx},${cy} ${cx + Math.cos(a) * 400},${cy + Math.sin(a) * 400} ${cx + Math.cos(b) * 400},${cy + Math.sin(b) * 400}`} />;
+        const a = Math.PI / 2 + (i / Math.max(1, n - 1) - 0.5) * spread;
+        const w = 0.035;
+        return <polygon key={i} points={`${cx},${cy} ${r1(cx + Math.cos(a - w) * 420)},${r1(cy + Math.sin(a - w) * 420)} ${r1(cx + Math.cos(a + w) * 420)},${r1(cy + Math.sin(a + w) * 420)}`} />;
       })}
     </g>
   );
 }
 
-function deadTree(x: number, base: number, h: number, stroke: string, key: string) {
+function debris(rng: Rng, n: number, y: P2, fill: string, k: string, size: P2 = [3, 10]) {
   return (
-    <g key={key} stroke={stroke} strokeLinecap="round" fill="none">
+    <g key={k} fill={fill}>
+      {Array.from({ length: n }, (_, i) => {
+        const cx = rng() * 210 - 5, cy = y[0] + rng() * (y[1] - y[0]), s = size[0] + rng() * (size[1] - size[0]);
+        const pts = Array.from({ length: 5 }, (_, j) => { const a = (j / 5) * Math.PI * 2 + rng() * 0.6; const rr = s * (0.5 + rng() * 0.6); return `${r1(cx + Math.cos(a) * rr)},${r1(cy + Math.sin(a) * rr * 0.7)}`; });
+        return <polygon key={i} points={pts.join(" ")} />;
+      })}
+    </g>
+  );
+}
+
+function mountains(rng: Rng, base: number, fill: string, k: string, peakMin = 60, peakMax = 130, opacity = 1) {
+  const pts: string[] = [`-10,${base + 10}`];
+  let x = -10;
+  while (x < 210) {
+    const pw = 26 + rng() * 40;
+    const ph = peakMin + rng() * (peakMax - peakMin);
+    pts.push(`${r1(x + pw * 0.45)},${r1(base - ph * 0.8)}`, `${r1(x + pw / 2)},${r1(base - ph)}`);
+    x += pw;
+    pts.push(`${r1(x)},${r1(base - ph * (0.2 + rng() * 0.3))}`);
+  }
+  pts.push(`210,${base + 10}`);
+  return <polygon key={k} points={pts.join(" ")} fill={fill} opacity={opacity} />;
+}
+
+/** Rua de cidade em perspectiva com prédios (destruídos ou não). */
+function cityStreet(rng: Rng, pal: Pal, vx: number, vy: number, ruined: boolean, k: string, hs = 1) {
+  const out: ReactNode[] = [];
+  const slope = (300 - vy) / 150;
+  const groundAt = (x: number) => vy + Math.abs(x - vx) * slope;
+  // Silhueta distante no ponto de fuga.
+  for (let i = 0; i < 9; i++) {
+    const x = vx - 34 + i * 8 + rng() * 3, h = 8 + rng() * 26;
+    out.push(<rect key={`fs${i}`} x={r1(x)} y={r1(vy - h)} width={r1(6 + rng() * 4)} height={r1(h + 2)} fill={mix(pal.sil, pal.haze, 0.7)} />);
+  }
+  out.push(<polygon key="street" points={`${vx - 2},${vy} ${vx + 2},${vy} 260,300 -60,300`} fill={mix(pal.sil, pal.haze, 0.15)} />);
+  for (let i = 0; i < 6; i++) {
+    const t0 = Math.pow(i / 6, 1.6), t1 = Math.pow((i + 0.45) / 6, 1.6);
+    const y0 = vy + (300 - vy) * t0, y1 = vy + (300 - vy) * t1;
+    const w0 = 0.4 + t0 * 3, w1 = 0.4 + t1 * 3;
+    out.push(<polygon key={`ln${i}`} points={`${r1(vx - w0 / 2)},${r1(y0)} ${r1(vx + w0 / 2)},${r1(y0)} ${r1(vx + w1 / 2)},${r1(y1)} ${r1(vx - w1 / 2)},${r1(y1)}`} fill={pal.glow} opacity={0.35} />);
+  }
+  for (const side of [-1, 1]) {
+    const edges = [5, 12, 22, 36, 56, 86, 130];
+    for (let i = 0; i < edges.length - 1; i++) {
+      const xin = vx + side * edges[i], xout = vx + side * edges[i + 1];
+      const k1 = (1.3 + rng() * 1.6) * hs;
+      const tin = vy - Math.abs(xin - vx) * k1 - 6, tout = vy - Math.abs(xout - vx) * k1 - 10;
+      const bin = groundAt(xin), bout = groundAt(xout);
+      const top: string[] = [`${r1(xin)},${r1(tin)}`];
+      if (ruined && rng() < 0.7) {
+        const steps = 3 + Math.floor(rng() * 3);
+        for (let s = 1; s < steps; s++) {
+          const t = s / steps;
+          const x = xin + (xout - xin) * t, y = tin + (tout - tin) * t;
+          top.push(`${r1(x)},${r1(y + (rng() < 0.5 ? rng() * 22 : -rng() * 4))}`);
+        }
+      }
+      top.push(`${r1(xout)},${r1(tout)}`);
+      const fill = mix(pal.sil, pal.haze, 0.5 * (1 - i / (edges.length - 1)));
+      out.push(<polygon key={`b${side}${i}`} points={`${top.join(" ")} ${r1(xout)},${r1(bout)} ${r1(xin)},${r1(bin)}`} fill={fill} />);
+      // Janelas acesas.
+      for (let w = 0; w < 7; w++) {
+        if (rng() > 0.4) continue;
+        const t = 0.15 + rng() * 0.7, sy = 0.15 + rng() * 0.75;
+        const x = xin + (xout - xin) * t;
+        const yTop = tin + (tout - tin) * t, yBot = bin + (bout - bin) * t;
+        const y = yTop + (yBot - yTop) * sy;
+        const sz = 0.6 + (Math.abs(x - vx) / 130) * 2.2;
+        out.push(<rect key={`w${side}${i}${w}`} x={r1(x)} y={r1(y)} width={r1(sz)} height={r1(sz * 1.4)} fill={pal.accent} opacity={0.55} />);
+      }
+    }
+  }
+  return <g key={k}>{out}</g>;
+}
+
+function fire(x: number, base: number, s: number, pal: Pal, k: string) {
+  return (
+    <g key={k}>
+      <circle cx={x} cy={base - s * 0.6} r={s * 2.4} fill={pal.accent} opacity={0.18} />
+      <path d={`M${x - s} ${base} Q${x - s * 0.9} ${base - s * 1.3} ${x - s * 0.2} ${base - s * 2.2} Q${x} ${base - s * 1.2} ${x + s * 0.3} ${base - s * 1.8} Q${x + s * 1.1} ${base - s * 1.1} ${x + s} ${base} Z`} fill={pal.accent} opacity={0.9} />
+      <path d={`M${x - s * 0.5} ${base} Q${x - s * 0.4} ${base - s * 0.8} ${x} ${base - s * 1.3} Q${x + s * 0.5} ${base - s * 0.7} ${x + s * 0.5} ${base} Z`} fill={pal.glow} />
+    </g>
+  );
+}
+
+function car(x: number, base: number, s: number, fill: string, k: string, flipped = false) {
+  return (
+    <g key={k} transform={`translate(${x} ${base}) ${flipped ? "rotate(168)" : ""} scale(${s})`} fill={fill}>
+      <path d="M-20 0 L-20 -7 L-12 -8 L-7 -14 L8 -14 L13 -8 L20 -7 L20 0 Z" />
+      <circle cx={-12} cy={0} r={4} /><circle cx={12} cy={0} r={4} />
+    </g>
+  );
+}
+
+function profilePath(fx: number, by: number, s: number, flip: boolean) {
+  // Perfil de rosto + ombros, virado para a direita (flip → esquerda).
+  const P = (x: number, y: number) => `${r1(fx + (flip ? -x : x) * s)} ${r1(by + y * s)}`;
+  return `M${P(-70, 0)} C${P(-70, -60)} ${P(-40, -85)} ${P(-15, -95)} C${P(-30, -110)} ${P(-34, -140)} ${P(-28, -165)} C${P(-22, -195)} ${P(5, -212)} ${P(30, -208)} C${P(52, -204)} ${P(62, -184)} ${P(60, -162)} L${P(70, -144)} L${P(60, -140)} C${P(62, -128)} ${P(58, -118)} ${P(48, -116)} C${P(46, -104)} ${P(42, -96)} ${P(32, -92)} C${P(60, -82)} ${P(90, -60)} ${P(95, 0)} Z`;
+}
+
+function dragon(x: number, y: number, s: number, fill: string, k: string) {
+  return (
+    <g key={k} transform={`translate(${x} ${y}) scale(${s})`} fill={fill}>
+      <path d="M-30 4 Q-10 -2 0 2 Q12 -2 26 -8 L30 -6 L24 -2 Q16 2 6 6 Q-8 10 -30 4 Z" />
+      <path d="M-4 2 Q-14 -22 -36 -30 Q-24 -16 -26 -6 Q-14 -8 -4 2 Z" />
+      <path d="M4 2 Q8 -26 30 -36 Q22 -20 24 -8 Q14 -6 4 2 Z" />
+      <path d="M-30 4 Q-42 8 -50 2 Q-40 10 -28 8 Z" />
+    </g>
+  );
+}
+
+function deadTree(x: number, base: number, h: number, stroke: string, k: string) {
+  return (
+    <g key={k} stroke={stroke} strokeLinecap="round" fill="none">
       <path d={`M${x} ${base} L${x + 2} ${base - h}`} strokeWidth={5} />
       <path d={`M${x + 1} ${base - h * 0.55} L${x - h * 0.3} ${base - h * 0.85} M${x + 1} ${base - h * 0.7} L${x + h * 0.32} ${base - h * 0.98} M${x + 2} ${base - h * 0.85} L${x + h * 0.12} ${base - h * 1.1} M${x - h * 0.18} ${base - h * 0.72} L${x - h * 0.36} ${base - h * 0.7}`} strokeWidth={2.2} />
     </g>
   );
 }
 
-function house(x: number, base: number, s: number, fill: string, win: string, key: string) {
-  return (
-    <g key={key}>
-      <polygon points={`${x - s},${base} ${x - s},${base - s * 1.1} ${x},${base - s * 1.9} ${x + s},${base - s * 1.1} ${x + s},${base}`} fill={fill} />
-      <rect x={x + s * 0.35} y={base - s * 2.05} width={s * 0.25} height={s * 0.55} fill={fill} />
-      <rect x={x - s * 0.25} y={base - s * 1.25} width={s * 0.5} height={s * 0.42} fill={win} opacity={0.85} />
-      <rect x={x - s * 0.7} y={base - s * 0.7} width={s * 0.35} height={s * 0.3} fill={win} opacity={0.45} />
-    </g>
-  );
+function leaf(x: number, y: number, s: number, rot: number, fill: string, k: string) {
+  return <path key={k} transform={`translate(${x} ${y}) rotate(${rot}) scale(${s})`} fill={fill} d="M0 0 C10 -20 40 -28 70 -20 C50 -6 30 6 0 0 Z M10 -4 L60 -18" />;
 }
 
-function castle(x: number, base: number, s: number, fill: string, win: string, key: string) {
-  const t = (cx: number, w: number, h: number, k: string) => (
-    <g key={k}>
-      <rect x={cx - w / 2} y={base - h} width={w} height={h} fill={fill} />
-      <polygon points={`${cx - w / 2 - 2},${base - h} ${cx},${base - h - w * 1.3} ${cx + w / 2 + 2},${base - h}`} fill={fill} />
-      <rect x={cx - 1.2} y={base - h + w * 0.6} width={2.4} height={4} fill={win} opacity={0.8} />
-    </g>
-  );
-  return (
-    <g key={key}>
-      <rect x={x - s * 1.4} y={base - s * 1.1} width={s * 2.8} height={s * 1.1} fill={fill} />
-      {t(x - s * 1.4, s * 0.45, s * 1.8, "t1")}
-      {t(x + s * 1.4, s * 0.45, s * 1.7, "t2")}
-      {t(x, s * 0.6, s * 2.6, "t3")}
-      {t(x - s * 0.7, s * 0.35, s * 1.5, "t4")}
-      {t(x + s * 0.7, s * 0.35, s * 1.45, "t5")}
-    </g>
-  );
-}
-
-function heart(cx: number, cy: number, s: number, fill: string, key: string, opacity = 1) {
-  return <path key={key} opacity={opacity} fill={fill} d={`M${cx} ${cy + s * 0.9} C${cx - s * 1.6} ${cy - s * 0.1} ${cx - s * 0.9} ${cy - s * 1.3} ${cx} ${cy - s * 0.45} C${cx + s * 0.9} ${cy - s * 1.3} ${cx + s * 1.6} ${cy - s * 0.1} ${cx} ${cy + s * 0.9} Z`} />;
-}
-
-function cactus(x: number, base: number, h: number, fill: string, key: string) {
-  const w = h * 0.16;
-  return (
-    <g key={key} fill={fill}>
-      <rect x={x - w / 2} y={base - h} width={w} height={h} rx={w / 2} />
-      <rect x={x - w * 1.9} y={base - h * 0.62} width={w * 0.8} height={h * 0.3} rx={w * 0.4} />
-      <rect x={x - w * 1.9} y={base - h * 0.42} width={w * 1.6} height={w * 0.7} rx={w * 0.35} />
-      <rect x={x + w * 1.1} y={base - h * 0.78} width={w * 0.8} height={h * 0.32} rx={w * 0.4} />
-      <rect x={x + w * 0.3} y={base - h * 0.52} width={w * 1.6} height={w * 0.7} rx={w * 0.35} />
-    </g>
-  );
-}
+const SKIN = ["#f1c7a5", "#d9a27a", "#a8704a", "#7a4a2e", "#f5d6bf"];
 
 /* ----------------------------- ilustração ----------------------------- */
 
-function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: string, initial: string): ReactNode[] {
+function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: string, nCast: number): ReactNode[] {
   const art: ReactNode[] = [];
-  const horizon = 210 + rng() * 25;
+  const rim = pal.glow;
+  const metal = mix(pal.sil, pal.ink, 0.45);
+  const smoke = (n: number, y: P2, color: string, op: P2 = [0.25, 0.55]) => <g key={"smk" + art.length} filter={`url(#${uid}-blur)`}>{blobs(rng, n, [-20, 220], y, [22, 50], color, "s", op)}</g>;
   switch (family) {
-    case "acao": {
-      const cx = 60 + rng() * 80;
-      art.push(rays(cx, horizon - 40, 18, pal.accent, "r", 0.16));
-      art.push(<circle key="boom" cx={cx} cy={horizon - 40} r={55} fill={`url(#${uid}-glow)`} />);
-      art.push(skyline(rng, horizon + 12, pal.sil, pal.accent, "sky", 70));
-      for (let i = 0; i < 14; i++) art.push(<circle key={"sp" + i} cx={cx + (rng() - 0.5) * 140} cy={horizon - 40 + (rng() - 0.5) * 120} r={0.6 + rng() * 1.4} fill={pal.glow} opacity={0.8} />);
-      art.push(<g key="heroRim" stroke={pal.glow} strokeWidth={1.4} strokeOpacity={0.7}>{figure(100 + (rng() - 0.5) * 40, 300, 150, pal.sil, "hero")}</g>);
-      break;
-    }
     case "super": {
-      art.push(rays(100, 70, 14, pal.glow, "beams", 0.12));
-      art.push(skyline(rng, 300, pal.sil, pal.accent, "city", 150));
-      const ey = 110;
-      art.push(
-        <g key="emblem">
-          <polygon points={`100,${ey - 34} 132,${ey - 18} 124,${ey + 22} 100,${ey + 40} 76,${ey + 22} 68,${ey - 18}`} fill={pal.accent} opacity={0.95} />
-          <polygon points={`100,${ey - 26} 125,${ey - 13} 118,${ey + 18} 100,${ey + 32} 82,${ey + 18} 75,${ey - 13}`} fill={pal.bot} />
-          <text x={100} y={ey + 13} textAnchor="middle" fontSize={34} fontWeight={900} fill={pal.accent} fontFamily="var(--font-display), Georgia, serif">{initial}</text>
-        </g>,
-      );
+      const vx = 100 + (rng() - 0.5) * 20, vy = 168;
+      art.push(<circle key="sky-glow" cx={vx} cy={60} r={130} fill={`url(#${uid}-glow)`} />);
+      art.push(smoke(10, [10, 120], pal.haze, [0.35, 0.7]));
+      // Portal no céu com feixe de luz.
+      const px = vx + (rng() - 0.5) * 30, py = 34 + rng() * 14;
+      art.push(<g key="portal">
+        <ellipse cx={px} cy={py} rx={44} ry={12} fill={pal.glow} opacity={0.18} />
+        <ellipse cx={px} cy={py} rx={30} ry={8} fill="none" stroke={pal.glow} strokeWidth={2} opacity={0.7} />
+        <ellipse cx={px} cy={py} rx={18} ry={5} fill="#ffffff" opacity={0.85} />
+        <rect x={px - 1.4} y={py} width={2.8} height={vy - 40 - py} fill="#ffffff" opacity={0.9} />
+        <rect x={px - 6} y={py} width={12} height={vy - 40 - py} fill={pal.glow} opacity={0.25} />
+      </g>);
+      for (let i = 0; i < 9; i++) { const x = rng() * 200, y = 20 + rng() * 90; art.push(<path key={"ship" + i} d={`M${r1(x)} ${r1(y)} l4 1.4 l-4 1.4 l1 -1.4 z`} fill={pal.sil} opacity={0.8} />); }
+      art.push(cityStreet(rng, pal, vx, vy, true, "city"));
+      for (let i = 0; i < 4; i++) art.push(fire(rng() < 0.5 ? 10 + rng() * 40 : 150 + rng() * 40, 215 + rng() * 40, 4 + rng() * 5, pal, "fire" + i));
+      art.push(smoke(8, [150, 250], mix(pal.sil, pal.haze, 0.4), [0.3, 0.6]));
+      art.push(car(28, 276, 1.3, pal.sil, "car1", true));
+      art.push(car(178, 280, 1.1, pal.sil, "car2"));
+      art.push(<circle key="backlight" cx={100} cy={170} r={95} fill={`url(#${uid}-glow)`} opacity={0.8} />);
+      const team = teamLayout(rng, Math.max(3, Math.min(6, nCast + 1)), 246, 150);
+      const heroCape = rng() < 0.5;
+      team.forEach((f, i) => {
+        if (i === team.length - 1 && heroCape && f.depth === 0) f.cape = mix(pal.accent, pal.sil, 0.55);
+        if (f.depth === 0 && rng() < 0.5) f.chest = pal.glow;
+        const fill = mix(pal.sil, pal.haze, (f.depth || 0) * 0.14);
+        art.push(person(f, fill, rim, pal.accent, metal, "hero" + i));
+      });
+      art.push(debris(rng, 14, [280, 302], pal.sil, "deb", [3, 9]));
+      art.push(embers(rng, 50, pal.accent, "emb", [80, 300]));
       break;
     }
-    case "comedia":
-    case "holiday": {
-      art.push(<circle key="spot" cx={100} cy={150} r={88} fill={pal.glow} opacity={0.35} />);
-      art.push(<circle key="spot2" cx={100} cy={150} r={60} fill={pal.glow} opacity={0.35} />);
-      const colors = [pal.accent, pal.ink, pal.glow, pal.sil];
-      if (family === "holiday") {
-        art.push(stars(rng, 40, "#ffffff", "snow", 300));
-        art.push(<polygon key="tree" points="100,85 142,215 58,215" fill={pal.sil} />);
-        art.push(<polygon key="tree2" points="100,70 106,82 94,82" fill={pal.glow} />);
-        for (let i = 0; i < 9; i++) art.push(<circle key={"orn" + i} cx={80 + rng() * 40} cy={120 + rng() * 85} r={3} fill={colors[i % 3]} />);
+    case "acao": {
+      const fx = 60 + rng() * 80, fy = 150 + rng() * 30;
+      const ground = 240;
+      art.push(<circle key="fglow" cx={fx} cy={fy} r={150} fill={`url(#${uid}-glow)`} />);
+      art.push(smoke(9, [20, 140], mix(pal.sil, pal.haze, 0.3), [0.45, 0.8]));
+      art.push(<g key="fireball" filter={`url(#${uid}-soft)`}>
+        <circle cx={fx} cy={fy} r={58} fill={pal.bot} opacity={0.9} />
+        <circle cx={fx - 14} cy={fy + 8} r={42} fill={pal.accent} />
+        <circle cx={fx + 18} cy={fy - 6} r={36} fill={pal.accent} />
+        <circle cx={fx} cy={fy + 4} r={26} fill={pal.glow} />
+        <circle cx={fx + 4} cy={fy + 8} r={13} fill="#fff6d8" />
+      </g>);
+      art.push(<ellipse key="shock" cx={fx} cy={ground} rx={120} ry={10} fill={pal.glow} opacity={0.35} />);
+      for (let i = 0; i < 16; i++) { const a = rng() * Math.PI * 2, d = 50 + rng() * 80; art.push(<polygon key={"chunk" + i} points={`${r1(fx + Math.cos(a) * d)},${r1(fy + Math.sin(a) * d * 0.8)} ${r1(fx + Math.cos(a) * d + 3)},${r1(fy + Math.sin(a) * d * 0.8 + 1)} ${r1(fx + Math.cos(a) * d + 1)},${r1(fy + Math.sin(a) * d * 0.8 + 4)}`} fill={pal.sil} />); }
+      art.push(<rect key="ground" x={0} y={ground} width={200} height={70} fill={pal.sil} />);
+      art.push(car(30 + rng() * 20, ground + 8, 1.4, pal.sil, "c1", rng() < 0.5));
+      art.push(car(160 + rng() * 20, ground + 6, 1.2, pal.sil, "c2"));
+      const hx = 100 + (rng() - 0.5) * 30;
+      const n = Math.max(1, Math.min(3, nCast));
+      if (n >= 2) art.push(person({ x: hx - 46, base: 250, h: 118, pose: "aim", prop: "gun", flip: false }, mix(pal.sil, pal.haze, 0.1), rim, pal.accent, metal, "s1"));
+      if (n >= 3) art.push(person({ x: hx + 48, base: 248, h: 114, pose: "stand", prop: "gun", flip: true }, mix(pal.sil, pal.haze, 0.1), rim, pal.accent, metal, "s2"));
+      art.push(person({ x: hx, base: 260, h: 148, pose: rng() < 0.6 ? "walk" : "power", prop: "gun", flip: rng() < 0.5 }, pal.sil, rim, pal.accent, metal, "hero"));
+      art.push(embers(rng, 60, pal.glow, "emb", [40, 300]));
+      break;
+    }
+    case "ficcao": {
+      art.push(stars(rng, 90, pal.ink, "st", 230));
+      art.push(<g key="neb" filter={`url(#${uid}-blur)`}>{blobs(rng, 8, [0, 200], [20, 160], [20, 50], pal.bot, "nb", [0.25, 0.5])}{blobs(rng, 5, [0, 200], [20, 140], [14, 30], pal.accent, "nb2", [0.12, 0.25])}</g>);
+      const px = 60 + rng() * 80, py = 78 + rng() * 20, pr = 58 + rng() * 18;
+      art.push(<circle key="atm" cx={px} cy={py} r={pr * 1.5} fill={`url(#${uid}-glow)`} />);
+      art.push(<circle key="planet" cx={px} cy={py} r={pr} fill={mix(pal.bot, pal.accent, 0.25)} />);
+      art.push(<circle key="shade" cx={px + pr * 0.35} cy={py + pr * 0.25} r={pr * 0.95} fill={pal.top} opacity={0.75} />);
+      art.push(<circle key="rimP" cx={px} cy={py} r={pr} fill="none" stroke={pal.glow} strokeWidth={1.4} opacity={0.8} />);
+      art.push(<ellipse key="ring" cx={px} cy={py} rx={pr * 1.7} ry={pr * 0.3} fill="none" stroke={pal.accent} strokeWidth={2.2} opacity={0.7} transform={`rotate(-14 ${px} ${py})`} />);
+      // Nave-mãe cruzando o céu.
+      const sy = 130 + rng() * 20;
+      art.push(<g key="ship">
+        <path d={`M-10 ${sy + 18} L210 ${sy - 14} L210 ${sy - 2} L120 ${sy + 16} L-10 ${sy + 34} Z`} fill={pal.sil} />
+        {Array.from({ length: 16 }, (_, i) => <rect key={i} x={i * 13} y={r1(sy + 20 - i * 2.05)} width={4} height={1.2} fill={pal.accent} opacity={0.8} />)}
+      </g>);
+      art.push(<polygon key="beam" points={`${100 - 6},${sy + 10} ${100 + 6},${sy + 10} ${100 + 40},250 ${100 - 40},250`} fill={pal.glow} opacity={0.22} />);
+      art.push(mountains(rng, 300, pal.sil, "ridge", 64, 90));
+      const n = Math.max(1, Math.min(4, nCast));
+      for (let i = 0; i < n; i++) art.push(person({ x: 100 + (i - (n - 1) / 2) * 22, base: 228 + Math.abs(i - (n - 1) / 2) * 3, h: 64 - Math.abs(i - (n - 1) / 2) * 6, pose: "back" }, pal.sil, rim, pal.accent, metal, "astro" + i));
+      art.push(embers(rng, 30, pal.glow, "dust", [180, 300]));
+      break;
+    }
+    case "fantasia": {
+      const mx = 40 + rng() * 120;
+      art.push(<circle key="mglow" cx={mx} cy={62} r={80} fill={`url(#${uid}-glow)`} />);
+      art.push(<circle key="moon" cx={mx} cy={62} r={24} fill={pal.accent} opacity={0.95} />);
+      art.push(stars(rng, 40, pal.ink, "st", 150));
+      art.push(dragon(200 - mx + (rng() - 0.5) * 30, 52 + rng() * 30, 0.9 + rng() * 0.4, mix(pal.sil, pal.haze, 0.3), "dragon"));
+      art.push(mountains(rng, 215, mix(pal.sil, pal.haze, 0.65), "m0", 70, 130));
+      const cxs = 100 + (rng() - 0.5) * 60;
+      art.push(<g key="castle" fill={mix(pal.sil, pal.haze, 0.4)}>
+        <rect x={cxs - 26} y={170} width={52} height={50} />
+        {[-26, -12, 6, 22].map((dx, i) => <g key={i}><rect x={cxs + dx - 4} y={150 - i % 2 * 16} width={8} height={70} /><polygon points={`${cxs + dx - 6},${150 - i % 2 * 16} ${cxs + dx},${136 - i % 2 * 16} ${cxs + dx + 6},${150 - i % 2 * 16}`} /></g>)}
+        <rect x={cxs - 5} y={126} width={10} height={60} /><polygon points={`${cxs - 8},126 ${cxs},104 ${cxs + 8},126`} />
+      </g>);
+      for (let i = 0; i < 8; i++) art.push(<rect key={"cw" + i} x={r1(cxs - 22 + rng() * 44)} y={r1(140 + rng() * 60)} width={1.6} height={2.6} fill={pal.glow} opacity={0.9} />);
+      art.push(<g key="mist" filter={`url(#${uid}-blur)`}>{blobs(rng, 8, [-20, 220], [205, 235], [30, 50], pal.haze, "ms", [0.4, 0.7])}</g>);
+      art.push(mountains(rng, 250, mix(pal.sil, pal.haze, 0.25), "m1", 30, 60));
+      art.push(<path key="rock" d={`M-10 300 L-10 262 Q40 238 90 244 Q140 236 210 258 L210 300 Z`} fill={pal.sil} />);
+      const n = Math.max(1, Math.min(3, nCast));
+      if (n >= 2) art.push(person({ x: 46, base: 262, h: 100, pose: "stand", prop: "staff", flip: false, cape: mix(pal.sil, pal.haze, 0.2) }, mix(pal.sil, pal.haze, 0.08), rim, pal.glow, metal, "wiz"));
+      if (n >= 3) art.push(person({ x: 156, base: 264, h: 96, pose: "aim", prop: "bow", flip: true }, mix(pal.sil, pal.haze, 0.08), rim, pal.glow, metal, "arch"));
+      art.push(person({ x: 100, base: 256, h: 140, pose: "raise", prop: "sword", flip: rng() < 0.5, cape: mix(pal.accent, pal.sil, 0.7) }, pal.sil, rim, pal.glow, mix(pal.ink, pal.glow, 0.3), "hero"));
+      art.push(embers(rng, 30, pal.glow, "sp", [140, 300]));
+      break;
+    }
+    case "aventura": {
+      const sx = 100 + (rng() - 0.5) * 50;
+      art.push(<circle key="sun" cx={sx} cy={120} r={34} fill={pal.accent} opacity={0.95} />);
+      art.push(<circle key="sglow" cx={sx} cy={120} r={110} fill={`url(#${uid}-glow)`} />);
+      art.push(shafts(sx, 120, 9, 1.6, pal.accent, "shafts", 0.12));
+      art.push(mountains(rng, 190, mix(pal.sil, pal.haze, 0.7), "m0", 50, 90));
+      // Templo em degraus.
+      const tx = sx + (rng() - 0.5) * 40;
+      art.push(<g key="temple" fill={mix(pal.sil, pal.haze, 0.45)}>
+        {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={tx - 40 + i * 8} y={200 - i * 11} width={80 - i * 16} height={12} />)}
+        <rect x={tx - 6} y={140} width={12} height={10} />
+        <rect x={tx - 2} y={170} width={4} height={46} fill={pal.accent} opacity={0.4} />
+      </g>);
+      art.push(<g key="jungle" filter={`url(#${uid}-blur)`}>{blobs(rng, 14, [-20, 220], [205, 230], [16, 30], mix(pal.sil, pal.haze, 0.3), "jg", [0.8, 1])}</g>);
+      art.push(<path key="cliff" d="M-10 300 L-10 256 Q60 240 120 248 Q170 252 210 244 L210 300 Z" fill={pal.sil} />);
+      const n = Math.max(1, Math.min(3, nCast));
+      for (let i = 0; i < n; i++) art.push(person({ x: 100 + (i - (n - 1) / 2) * 34, base: 252 + Math.abs(i - (n - 1) / 2) * 2, h: i === Math.floor((n - 1) / 2) ? 112 : 98, pose: i === 0 ? "back" : pickOf(rng, ["back", "walk"] as Pose[]), hat: i === 0 || rng() < 0.4, prop: rng() < 0.3 ? "staff" : "none" }, pal.sil, rim, pal.accent, metal, "exp" + i));
+      art.push(leaf(-6, 70, 1.2, 30, pal.sil, "lf1"));
+      art.push(leaf(206, 40, 1.1, 150, pal.sil, "lf2"));
+      art.push(leaf(-10, 180, 1, 10, pal.sil, "lf3"));
+      art.push(leaf(210, 210, 1.2, 170, pal.sil, "lf4"));
+      break;
+    }
+    case "terror": {
+      const mx = 40 + rng() * 120, my = 56 + rng() * 30;
+      art.push(<circle key="mglow" cx={mx} cy={my} r={90} fill={`url(#${uid}-glow)`} />);
+      art.push(<circle key="moon" cx={mx} cy={my} r={28} fill={pal.ink} opacity={0.92} />);
+      art.push(stars(rng, 18, pal.ink, "st", 140));
+      if (genreId === "monstro") {
+        // Kaiju de perfil: cabeça à esquerda, placas nas costas e cauda.
+        const kx = rng() < 0.5 ? 0 : 1;
+        art.push(<circle key="kglow" cx={120} cy={150} r={110} fill={`url(#${uid}-glow)`} />);
+        art.push(<g key="kaiju" fill={pal.sil} stroke={pal.glow} strokeWidth={1.1} strokeOpacity={0.55} transform={kx ? "translate(200 0) scale(-1 1)" : undefined}>
+          <path d="M40 300 L52 220 Q46 180 58 156 Q46 146 40 132 L18 134 L10 126 L26 120 L20 112 L42 102 Q64 94 80 110 Q118 140 140 188 Q160 228 212 246 L212 300 Z" />
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => { const x = 84 + i * 9, y = 112 + i * 12; return <polygon key={i} points={`${x - 5},${y + 4} ${x + 2},${y - 14} ${x + 7},${y + 6}`} />; })}
+          <path d="M58 168 Q40 172 32 186 L38 188 Q46 178 60 176 Z" />
+          <ellipse cx={34} cy={112} rx={3.6} ry={1.4} fill={pal.glow} />
+          <polygon points="12,126 -20,150 -20,172" fill={pal.glow} opacity={0.4} />
+        </g>);
+        art.push(cityStreet(rng, { ...pal, haze: mix(pal.haze, pal.sil, 0.2) }, 100, 236, true, "city", 0.32));
+        art.push(smoke(9, [200, 290], pal.haze, [0.4, 0.7]));
+        for (let i = 0; i < 3; i++) art.push(person({ x: 70 + i * 26, base: 296, h: 30, pose: "back" }, pal.sil, rim, pal.accent, pal.sil, "tiny" + i));
+      } else if (genreId === "slasher") {
+        art.push(deadTree(30, 260, 90, pal.sil, "t1"));
+        art.push(deadTree(176, 262, 70, pal.sil, "t2"));
+        art.push(<g key="fog" filter={`url(#${uid}-blur)`}>{blobs(rng, 9, [-20, 220], [200, 260], [30, 50], pal.haze, "fg", [0.4, 0.7])}</g>);
+        art.push(person({ x: 100, base: 352, h: 300, pose: "stand", prop: "knife", mask: true, flip: rng() < 0.5, cape: pal.sil }, pal.sil, mix(pal.accent, pal.sil, 0.3), pal.accent, "#d8d8d8", "killer"));
+        const drips = Array.from({ length: 9 }, (_, i) => { const x = i * 25 + rng() * 10; const l = 10 + rng() * 32; return `L${r1(x)} 0 L${r1(x + 3)} ${r1(l)} Q${r1(x + 6)} ${r1(l + 6)} ${r1(x + 9)} ${r1(l)} L${r1(x + 11)} 0`; }).join(" ");
+        art.push(<path key="drip" d={`M0 0 ${drips} L200 0 Z`} fill={pal.accent} />);
       } else {
-        for (let i = 0; i < 34; i++) {
-          const x = rng() * 200, y = rng() * 300;
-          art.push(<rect key={"cf" + i} x={x} y={y} width={3 + rng() * 4} height={2 + rng() * 2} fill={colors[i % colors.length]} transform={`rotate(${rng() * 180} ${x} ${y})`} opacity={0.85} />);
-        }
-        art.push(figure(78, 300, 120, pal.sil, "f1", false));
-        art.push(figure(122, 300, 132, pal.sil, "f2", false));
+        art.push(mountains(rng, 250, mix(pal.sil, pal.haze, 0.4), "hills", 20, 45));
+        const hx = 100 + (rng() - 0.5) * 40;
+        art.push(<g key="house" fill={pal.sil}>
+          <polygon points={`${hx - 46},236 ${hx - 46},176 ${hx - 20},150 ${hx + 6},176 ${hx + 6},236`} />
+          <polygon points={`${hx + 2},236 ${hx + 2},168 ${hx + 26},140 ${hx + 50},168 ${hx + 50},236`} />
+          <rect x={hx + 36} y={140} width={6} height={20} />
+          <rect x={hx - 30} y={186} width={8} height={10} fill={pal.glow} opacity={0.85} />
+          <rect x={hx + 20} y={176} width={10} height={12} fill={pal.glow} opacity={0.5} />
+        </g>);
+        // Porta acesa com uma figura parada nela.
+        art.push(<rect key="door" x={hx + 18} y={206} width={14} height={30} fill={pal.glow} opacity={0.95} />);
+        art.push(person({ x: hx + 25, base: 236, h: 28, pose: "stand" }, pal.sil, null, pal.accent, pal.sil, "door-fig"));
+        art.push(<polygon key="doorlight" points={`${hx + 18},236 ${hx + 32},236 ${hx + 60},300 ${hx - 10},300`} fill={pal.glow} opacity={0.14} />);
+        art.push(deadTree(22 + rng() * 14, 280, 110, pal.sil, "t1"));
+        art.push(deadTree(176 - rng() * 10, 284, 80, pal.sil, "t2"));
+        art.push(<g key="fog" filter={`url(#${uid}-blur)`}>{blobs(rng, 10, [-20, 220], [235, 290], [30, 55], pal.haze, "fg", [0.45, 0.75])}</g>);
+        art.push(person({ x: 100 + (rng() - 0.5) * 30, base: 312, h: 112, pose: "back", flip: rng() < 0.5, cape: pal.sil }, pal.sil, mix(pal.glow, pal.sil, 0.55), pal.accent, pal.sil, "victim"));
       }
+      break;
+    }
+    case "noir": {
+      for (let i = 0; i < 10; i++) art.push(<rect key={"bl" + i} x={-20} y={20 + i * 16} width={240} height={7} fill={pal.glow} opacity={0.06} transform="skewY(-10)" />);
+      art.push(<g key="city">{cityStreet(rng, { ...pal, haze: mix(pal.haze, pal.top, 0.3) }, 100 + (rng() - 0.5) * 40, 210, false, "c")}</g>);
+      const lx = rng() < 0.5 ? 46 : 154;
+      art.push(<rect key="post" x={lx - 1.6} y={96} width={3.2} height={200} fill={pal.sil} />);
+      art.push(<path key="arm" d={`M${lx} 98 Q${lx} 88 ${lx + (lx < 100 ? 14 : -14)} 90`} stroke={pal.sil} strokeWidth={3} fill="none" />);
+      const lampX = lx + (lx < 100 ? 14 : -14);
+      art.push(<polygon key="cone" points={`${lampX - 3},94 ${lampX + 3},94 ${lampX + 46},300 ${lampX - 46},300`} fill={`url(#${uid}-cone)`} />);
+      art.push(<circle key="lamp" cx={lampX} cy={95} r={3} fill={pal.glow} />);
+      art.push(<circle key="lampg" cx={lampX} cy={95} r={14} fill={pal.glow} opacity={0.3} />);
+      for (let i = 0; i < 80; i++) { const x = rng() * 220 - 10, y = rng() * 300; art.push(<line key={"rn" + i} x1={r1(x)} y1={r1(y)} x2={r1(x - 3)} y2={r1(y + 12)} stroke={pal.ink} strokeWidth={0.45} opacity={0.22} />); }
+      const det: Figure = { x: lampX, base: 288, h: 150, pose: "stand", hat: true, cape: pal.sil, prop: genreId === "crime" ? "gun" : "none", flip: lx > 100 };
+      art.push(<g key="refl" transform="translate(0 576) scale(1 -1)" opacity={0.25}>{person(det, pal.sil, null, pal.accent, pal.sil, "r")}</g>);
+      art.push(person(det, pal.sil, mix(pal.glow, pal.sil, 0.2), pal.accent, pal.sil, "det"));
+      art.push(<rect key="redline" x={0} y={210} width={200} height={2} fill={pal.accent} opacity={0.75} />);
       break;
     }
     case "drama":
     case "biografico": {
-      art.push(<rect key="light" x={0} y={0} width={200} height={300} fill={`url(#${uid}-glow)`} opacity={0.9} />);
-      for (let i = 0; i < 5; i++) art.push(<rect key={"bl" + i} x={-40 + i * 34} y={-20} width={14} height={360} fill={pal.glow} opacity={0.06} transform="rotate(18 100 150)" />);
-      const fx = 70 + rng() * 60;
-      art.push(
-        <path key="profile" fill={pal.sil} opacity={0.92}
-          d={`M${fx - 70} 300 C${fx - 70} 240 ${fx - 40} 215 ${fx - 15} 205 C${fx - 30} 190 ${fx - 34} 160 ${fx - 28} 135 C${fx - 22} 105 ${fx + 5} 88 ${fx + 30} 92 C${fx + 52} 96 ${fx + 62} 116 ${fx + 60} 138 L${fx + 70} 156 L${fx + 60} 160 C${fx + 62} 172 ${fx + 58} 182 ${fx + 48} 184 C${fx + 46} 196 ${fx + 42} 204 ${fx + 32} 208 C${fx + 60} 218 ${fx + 90} 240 ${fx + 95} 300 Z`} />,
-      );
-      break;
-    }
-    case "terror": {
-      const mx = 40 + rng() * 120, my = 60 + rng() * 40;
-      art.push(<circle key="mglow" cx={mx} cy={my} r={70} fill={`url(#${uid}-glow)`} />);
-      art.push(<circle key="moon" cx={mx} cy={my} r={30} fill={pal.ink} opacity={0.92} />);
-      art.push(stars(rng, 18, pal.ink, "st", 140));
-      if (genreId === "monstro") {
-        art.push(mountains(rng, 300, pal.sil, "hills", 30, 70));
-        art.push(<g key="eyes"><ellipse cx={82} cy={185} rx={9} ry={5} fill={pal.glow} /><ellipse cx={118} cy={185} rx={9} ry={5} fill={pal.glow} /><ellipse cx={82} cy={185} rx={3} ry={4.5} fill={pal.sil} /><ellipse cx={118} cy={185} rx={3} ry={4.5} fill={pal.sil} /></g>);
-      } else {
-        art.push(mountains(rng, 300, pal.sil, "hills", 20, 45));
-        art.push(house(130 - rng() * 60, 262, 24, pal.sil, pal.glow, "house"));
-        art.push(deadTree(28 + rng() * 14, 270, 80, pal.sil, "t1"));
-        art.push(deadTree(170 - rng() * 10, 275, 60, pal.sil, "t2"));
-      }
-      art.push(<rect key="fog" x={0} y={230} width={200} height={70} fill={`url(#${uid}-fog)`} />);
-      if (genreId === "slasher") {
-        const drips = Array.from({ length: 9 }, (_, i) => { const x = i * 25 + rng() * 10; const l = 10 + rng() * 32; return `L${x} 0 L${x + 3} ${l} Q${x + 6} ${l + 6} ${x + 9} ${l} L${x + 11} 0`; }).join(" ");
-        art.push(<path key="drip" d={`M0 0 ${drips} L200 0 Z`} fill={pal.accent} />);
-      }
-      if (genreId === "horror") art.push(<g key="candle"><rect x={96} y={220} width={8} height={30} fill={pal.ink} opacity={0.9} /><ellipse cx={100} cy={214} rx={3} ry={7} fill={pal.glow} /><circle cx={100} cy={214} r={20} fill={pal.glow} opacity={0.18} /></g>);
+      // Dupla exposição: uma paisagem dentro do perfil do protagonista.
+      const fx = 80 + rng() * 40;
+      const flip = rng() < 0.5;
+      const prof = profilePath(fx, 300, 1.05, flip);
+      art.push(<g key="clip-def"><defs><clipPath id={`${uid}-face`}><path d={prof} /></clipPath></defs></g>);
+      art.push(<path key="face" d={prof} fill={pal.sil} />);
+      art.push(<g key="inside" clipPath={`url(#${uid}-face)`}>
+        <rect x={0} y={60} width={200} height={240} fill={`url(#${uid}-inner)`} />
+        <circle cx={fx + (flip ? -20 : 20)} cy={170} r={22} fill={pal.glow} opacity={0.95} />
+        {family === "biografico" ? cityStreet(rng, { ...pal, sil: mix(pal.sil, pal.accent, 0.2), haze: pal.haze }, fx, 220, false, "insc") : mountains(rng, 250, mix(pal.sil, pal.haze, 0.35), "insm", 30, 70)}
+        {family === "drama" && Array.from({ length: 9 }, (_, i) => deadTree(fx - 70 + i * 18, 300, 40 + rng() * 40, mix(pal.sil, pal.accent, 0.15), "tr" + i))}
+        {Array.from({ length: 6 }, (_, i) => <path key={"bd" + i} d={`M${r1(fx - 40 + rng() * 80)} ${r1(100 + rng() * 40)} l3 -2 l3 2`} stroke={pal.sil} strokeWidth={0.8} fill="none" />)}
+        <rect x={0} y={60} width={200} height={240} fill={pal.glow} opacity={0.18} />
+      </g>);
+      art.push(<path key="edge" d={prof} fill="none" stroke={pal.sil} strokeWidth={0.8} opacity={0.5} />);
       break;
     }
     case "romance": {
-      const sy = 170 + rng() * 20;
-      art.push(<circle key="sun" cx={100} cy={sy} r={48} fill={pal.glow} opacity={0.85} />);
-      for (let i = 0; i < 12; i++) art.push(<circle key={"bk" + i} cx={rng() * 200} cy={rng() * 200} r={4 + rng() * 10} fill={pal.accent} opacity={0.12 + rng() * 0.15} />);
-      art.push(<rect key="sea" x={0} y={sy + 20} width={200} height={140} fill={pal.sil} opacity={0.55} />);
-      art.push(figure(90, 300, 128, pal.sil, "a", false));
-      art.push(figure(112, 300, 118, pal.sil, "b", false));
-      art.push(heart(150, 70, 10, pal.accent, "h1", 0.55));
-      art.push(heart(48, 100, 7, pal.accent, "h2", 0.4));
+      const sy = 150 + rng() * 30;
+      art.push(<circle key="sunglow" cx={100} cy={sy} r={120} fill={`url(#${uid}-glow)`} />);
+      art.push(<circle key="sun" cx={100} cy={sy} r={44} fill={pal.glow} opacity={0.9} />);
+      art.push(<g key="bokeh" filter={`url(#${uid}-blur)`}>{Array.from({ length: 16 }, (_, i) => <circle key={i} cx={r1(rng() * 200)} cy={r1(rng() * 220)} r={r1(5 + rng() * 12)} fill={i % 2 ? pal.accent : pal.glow} opacity={r1((0.18 + rng() * 0.25) * 100) / 100} />)}</g>);
+      art.push(<rect key="sea" x={0} y={sy + 26} width={200} height={140} fill={pal.sil} opacity={0.45} />);
+      for (let i = 0; i < 6; i++) art.push(<rect key={"glint" + i} x={r1(70 + rng() * 60)} y={r1(sy + 32 + i * 6)} width={r1(10 + rng() * 20)} height={1.1} fill={pal.glow} opacity={0.5} />);
+      art.push(<path key="p1" d={profilePath(44, 314, 0.74, false)} fill={pal.sil} stroke={pal.glow} strokeWidth={0.9} strokeOpacity={0.7} />);
+      art.push(<path key="p2" d={profilePath(157, 318, 0.71, true)} fill={pal.sil} stroke={pal.glow} strokeWidth={0.9} strokeOpacity={0.7} />);
       break;
     }
     case "musical": {
-      art.push(<polygon key="spot" points="100,-10 40,300 160,300" fill={pal.glow} opacity={0.16} />);
-      art.push(<polygon key="spot2" points="20,-10 0,300 70,300" fill={pal.accent} opacity={0.1} />);
-      art.push(<polygon key="spot3" points="180,-10 130,300 200,300" fill={pal.accent} opacity={0.1} />);
-      for (let i = 0; i < 9; i++) art.push(<text key={"n" + i} x={20 + rng() * 160} y={40 + rng() * 170} fontSize={12 + rng() * 16} fill={pal.accent} opacity={0.75}>{rng() < 0.5 ? "♪" : "♫"}</text>);
-      art.push(<ellipse key="stage" cx={100} cy={292} rx={110} ry={24} fill={pal.sil} />);
-      art.push(figure(100, 282, 120, pal.sil, "singer", false));
-      break;
-    }
-    case "ficcao": {
-      art.push(stars(rng, 70, pal.ink, "st", 220));
-      const px = 50 + rng() * 100, py = 80 + rng() * 40, pr = 34 + rng() * 22;
-      art.push(<circle key="pglow" cx={px} cy={py} r={pr * 1.8} fill={`url(#${uid}-glow)`} />);
-      art.push(<circle key="planet" cx={px} cy={py} r={pr} fill={pal.bot} stroke={pal.accent} strokeWidth={1.4} />);
-      art.push(<ellipse key="ring" cx={px} cy={py} rx={pr * 1.7} ry={pr * 0.35} fill="none" stroke={pal.accent} strokeWidth={2} opacity={0.8} transform={`rotate(-18 ${px} ${py})`} />);
-      const g: ReactNode[] = [];
-      for (let i = -10; i <= 10; i++) g.push(<line key={"v" + i} x1={100} y1={215} x2={100 + i * 40} y2={300} stroke={pal.accent} strokeWidth={0.6} opacity={0.5} />);
-      for (let j = 0; j < 7; j++) { const y = 215 + Math.pow(j / 6, 1.8) * 85; g.push(<line key={"h" + j} x1={0} y1={y} x2={200} y2={y} stroke={pal.accent} strokeWidth={0.6} opacity={0.5} />); }
-      art.push(<rect key="ground" x={0} y={215} width={200} height={85} fill={pal.sil} />);
-      art.push(<g key="grid">{g}</g>);
-      art.push(figure(100, 262, 60, pal.sil, "astro", false));
-      break;
-    }
-    case "fantasia": {
-      art.push(stars(rng, 40, pal.ink, "st", 170));
-      const mx = 140 - rng() * 80;
-      art.push(<circle key="mglow" cx={mx} cy={70} r={60} fill={`url(#${uid}-glow)`} />);
-      art.push(<circle key="moon" cx={mx} cy={70} r={22} fill={pal.accent} opacity={0.95} />);
-      art.push(mountains(rng, 250, pal.sil, "m1", 60, 120, 0.55));
-      art.push(castle(100 + (rng() - 0.5) * 40, 240, 22, pal.sil, pal.glow, "castle"));
-      art.push(mountains(rng, 300, pal.sil, "m2", 20, 60));
-      for (let i = 0; i < 16; i++) art.push(<circle key={"sp" + i} cx={rng() * 200} cy={150 + rng() * 140} r={0.8 + rng()} fill={pal.glow} opacity={0.8} />);
-      break;
-    }
-    case "aventura": {
-      art.push(<circle key="sun" cx={60 + rng() * 80} cy={95} r={30} fill={pal.accent} opacity={0.85} />);
-      art.push(mountains(rng, 230, pal.sil, "m1", 70, 140, 0.45));
-      art.push(mountains(rng, 300, pal.sil, "m2", 30, 80));
-      art.push(<path key="trail" d={`M30 290 C 70 250, 40 220, 100 205 S 150 170, 165 150`} stroke={pal.accent} strokeWidth={2} strokeDasharray="4 4" fill="none" />);
-      art.push(<text key="x" x={161} y={153} fontSize={14} fontWeight={900} fill={pal.accent}>✕</text>);
-      art.push(figure(60, 296, 90, pal.sil, "exp"));
-      break;
-    }
-    case "noir": {
-      for (let i = 0; i < 9; i++) art.push(<rect key={"bl" + i} x={0} y={30 + i * 18} width={200} height={8} fill={pal.glow} opacity={0.07} transform="skewY(-12)" />);
-      art.push(skyline(rng, 300, pal.sil, pal.accent, "city", 110));
-      for (let i = 0; i < 60; i++) { const x = rng() * 220 - 10, y = rng() * 300; art.push(<line key={"rn" + i} x1={x} y1={y} x2={x - 4} y2={y + 14} stroke={pal.ink} strokeWidth={0.5} opacity={0.25} />); }
-      const fx = 70 + rng() * 60;
-      art.push(<g key="hat">{figure(fx, 300, 170, pal.sil, "det")}<rect x={fx - 22} y={300 - 170 * 0.97} width={44} height={4} rx={2} fill={pal.sil} /><rect x={fx - 13} y={300 - 170 * 1.06} width={26} height={16} rx={3} fill={pal.sil} /></g>);
-      art.push(<rect key="redline" x={0} y={208} width={200} height={3} fill={pal.accent} opacity={0.85} />);
+      art.push(<polygon key="spot" points="100,-10 40,300 160,300" fill={pal.glow} opacity={0.18} />);
+      art.push(<polygon key="spot2" points="20,-10 -10,300 70,300" fill={pal.accent} opacity={0.12} />);
+      art.push(<polygon key="spot3" points="180,-10 130,300 210,300" fill={pal.accent} opacity={0.12} />);
+      art.push(embers(rng, 50, pal.accent, "conf", [0, 220]));
+      art.push(<ellipse key="stage" cx={100} cy={262} rx={110} ry={20} fill={pal.sil} />);
+      art.push(<ellipse key="stageL" cx={100} cy={256} rx={60} ry={8} fill={pal.glow} opacity={0.35} />);
+      art.push(person({ x: 100, base: 258, h: 150, pose: "raise", prop: "mic", flip: rng() < 0.5, cape: rng() < 0.4 ? mix(pal.accent, pal.sil, 0.5) : undefined }, pal.sil, pal.glow, pal.accent, pal.sil, "singer"));
+      for (let i = 0; i < 14; i++) { const x = i * 15 - 4 + rng() * 6; art.push(<g key={"crowd" + i} fill={pal.sil}><circle cx={r1(x)} cy={r1(276 + rng() * 6)} r={7} /><rect x={r1(x - 8)} y={282} width={16} height={20} rx={5} />{rng() < 0.5 && <path d={`M${r1(x + 4)} 282 L${r1(x + 8)} ${r1(250 + rng() * 10)}`} stroke={pal.sil} strokeWidth={3.4} strokeLinecap="round" />}</g>); }
       break;
     }
     case "western": {
-      art.push(<circle key="sun" cx={100} cy={170} r={62} fill={pal.accent} opacity={0.9} />);
-      art.push(<g key="mesa" fill={pal.sil} opacity={0.6}><polygon points="-10,230 20,180 70,180 90,230" /><polygon points="120,230 140,190 190,190 215,230" /></g>);
-      art.push(<rect key="ground" x={0} y={228} width={200} height={72} fill={pal.sil} />);
-      art.push(cactus(35, 240, 60, pal.sil, "c1"));
-      art.push(cactus(168, 236, 46, pal.sil, "c2"));
-      art.push(<g key="cowboy">{figure(100, 232, 110, pal.sil, "cb")}<ellipse cx={100} cy={232 - 110 * 0.96} rx={18} ry={3.5} fill={pal.sil} /><rect x={91} y={232 - 110 * 1.07} width={18} height={11} rx={4} fill={pal.sil} /></g>);
+      art.push(<circle key="sunglow" cx={100} cy={170} r={140} fill={`url(#${uid}-glow)`} />);
+      art.push(<circle key="sun" cx={100} cy={176} r={60} fill={pal.accent} opacity={0.92} />);
+      art.push(<g key="mesa" fill={mix(pal.sil, pal.haze, 0.45)}><polygon points="-10,232 18,176 74,176 94,232" /><polygon points="118,232 140,188 190,188 215,232" /></g>);
+      art.push(<rect key="ground" x={0} y={230} width={200} height={70} fill={pal.sil} />);
+      art.push(<g key="dust" filter={`url(#${uid}-blur)`}>{blobs(rng, 7, [-20, 220], [222, 245], [20, 40], pal.haze, "ds", [0.3, 0.6])}</g>);
+      art.push(<polygon key="shadow" points="150,236 154,236 60,300 30,300" fill="#000" opacity={0.35} />);
+      art.push(person({ x: 152, base: 236, h: 54, pose: "stand", hat: true, prop: "gun", flip: true }, pal.sil, pal.glow, pal.accent, pal.sil, "rival"));
+      art.push(person({ x: 46, base: 320, h: 210, pose: "stand", hat: true, prop: "gun", flip: false, cape: pal.sil }, pal.sil, pal.glow, pal.accent, pal.sil, "cowboy"));
+      break;
+    }
+    case "comedia":
+    case "holiday": {
+      art.push(shafts(100, 150, 16, Math.PI * 2, family === "holiday" ? pal.glow : "#ffffff", "burst", 0.22));
+      art.push(<circle key="spot" cx={100} cy={190} r={100} fill={pal.glow} opacity={0.35} />);
+      if (family === "holiday") art.push(embers(rng, 70, "#ffffff", "snow", [0, 300]));
+      const n = Math.max(2, Math.min(4, nCast));
+      const shirts = family === "holiday" ? [pal.accent, "#2a9d5c", "#ffffff", "#e9c46a"] : [pal.accent, "#3a86ff", "#ffbe0b", "#8338ec", "#06d6a0"];
+      const poses: Pose[] = ["cheer", "power", "stand", "fight", "walk"];
+      const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
+      order.forEach((i) => {
+        const center = Math.abs(i - (n - 1) / 2) < 0.6;
+        art.push(person({ x: 100 + (i - (n - 1) / 2) * (150 / n), base: 300 + (center ? 6 : 0), h: center ? 165 : 140, pose: i === 0 ? "cheer" : pickOf(rng, poses), flip: i > (n - 1) / 2, shirt: shirts[i % shirts.length], pants: mix(pal.sil, "#334", 0.3), skin: pickOf(rng, SKIN), face: true, hat: family === "holiday" && rng() < 0.4 }, pal.sil, null, pal.accent, pal.sil, "c" + i));
+      });
+      if (family === "holiday") art.push(<g key="tree"><polygon points="176,150 200,236 152,236" fill="#1f6b45" /><polygon points="176,140 180,148 172,148" fill={pal.glow} /></g>);
       break;
     }
     case "animacao": {
-      art.push(<g key="clouds" fill="#ffffff" opacity={0.85}><ellipse cx={45} cy={60} rx={26} ry={11} /><ellipse cx={60} cy={53} rx={16} ry={11} /><ellipse cx={158} cy={92} rx={22} ry={9} /><ellipse cx={170} cy={86} rx={13} ry={9} /></g>);
-      art.push(<ellipse key="hill1" cx={40} cy={300} rx={120} ry={70} fill={pal.sil} opacity={0.75} />);
-      art.push(<ellipse key="hill2" cx={170} cy={310} rx={110} ry={80} fill={pal.sil} />);
-      const cx = 100, cy = 205;
-      art.push(
-        <g key="char">
-          <ellipse cx={cx} cy={cy + 6} rx={38} ry={44} fill={pal.accent} />
-          <ellipse cx={cx - 13} cy={cy - 8} rx={11} ry={13} fill="#ffffff" />
-          <ellipse cx={cx + 13} cy={cy - 8} rx={11} ry={13} fill="#ffffff" />
-          <circle cx={cx - 11} cy={cy - 5} r={5} fill="#1b1b2f" />
-          <circle cx={cx + 15} cy={cy - 5} r={5} fill="#1b1b2f" />
-          <circle cx={cx - 9} cy={cy - 7} r={1.6} fill="#ffffff" />
-          <circle cx={cx + 17} cy={cy - 7} r={1.6} fill="#ffffff" />
-          <path d={`M${cx - 12} ${cy + 16} Q${cx} ${cy + 28} ${cx + 12} ${cy + 16}`} stroke="#1b1b2f" strokeWidth={3} fill="none" strokeLinecap="round" />
-        </g>,
+      art.push(<circle key="sunglow" cx={150} cy={70} r={110} fill={`url(#${uid}-glow)`} />);
+      art.push(shafts(150, 70, 12, Math.PI * 2, "#ffffff", "rays", 0.12));
+      art.push(<g key="clouds" fill="#ffffff" opacity={0.9}><ellipse cx={45} cy={60} rx={28} ry={12} /><ellipse cx={60} cy={52} rx={17} ry={12} /><ellipse cx={150} cy={110} rx={24} ry={9} /><ellipse cx={162} cy={104} rx={14} ry={9} /></g>);
+      art.push(<ellipse key="hill1" cx={30} cy={300} rx={130} ry={74} fill={mix(pal.sil, "#ffffff", 0.2)} />);
+      art.push(<ellipse key="hill2" cx={180} cy={312} rx={120} ry={84} fill={pal.sil} />);
+      const char = (cx: number, cy: number, s: number, body: string, k: string) => (
+        <g key={k} transform={`translate(${cx} ${cy}) scale(${s})`}>
+          <ellipse cx={0} cy={48} rx={30} ry={6} fill="#000" opacity={0.15} />
+          <ellipse cx={0} cy={6} rx={38} ry={44} fill={body} />
+          <ellipse cx={-12} cy={-12} rx={18} ry={14} fill="#ffffff" opacity={0.25} />
+          <ellipse cx={-13} cy={-8} rx={11} ry={13} fill="#ffffff" />
+          <ellipse cx={13} cy={-8} rx={11} ry={13} fill="#ffffff" />
+          <circle cx={-11} cy={-5} r={5.4} fill="#1b1b2f" />
+          <circle cx={15} cy={-5} r={5.4} fill="#1b1b2f" />
+          <circle cx={-9} cy={-7.5} r={1.8} fill="#ffffff" />
+          <circle cx={17} cy={-7.5} r={1.8} fill="#ffffff" />
+          <path d="M-12 16 Q0 30 12 16" stroke="#1b1b2f" strokeWidth={3} fill="none" strokeLinecap="round" />
+          <ellipse cx={-24} cy={10} rx={5} ry={3} fill="#ff8fab" opacity={0.6} />
+          <ellipse cx={24} cy={10} rx={5} ry={3} fill="#ff8fab" opacity={0.6} />
+        </g>
       );
-      for (let i = 0; i < 10; i++) art.push(<text key={"sp" + i} x={rng() * 190} y={110 + rng() * 80} fontSize={8 + rng() * 6} fill={pal.glow}>✦</text>);
+      art.push(char(92, 218, 1.05, pal.accent, "hero"));
+      art.push(char(150, 246, 0.5, pickOf(rng, ["#ffd166", "#7bdff2", "#c3f584"]), "side"));
+      for (let i = 0; i < 12; i++) art.push(<text key={"sp" + i} x={r1(rng() * 190)} y={r1(110 + rng() * 80)} fontSize={r1(7 + rng() * 6)} fill="#ffffff">✦</text>);
       break;
     }
   }
@@ -449,9 +755,9 @@ function wrap(title: string, maxChars: number) {
 }
 
 /** Ajusta tamanho da fonte para o título caber em até 3 linhas. */
-function fitTitle(title: string, upper: boolean) {
-  const widthFactor = upper ? 0.72 : 0.55;
-  for (let fs = 34; fs >= 13; fs -= 1) {
+function fitTitle(title: string, upper: boolean, maxFs = 36) {
+  const widthFactor = upper ? 0.74 : 0.55;
+  for (let fs = maxFs; fs >= 13; fs -= 1) {
     const maxChars = Math.max(4, Math.floor(184 / (fs * widthFactor)));
     const lines = wrap(title, maxChars);
     if (lines.length <= 3 && lines.every((l) => l.length <= maxChars)) return { fs, lines };
@@ -459,10 +765,16 @@ function fitTitle(title: string, upper: boolean) {
   return { fs: 13, lines: wrap(title, 22).slice(0, 4) };
 }
 
-const TITLE_STYLE: Record<string, "serif" | "block" | "wide"> = {
-  acao: "block", super: "block", comedia: "block", holiday: "serif", drama: "serif", biografico: "serif",
-  terror: "wide", romance: "serif", musical: "serif", ficcao: "wide", fantasia: "serif", aventura: "block",
-  noir: "wide", western: "block", animacao: "block",
+const TITLE_STYLE: Record<string, "epic" | "serif" | "block" | "wide"> = {
+  acao: "epic", super: "epic", ficcao: "epic", fantasia: "epic", aventura: "epic",
+  comedia: "block", holiday: "block", animacao: "block", western: "block",
+  drama: "serif", biografico: "serif", romance: "serif", musical: "serif",
+  terror: "wide", noir: "wide",
+};
+/** Título no alto (1) ou embaixo (0). */
+const TITLE_LAYOUT: Record<string, number> = {
+  super: 0, acao: 0, ficcao: 0, fantasia: 0, aventura: 0, western: 0,
+  comedia: 1, holiday: 1, animacao: 1, musical: 1, drama: 1, biografico: 1, romance: 1,
 };
 
 /* ------------------------------ pôster ------------------------------ */
@@ -477,34 +789,36 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
   const pals = PALETTES[family] || PALETTES.drama;
   const pal = pals[Math.floor(rng() * pals.length)];
   const title = (info.title || "Sem título").trim();
-  const initial = (title.replace(/[^A-Za-zÀ-ÿ0-9]/g, "")[0] || "S").toUpperCase();
-  const art = illustration(family, genreId, rng, pal, uid, initial);
-  const style = TITLE_STYLE[family] || "serif";
-  const upper = style !== "serif";
-  // 0 = título embaixo, 1 = título no alto. Gêneros com silhuetas grandes embaixo
-  // (comédia, animação, musical) sempre colocam o título no alto, para ficar legível.
-  const layout = ["comedia", "animacao", "musical"].includes(family) ? 1 : Math.floor(rng() * 2);
-  const tags = TAGLINES[genreId] || TAGLINES[family] || TAGLINES.drama;
-  const tagline = tags[Math.floor(rng() * tags.length)];
-  const { fs, lines } = fitTitle(upper ? title.toUpperCase() : title, upper);
-  const lineH = fs * (upper ? 0.98 : 1.04);
-  const blockH = lines.length * lineH;
-  const titleTop = layout === 0 ? 236 - blockH : 34;
-  const titleFont = style === "serif" ? "var(--font-display), Georgia, 'Times New Roman', serif" : "var(--font-ui), 'Arial Black', Impact, sans-serif";
   const cast = (info.cast || [])
     .map((n) => String(n || "").replace(/\s*\([^)]*\)\s*/g, " ").trim())
     .filter((n) => n && n !== "—")
-    .slice(0, 3);
+    .slice(0, 4);
+  const art = illustration(family, genreId, rng, pal, uid, Math.max(cast.length, 2 + Math.floor(rng() * 3)));
+  const style = TITLE_STYLE[family] || "serif";
+  const upper = style !== "serif";
+  const layout = TITLE_LAYOUT[family] ?? Math.floor(rng() * 2);
+  const tags = TAGLINES[genreId] || TAGLINES[family] || TAGLINES.drama;
+  const tagline = tags[Math.floor(rng() * tags.length)];
+  const { fs, lines } = fitTitle(upper ? title.toUpperCase() : title, upper, style === "epic" ? 38 : 34);
+  const scaleY = style === "epic" ? 1.18 : 1;
+  const lineH = fs * (upper ? 0.96 : 1.04) * scaleY;
+  const blockH = lines.length * lineH;
+  const full = detail === "full";
+  const titleTop = layout === 0 ? (full ? 250 : 270) - blockH : full ? 34 : 18;
+  const titleFont = style === "serif" ? "var(--font-display), Georgia, 'Times New Roman', serif" : "var(--font-ui), 'Arial Black', Impact, sans-serif";
   const castLine = cast.map((n) => n.toUpperCase()).join("   ");
-  const castFit = castLine.length * 6.4 * 0.62 + castLine.length * 1.6 > 184;
+  const castFit = castLine.length * 6.2 * 0.62 + castLine.length * 1.6 > 184;
   const billing = [
     info.studio ? `${info.studio.toUpperCase()} APRESENTA` : "",
     ...cast.map((c) => c.toUpperCase()),
     info.director ? `DIREÇÃO ${info.director.toUpperCase()}` : "",
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join("  ");
+  const lightBg = ["comedia", "animacao", "drama", "biografico"].includes(family);
   const darkInk = parseInt(pal.ink.slice(1, 3), 16) < 128;
   const showText = detail !== "art";
-  const full = detail === "full";
+  const titleFill = style === "epic" ? `url(#${uid}-metal)` : family === "comedia" || family === "holiday" ? pal.accent : family === "animacao" ? "#ffffff" : pal.ink;
+  const titleStroke = style === "epic" ? "rgba(0,0,0,.55)" : family === "comedia" || family === "animacao" ? mix(pal.sil, "#000000", 0.4) : darkInk ? "rgba(255,255,255,.55)" : "rgba(0,0,0,.4)";
+  const titleStrokeW = family === "comedia" || family === "animacao" || family === "holiday" ? fs * 0.16 : fs * 0.06;
   return (
     <svg className="poster-art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={title}>
       <defs>
@@ -512,62 +826,99 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
           <stop offset="0" stopColor={pal.top} />
           <stop offset="1" stopColor={pal.bot} />
         </linearGradient>
+        <linearGradient id={`${uid}-inner`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={pal.glow} />
+          <stop offset="1" stopColor={pal.haze} />
+        </linearGradient>
         <radialGradient id={`${uid}-glow`}>
-          <stop offset="0" stopColor={pal.glow} stopOpacity="0.75" />
+          <stop offset="0" stopColor={pal.glow} stopOpacity="0.8" />
+          <stop offset="0.45" stopColor={pal.glow} stopOpacity="0.25" />
           <stop offset="1" stopColor={pal.glow} stopOpacity="0" />
         </radialGradient>
-        <linearGradient id={`${uid}-fog`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={pal.ink} stopOpacity="0" />
-          <stop offset="1" stopColor={pal.ink} stopOpacity="0.22" />
+        <linearGradient id={`${uid}-cone`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={pal.glow} stopOpacity="0.5" />
+          <stop offset="1" stopColor={pal.glow} stopOpacity="0.04" />
         </linearGradient>
         <linearGradient id={`${uid}-shade`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#000" stopOpacity={layout === 1 ? 0.55 : 0} />
-          <stop offset="0.35" stopColor="#000" stopOpacity="0" />
-          <stop offset="0.6" stopColor="#000" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity={layout === 0 ? 0.75 : 0.45} />
+          <stop offset="0" stopColor="#000" stopOpacity={lightBg ? 0 : layout === 1 ? 0.6 : 0.35} />
+          <stop offset="0.3" stopColor="#000" stopOpacity="0" />
+          <stop offset="0.62" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity={lightBg ? 0.15 : layout === 0 ? 0.85 : 0.5} />
         </linearGradient>
+        <radialGradient id={`${uid}-vig`} cx="0.5" cy="0.45" r="0.75">
+          <stop offset="0.55" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity={lightBg ? 0.18 : 0.6} />
+        </radialGradient>
+        <linearGradient id={`${uid}-grade`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#1f6f8b" stopOpacity="0.22" />
+          <stop offset="1" stopColor="#ff7a2b" stopOpacity="0.16" />
+        </linearGradient>
+        <linearGradient id={`${uid}-metal`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.42" stopColor={mix(pal.ink, pal.glow, 0.25)} />
+          <stop offset="0.5" stopColor={mix(pal.ink, "#5a6070", 0.55)} />
+          <stop offset="0.62" stopColor={mix(pal.ink, pal.accent, 0.2)} />
+          <stop offset="1" stopColor="#ffffff" />
+        </linearGradient>
+        <filter id={`${uid}-blur`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="5" />
+        </filter>
+        <filter id={`${uid}-soft`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="2.2" />
+        </filter>
+        <filter id={`${uid}-tshadow`} x="-10%" y="-30%" width="120%" height="160%">
+          <feDropShadow dx="0" dy="1.2" stdDeviation="1.4" floodColor="#000" floodOpacity="0.7" />
+        </filter>
         <filter id={`${uid}-grain`} x="0" y="0" width="100%" height="100%">
           <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed={seed % 97} />
           <feColorMatrix type="saturate" values="0" />
-          <feComponentTransfer><feFuncA type="table" tableValues="0 0.07" /></feComponentTransfer>
+          <feComponentTransfer><feFuncA type="table" tableValues="0 0.08" /></feComponentTransfer>
           <feComposite in2="SourceGraphic" operator="in" />
         </filter>
       </defs>
       <rect width="200" height="300" fill={`url(#${uid}-bg)`} />
       {art}
+      {(style === "epic" || family === "noir") && <rect width="200" height="300" fill={`url(#${uid}-grade)`} style={{ mixBlendMode: "soft-light" }} />}
       <rect width="200" height="300" fill={`url(#${uid}-shade)`} />
+      <rect width="200" height="300" fill={`url(#${uid}-vig)`} />
+      {style === "epic" && full && <ellipse cx="100" cy={titleTop + 2} rx="70" ry="10" fill={pal.glow} opacity="0.12" />}
       {full && <rect width="200" height="300" filter={`url(#${uid}-grain)`} fill="#fff" />}
       {showText && (
         <g>
           {full && cast.length > 0 && (
-            <text x="100" y={layout === 0 ? 20 : 24} textAnchor="middle" fontSize="6.4" letterSpacing={castFit ? 0 : 1.6} fontWeight="800" fill={pal.ink} opacity="0.9" fontFamily="var(--font-ui), Arial, sans-serif"
+            <text x="100" y={layout === 0 ? 16 : 13} textAnchor="middle" fontSize="6" letterSpacing={castFit ? 0 : 1.8} fontWeight="800" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.92" fontFamily="var(--font-ui), Arial, sans-serif"
               {...(castFit ? { textLength: 176, lengthAdjust: "spacingAndGlyphs" } : {})}>
               {castLine}
             </text>
           )}
-          <g fontFamily={titleFont} fontWeight={style === "serif" ? 800 : 900} fill={pal.ink} textAnchor="middle" letterSpacing={style === "wide" ? fs * 0.12 : style === "block" ? -0.3 : -0.4}>
+          {full && (
+            <text x="100" y={layout === 0 ? 27 : titleTop + blockH + 12} textAnchor="middle" fontSize={layout === 0 ? 6.4 : 7} fontStyle={layout === 0 ? "normal" : "italic"} letterSpacing={layout === 0 ? 1.4 : 0} fontWeight={layout === 0 ? 700 : 400}
+              fill={pal.ink} opacity="0.85" style={layout === 0 ? { textTransform: "uppercase" } : undefined} fontFamily={layout === 0 ? "var(--font-ui), Arial, sans-serif" : "var(--font-display), Georgia, serif"}>{tagline}</text>
+          )}
+          <g fontFamily={titleFont} fontWeight={style === "serif" ? 800 : 900} fill={titleFill} textAnchor="middle" filter={style === "epic" || family === "terror" ? `url(#${uid}-tshadow)` : undefined}
+            letterSpacing={style === "wide" ? fs * 0.14 : style === "epic" ? fs * 0.04 : style === "block" ? -0.3 : -0.4}>
             {lines.map((l, i) => (
-              <text key={i} x="100" y={titleTop + (i + 0.82) * lineH} fontSize={fs} style={{ paintOrder: "stroke" }} stroke={darkInk ? "rgba(255,255,255,.55)" : "rgba(0,0,0,.35)"} strokeWidth={fs * 0.07}>{l}</text>
+              <text key={i} transform={`translate(100 ${r1(titleTop + (i + 0.82) * lineH)}) scale(1 ${scaleY})`} x="0" y="0" fontSize={fs} style={{ paintOrder: "stroke" }} stroke={titleStroke} strokeWidth={titleStrokeW} strokeLinejoin="round">{l}</text>
             ))}
           </g>
           {full && (
-            <text x="100" y={layout === 0 ? titleTop - 8 : titleTop + blockH + 12} textAnchor="middle" fontSize="7" fontStyle="italic" fill={pal.ink} opacity="0.85" fontFamily="var(--font-display), Georgia, serif">{tagline}</text>
-          )}
-          {full && (
-            <g fontFamily="var(--font-ui), Arial Narrow, Arial, sans-serif" fill={pal.ink} textAnchor="middle">
-              {info.director && <text x="100" y={layout === 0 ? 252 : 258} fontSize="5.2" letterSpacing="1.2" opacity="0.8">{`UM FILME DE ${info.director.toUpperCase()}`}</text>}
-              {billing && <text x="100" y={layout === 0 ? 262 : 268} fontSize="3.4" letterSpacing="0.3" opacity="0.45" {...(billing.length > 70 ? { textLength: 176, lengthAdjust: "spacingAndGlyphs" } : {})}>{billing.slice(0, 140)}</text>}
-              <text x="100" y={layout === 0 ? 280 : 276} fontSize="7.4" fontWeight="900" letterSpacing="2.2" fill={pal.accent}>{(info.dateLabel || (info.year ? String(info.year) : "EM BREVE")).toUpperCase()}</text>
+            <g fontFamily="var(--font-ui), Arial Narrow, Arial, sans-serif" fill={lightBg && !darkInk ? pal.sil : pal.ink} textAnchor="middle">
+              {info.director && layout === 1 && <text x="100" y={252} fontSize="5.2" letterSpacing="1.2" opacity="0.8">{`UM FILME DE ${info.director.toUpperCase()}`}</text>}
+              {billing && (
+                <text transform={`translate(100 ${layout === 0 ? 266 : 264}) scale(1 1.9)`} x="0" y="0" fontSize="3" letterSpacing="0.1" opacity="0.6"
+                  {...(billing.length > 60 ? { textLength: 176, lengthAdjust: "spacingAndGlyphs" } : {})}>{billing.slice(0, 160)}</text>
+              )}
+              <text x="100" y={layout === 0 ? 281 : 279} fontSize="7.6" fontWeight="900" letterSpacing="2.4" fill={lightBg ? pal.accent : pal.accent}>{(info.dateLabel || (info.year ? String(info.year) : "EM BREVE")).toUpperCase()}</text>
             </g>
           )}
           {full && info.rating && (
             <g>
-              <rect x="8" y="284" width="20" height="10" rx="1.5" fill="none" stroke={pal.ink} strokeWidth="0.8" opacity="0.8" />
-              <text x="18" y="291.6" textAnchor="middle" fontSize="5.6" fontWeight="900" fill={pal.ink} opacity="0.85" fontFamily="var(--font-ui), Arial, sans-serif">{info.rating}</text>
+              <rect x="8" y="285" width="20" height="10" rx="1.5" fill="none" stroke={lightBg && !darkInk ? pal.sil : pal.ink} strokeWidth="0.8" opacity="0.8" />
+              <text x="18" y="292.6" textAnchor="middle" fontSize="5.6" fontWeight="900" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.85" fontFamily="var(--font-ui), Arial, sans-serif">{info.rating}</text>
             </g>
           )}
           {full && info.studio && (
-            <text x="192" y="291.6" textAnchor="end" fontSize="5.4" fontWeight="900" letterSpacing="0.8" fill={pal.ink} opacity="0.75" fontFamily="var(--font-display), Georgia, serif">{info.studio}</text>
+            <text x="192" y="292.6" textAnchor="end" fontSize="5.4" fontWeight="900" letterSpacing="0.8" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.75" fontFamily="var(--font-display), Georgia, serif">{info.studio}</text>
           )}
         </g>
       )}

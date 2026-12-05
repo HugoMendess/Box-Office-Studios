@@ -6,6 +6,7 @@ import {
   advanceWeek,
   buyScript,
   sequelTeam,
+  franchiseNameForSource,
   talentLocked,
   upgradeFacility,
   makeReviews,
@@ -611,10 +612,27 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       if (field === "title") prod.titulo = value;
       break;
     }
+    case "SET_PROD_SEQUEL_OF": {
+      // Sequência de um filme que era história original: ele vira o capítulo 1
+      // de uma franquia com nome derivado do próprio título.
+      const prod = st.productions.find((x) => x.id === st.managingProduction);
+      if (!prod) break;
+      const source: any = [...st.history, ...st.activeReleases].find((f: any) => f.id === String(action.id));
+      if (!source) break;
+      const sourceTitle = String(source.titulo || source.title || "").trim();
+      prod.franchise = franchiseNameForSource(st, source);
+      prod.customFranchise = "";
+      prod.sequel = true;
+      prod.sequelOfId = source.id;
+      if (!prod.title.trim() || prod.title.trim() === "Sem título") { prod.title = `${sourceTitle} 2`; prod.titulo = prod.title; }
+      break;
+    }
     case "SET_PROD_FRANCHISE": {
       const prod = st.productions.find((x) => x.id === st.managingProduction);
       if (!prod) break;
       const value = String(action.value);
+      // Trocar de opção desfaz uma sequência escolhida no seletor.
+      if (prod.stage === "setup" && prod.sequelOfId) { prod.sequelOfId = undefined; prod.sequel = false; }
       if (value === "Sem franquia" || value === "Nova franquia") {
         prod.franchise = value;
         if (value === "Sem franquia") prod.customFranchise = "";
@@ -644,6 +662,12 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       if (!/^\d+$/.test(prod.duration) || Number(prod.duration) < 40 || Number(prod.duration) > 300) {
         toast(st, "A duração deve estar entre 40 e 300 minutos.");
         break;
+      }
+      // Sequência de um original: o primeiro filme passa a fazer parte da franquia.
+      if (prod.sequelOfId && prod.franchise && prod.franchise !== "Sem franquia" && prod.franchise !== "Nova franquia") {
+        [...st.history, ...st.activeReleases, ...(st.releasedFilms || [])].forEach((x: any) => {
+          if (x.id === prod.sequelOfId && (!x.franchise || x.franchise === "Sem franquia")) x.franchise = prod.franchise;
+        });
       }
       recostProduction(prod);
       // Roteiro comprado no mercado já está pronto: pula direto para a direção.

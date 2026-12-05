@@ -142,6 +142,8 @@ export function GameApp() {
     window.setTimeout(() => {
       // Navegadores só permitem fechar abas abertas por script; se a janela
       // continuar aberta, encerramos a página do jogo.
+      const nativeExit = (window as Window & { __nativeExit?: () => void }).__nativeExit;
+      if (nativeExit) { nativeExit(); return; }
       try { window.close(); } catch { /* ignore */ }
       window.setTimeout(() => { if (!window.closed) window.location.replace("about:blank"); }, 250);
     }, 450);

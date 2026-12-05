@@ -874,6 +874,32 @@ export function projectionCalendar(st: GameState, p: Production, year: number, w
   return out;
 }
 
+/**
+ * Nome de franquia derivado do título do primeiro filme: tira subtítulo
+ * ("Noite Sangrenta: O Começo" → "Noite Sangrenta") e numeração final
+ * ("Ponto em Berlim 2" → "Ponto em Berlim").
+ */
+export function franchiseNameFromTitle(title: string) {
+  const full = String(title || "").trim();
+  let t = full.split(/\s*[:–—]\s*|\s+-\s+/)[0].trim();
+  t = t.replace(/\s+(Parte|Capítulo|Cap\.|Vol\.?|Volume)\s+\S+$/i, "").trim();
+  t = t.replace(/\s+(\d+|II|III|IV|V|VI|VII|VIII|IX|X)$/i, "").trim();
+  return t.length >= 2 ? t : full;
+}
+
+/** Nome da franquia que um filme original ganha ao receber a primeira sequência. */
+export function franchiseNameForSource(st: GameState, source: { id?: string; titulo?: string; title?: string }) {
+  const full = String(source.titulo || source.title || "").trim();
+  const base = franchiseNameFromTitle(full);
+  // Não reaproveita o nome de uma franquia que já existe com outros filmes.
+  const used = new Set([...st.history, ...st.activeReleases, ...st.scheduledReleases, ...st.productions, ...(st.marketFilms || [])]
+    .filter((x: any) => x.id !== source.id && x.franchise && x.franchise !== "Sem franquia")
+    .map((x: any) => String(x.franchise).toLocaleLowerCase()));
+  if (!used.has(base.toLocaleLowerCase())) return base;
+  if (!used.has(full.toLocaleLowerCase())) return full;
+  return `Saga ${full}`;
+}
+
 export function findSequelSource(st: GameState, sequelOfId?: string, franchise?: string, excludeId?: string) {
   if (sequelOfId) {
     const exact = [
@@ -1684,7 +1710,7 @@ export function sequelTeam(st: GameState, sourceId: string) {
   add("dir", "direcao", source.dirId ? getPerson(st, "diretores", source.dirId) : undefined);
   (source.castIds || []).forEach((c: any) => add("cast", c.role || "apoio", getPerson(st, "elenco", c.id)));
   // Filme único que ganha sequência: a franquia passa a ter o nome do primeiro filme.
-  const franchise = source.franchise && source.franchise !== "Sem franquia" ? source.franchise : String(source.titulo || source.title).trim();
+  const franchise = source.franchise && source.franchise !== "Sem franquia" ? source.franchise : franchiseNameForSource(st, source);
   // Capítulo = filmes distintos da franquia (por título) + 1. Um filme único que
   // ganha sequência ainda não está na franquia, então conta como capítulo 1.
   const inFranchise = new Set([...st.history, ...st.activeReleases, ...st.scheduledReleases, ...st.productions]

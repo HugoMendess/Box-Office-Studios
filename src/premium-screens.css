@@ -561,3 +561,5 @@ input.search {
   .frp-grid { grid-template-columns: 1fr; max-height: none; }
   .frp-card { padding: 12px; }
 }
+.frp-sub { margin-top: 16px; }
+.frp-more { margin-top: 8px; width: 100%; }

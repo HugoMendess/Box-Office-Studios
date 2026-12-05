@@ -1,0 +1,11 @@
+
+# App Android (Capacitor)
+dist-mobile/
+BoxOfficeStudios.apk
+
+# Saídas de compilação do Gradle (dentro dos plugins do Capacitor)
+node_modules/@capacitor/**/build/
+node_modules/@capacitor/**/.gradle/
+
+# Cache local do TanStack
+.tanstack/
