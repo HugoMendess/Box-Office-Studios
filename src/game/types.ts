@@ -92,6 +92,8 @@ export interface Production {
   reviews: Reviews | null;
   /** Sessão-teste paga: faixa aproximada da recepção, antes do embargo cair. */
   testScreening?: { critLo: number; critHi: number; audLo: number; audHi: number; cost: number; year: number; week: number };
+  /** Trailer oficial lançado na internet: views em 24h, recepção e efeito na estreia. */
+  trailer?: { views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number; year: number; week: number };
   totalCost?: number;
   /** Dinheiro já comprometido/gasto durante a montagem da produção. */
   cashSpent?: number;

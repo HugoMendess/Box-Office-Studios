@@ -9,6 +9,35 @@ import { Avatar, MarketingOptions, Poster, Segmented, Stat, gradeTone } from "./
 import { TrackingPanel } from "./Tracking";
 import { STUDIO_RANKS, famousRankNeeded, rankIdx } from "@/game/progression";
 
+/** Trailer oficial na internet: uma chance por filme. */
+function TrailerPanel({ p, weeksLeft, onLaunch }: { p: any; weeksLeft: number; onLaunch: () => void }) {
+  const t = p.trailer as { views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number } | undefined;
+  if (t) {
+    const pct = Math.round(t.boost * 1000) / 10;
+    const label = t.reception === "love" ? "🔥 Os fãs amaram" : t.reception === "ok" ? "🙂 Recepção morna" : "💀 A internet detonou";
+    return (
+      <section className={`film-panel trailer-panel ${t.reception}`}>
+        <header><h3>🎬 Trailer oficial</h3><span className="sub">{`lançado a ${t.weeksLeft} ${t.weeksLeft === 1 ? "semana" : "semanas"} da estreia`}</span></header>
+        <div className="trailer-stats">
+          <div><small>Views em 24h</small><b>{`${t.views >= 10 ? Math.round(t.views) : t.views.toFixed(1)}M`}</b></div>
+          <div><small>Curtidas</small><b>{t.likes}%</b></div>
+          <div><small>Efeito na estreia</small><b className={pct >= 0 ? "pos" : "neg"}>{`${pct >= 0 ? "+" : ""}${pct}%`}</b></div>
+        </div>
+        <p className="trailer-verdict">{label}</p>
+      </section>
+    );
+  }
+  const timing = weeksLeft >= 4 && weeksLeft <= 10 ? "Momento ideal" : weeksLeft > 10 ? "Cedo demais: o público esquece" : "Em cima da hora: pouco tempo para o burburinho";
+  return (
+    <section className="film-panel trailer-panel">
+      <header><h3>🎬 Trailer oficial</h3><span className="sub">uma chance por filme</span></header>
+      <p className="trailer-copy">Solte a prévia na internet. Se o público amar, a estreia cresce; se odiar, vira meme — e a estreia sente. O melhor momento é entre 4 e 10 semanas antes.</p>
+      <div className={`trailer-timing ${weeksLeft >= 4 && weeksLeft <= 10 ? "good" : "meh"}`}>{`⏱️ Faltam ${weeksLeft} ${weeksLeft === 1 ? "semana" : "semanas"} · ${timing}`}</div>
+      <button className="launch" onClick={onLaunch}>Lançar trailer na internet</button>
+    </section>
+  );
+}
+
 function Ratings({ film, criticsAvailable, audienceAvailable }: { film: AnyFilm; criticsAvailable: boolean; audienceAvailable: boolean }) {
   const critics = film.critics;
   const audience = film.audience;
@@ -499,6 +528,10 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
               <header><h3>📣 Campanha antes da estreia</h3><span className="sub">Ajuste até a quinta-feira de estreia</span></header>
               <MarketingOptions selections={source.marketingSelections || []} custom={source.customMarketing || 0} rank={rankIdx(st)} dispatch={dispatch} />
             </section>
+          )}
+
+          {film.kind === "scheduled" && source?.modo === "cinema" && (weeksLeft > 0 || source?.trailer) && (
+            <TrailerPanel p={source} weeksLeft={weeksLeft} onLaunch={() => dispatch({ type: "LAUNCH_TRAILER", id: film.id })} />
           )}
 
           {rereleaseHistory.length > 0 && (

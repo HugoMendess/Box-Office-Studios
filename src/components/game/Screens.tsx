@@ -97,7 +97,7 @@ export function MainMenu({
       <div className="mm-save-copy">
         <small>Jogo salvo</small>
         <b>{save.studio}</b>
-        <span>{rank ? `${rank.icone || ""} ${rank.nome}` : ""} · {save.ano} · {fmt(save.money)} em caixa</span>
+        <span className="mm-save-meta">{rank ? <em>{`${rank.icone || ""} ${rank.nome}`}</em> : null}<em>{`${save.ano} · ${fmt(save.money)} em caixa`}</em></span>
       </div>
     </div>
   );
@@ -143,7 +143,7 @@ export function MainMenu({
           <div className="mm-v3-row">
             {small.map((i) => (
               <button key={i.id} className={"mm-v3-chip" + (i.tone === "danger" ? " danger" : "")} onClick={i.run}>
-                <span className="i">{i.icon}</span><b>{i.label}</b>
+                <span className="i">{i.icon}</span><b>{i.id === "settings" ? t(language, "settingsShort", "Ajustes") : i.id === "about" ? t(language, "aboutShort", "Sobre") : i.label}</b>
               </button>
             ))}
           </div>

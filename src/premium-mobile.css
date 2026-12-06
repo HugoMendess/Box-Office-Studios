@@ -320,7 +320,7 @@ html[data-theme="light"] .modal-x { background: rgba(255,255,255,.9); }
   padding: 12px 12px 12px 10px; border-radius: 16px; text-align: left; cursor: pointer; color: var(--txt);
   border: 1px solid var(--line2); background: linear-gradient(180deg, var(--surface2), var(--surface)); transition: transform .12s;
 }
-.bo-card:active { transform: scale(.985); }
+.bo-card:active { background: rgba(255,255,255,.04); }
 .bo-card-rank {
   width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; margin-top: 2px;
   background: var(--panel2); border: 1px solid var(--line2); font: 900 1rem var(--font-display); color: var(--sub); font-variant-numeric: tabular-nums;
@@ -413,3 +413,51 @@ html[data-theme="light"] .bo-card-extra > span { background: rgba(0,0,0,.03); }
 .test-screen-grid b { font-size: 1.05rem; color: var(--gold); }
 .test-screen-note { color: var(--sub); font-size: .7rem; }
 @media (max-width: 640px) { .test-screen > button { align-self: stretch; } }
+
+/* ---------- Rolagem suave no celular ----------
+   Sem efeito "elástico" na página, sem sombras gigantes (pesam na GPU a cada
+   quadro) e sem animações infinitas de sombra enquanto você rola. */
+@media (pointer: coarse) {
+  html, body { overscroll-behavior-y: none; }
+  html { --shadow-lg: 0 8px 18px -10px rgba(0,0,0,.6); }
+  .card, .game-shell-v51 .card, .now-card, .person-card, .news, .bo-insights, .budgethero, .poster.has-art, .bk-card {
+    box-shadow: 0 6px 14px -8px rgba(0,0,0,.55) !important;
+  }
+  .risk-panel.danger, .tb-slot.open.hl { animation: none !important; }
+  .gs-ticker-inner { will-change: transform; }
+  .gs-content img, .gs-content svg { -webkit-user-drag: none; }
+}
+
+/* ---------- Menu inicial v4: espaçamento uniforme ---------- */
+.mm-save-meta { display: flex; flex-direction: column; gap: 1px; }
+.mm-save-meta em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-v3 { --mm-gap: 12px; }
+.mm-v3-body { gap: var(--mm-gap); margin-top: 26px; }
+.mm-v3-main { gap: var(--mm-gap); }
+.mm-v3 .mm-save { padding: 12px 14px; }
+.mm-v3-save .mm-save { padding-right: 62px; }
+.mm-v3-btn { min-height: 66px; padding: 10px 14px 10px 12px; }
+.mm-v3-btn.primary { min-height: 76px; }
+.mm-v3-row { gap: 10px; margin-top: 2px; }
+.mm-v3-chip { flex-direction: row; gap: 8px; min-height: 52px; padding: 8px 10px; border-radius: 14px; }
+.mm-v3-chip .i { font-size: 1.1rem; }
+.mm-v3-chip b { font-size: .78rem; white-space: nowrap; overflow-wrap: normal; }
+.mm-v3 .menu-subtitle { margin-top: 12px !important; text-wrap: balance; }
+@media (max-width: 370px) {
+  .mm-v3-chip { flex-direction: column; gap: 4px; min-height: 58px; }
+  .mm-v3-chip b { font-size: .72rem; }
+}
+@media (max-height: 700px) { .mm-v3 { --mm-gap: 9px; } .mm-v3-body { margin-top: 14px; } }
+
+/* ---------- Trailer oficial ---------- */
+.trailer-copy { margin: 0 0 10px; color: var(--sub); font-size: .82rem; line-height: 1.45; }
+.trailer-timing { display: inline-block; margin-bottom: 12px; padding: 5px 10px; border-radius: 99px; font-size: .74rem; font-weight: 700; background: rgba(255,255,255,.05); border: 1px solid var(--line2); }
+.trailer-timing.good { color: var(--emerald); border-color: rgba(61,220,151,.35); background: rgba(61,220,151,.08); }
+.trailer-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.trailer-stats > div { padding: 10px; border-radius: 12px; background: var(--panel2, rgba(255,255,255,.04)); min-width: 0; }
+.trailer-stats small { display: block; font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--sub); }
+.trailer-stats b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.trailer-stats b.pos { color: var(--emerald); } .trailer-stats b.neg { color: var(--red); }
+.trailer-verdict { margin: 10px 0 0; font-weight: 800; }
+.trailer-panel.love { border-color: rgba(233,195,124,.45) !important; }
+.trailer-panel.hate { border-color: rgba(255,93,115,.4) !important; }

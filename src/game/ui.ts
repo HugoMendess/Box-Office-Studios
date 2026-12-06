@@ -32,7 +32,7 @@ export function saveUISettings(settings: UISettings) {
 const labels: Record<Language, Record<string, string>> = {
   "pt-BR": {},
   en: {
-    newGame: "New Game", continue: "Continue Game", settings: "Settings", about: "About", exit: "Exit",
+    newGame: "New Game", continue: "Continue Game", settings: "Settings", settingsShort: "Settings", aboutShort: "About", about: "About", exit: "Exit",
     newGameSub: "Build a studio from scratch", continueSub: "Resume your saved studio", settingsSub: "Theme and language",
     aboutSub: "Learn about the game", exitSub: "End the session", studioName: "Studio name", startYear: "Simulation start year",
     studioIcon: "Studio icon", initialBudget: "Initial budget", foundStudio: "Found Studio", back: "Back",
@@ -41,7 +41,7 @@ const labels: Record<Language, Record<string, string>> = {
     crowd: "CinemaTrend", charts: "Charts", awards: "Awards", rerelease: "Re-release", retire: "End Career", reset: "Reset",
   },
   es: {
-    newGame: "Nueva partida", continue: "Continuar partida", settings: "Configuración", about: "Acerca del juego", exit: "Salir",
+    newGame: "Nueva partida", continue: "Continuar partida", settings: "Configuración", settingsShort: "Ajustes", aboutShort: "Acerca de", about: "Acerca del juego", exit: "Salir",
     newGameSub: "Construye un estudio desde cero", continueSub: "Reanuda tu estudio guardado", settingsSub: "Tema e idioma",
     aboutSub: "Conoce el juego", exitSub: "Finalizar sesión", studioName: "Nombre del estudio", startYear: "Año inicial de la simulación",
     studioIcon: "Icono del estudio", initialBudget: "Presupuesto inicial", foundStudio: "Fundar estudio", back: "Volver",

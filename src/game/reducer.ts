@@ -11,6 +11,7 @@ import {
   upgradeFacility,
   makeReviews,
   testScreeningCost,
+  launchTrailer,
   chooseContract,
   contractCost,
   extendRelease,
@@ -732,6 +733,11 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       prod.releaseWeek = Number(action.week);
       prod.releaseDateSelected = true;
       prod.reviews = prod.reviews || makeReviews(prod, st);
+      break;
+    }
+    case "LAUNCH_TRAILER": {
+      const p = st.scheduledReleases.find((x) => x.id === String(action.id));
+      if (p) launchTrailer(st, p);
       break;
     }
     case "TEST_SCREENING": {

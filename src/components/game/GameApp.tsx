@@ -41,6 +41,9 @@ import { NowPlayingScreen } from "./NowPlaying";
 import { TrackingToast } from "./Tracking";
 import { FacilitiesScreen, ScriptMarketScreen } from "./StudioOps";
 
+/** Partes do estado que importam para o save (ações de interface não as tocam). */
+const SAVE_KEYS: (keyof GameState)[] = ["money", "ano", "week", "rep", "history", "activeReleases", "productions", "scheduledReleases", "marketFilms", "newsFeed", "stock", "career", "facilities", "construction"];
+
 export function GameApp() {
   const [screen, setScreen] = useState<"menu" | "new" | "about" | "exit" | "settings" | "game">("menu");
   const [uiSettings, setUiSettings] = useState<UISettings>(() => loadUISettings());
@@ -63,8 +66,13 @@ export function GameApp() {
   const saveTimer = useRef<number | null>(null);
   const idleSave = useRef<number | null>(null);
   const latestState = useRef(state);
+  const lastSaved = useRef<GameState | null>(null);
   useEffect(() => {
     latestState.current = state;
+    // Navegação e outras ações só de interface não mudam o jogo: nada de
+    // serializar o save inteiro (e travar a rolagem) só por trocar de tela.
+    const prev = lastSaved.current;
+    if (state && prev && SAVE_KEYS.every((k) => state[k] === prev[k])) return;
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     if (idleSave.current !== null && "cancelIdleCallback" in window) {
       (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(idleSave.current);
@@ -76,6 +84,7 @@ export function GameApp() {
     saveTimer.current = window.setTimeout(() => {
       saveTimer.current = null;
       const flush = () => {
+        lastSaved.current = latestState.current;
         persistSave(latestState.current);
         void persistLocalDb(latestState.current);
         idleSave.current = null;

@@ -404,6 +404,56 @@ export function affinBonus(p: Person, genreId: string) {
   return ((p.affin[genreId] ?? 50) - 50) / 50 * 15;
 }
 
+/** Efeito do trailer oficial na estreia (1 = sem trailer). */
+export function trailerMult(p: { trailer?: Production["trailer"] }) {
+  return 1 + Number(p.trailer?.boost || 0);
+}
+
+/** Melhor janela para o trailer: 4 a 10 semanas antes da estreia. */
+export function trailerTiming(weeksLeft: number) {
+  return weeksLeft >= 4 && weeksLeft <= 10 ? 1 : weeksLeft >= 2 && weeksLeft <= 16 ? 0.6 : 0.3;
+}
+
+/**
+ * Lança o trailer oficial na internet. O alcance depende de marketing,
+ * franquia, gênero, tendência e reputação; a recepção depende da qualidade
+ * real do filme (com sorte no meio). Trailer amado empurra a estreia;
+ * trailer odiado derruba.
+ */
+export function launchTrailer(st: GameState, p: Production) {
+  if (p.trailer || !p.releaseYear) return;
+  const weeksLeft = weeksBetween(st.ano, st.week, p.releaseYear, p.releaseWeek);
+  if (weeksLeft < 1) return;
+  const reviews = p.reviews || (p.reviews = makeReviews(p, st));
+  const mk = marketingTotal(p) / 1e6;
+  const franchise = franchiseName(p);
+  const franchiseF = p.sequel ? 1.7 : franchise && franchise !== "Sem franquia" ? 1.3 : 1;
+  const genreF = EVENT_GENRES.includes(p.genre) ? 1.45 : p.genre === "terror" ? 1.15 : 0.85;
+  const trend = (st.genreTrends[p.genre] || 50) / 50;
+  const fame = 0.6 + Math.min(1.2, st.rep / 100);
+  const views = Math.max(0.4, (2.5 + mk * 0.5) * franchiseF * genreF * (0.7 + 0.3 * trend) * fame * rand(0.75, 1.3));
+  const feel = reviews.audience + rand(-12, 12);
+  const reception: "love" | "ok" | "hate" = feel >= 75 ? "love" : feel >= 55 ? "ok" : "hate";
+  const timing = trailerTiming(weeksLeft);
+  const strength = Math.min(0.08, 0.015 + (views / 250) * 0.05);
+  const boost = +(strength * timing * (reception === "love" ? 1 : reception === "ok" ? 0.4 : -0.6)).toFixed(4);
+  const likes = Math.round(reception === "love" ? rand(94, 99) : reception === "ok" ? rand(80, 92) : rand(52, 72));
+  p.trailer = { views: +views.toFixed(1), likes, reception, boost, weeksLeft, year: st.ano, week: st.week };
+  const titulo = filmTitle(p);
+  const v = views >= 10 ? Math.round(views) + " milhões" : views.toFixed(1).replace(".", ",") + " milhões";
+  pushNews(st, {
+    cat: "estreias", studio: st.studio, filmId: p.id, tone: reception === "hate" ? "down" : "up",
+    weight: 3 + (views >= 80 ? 2 : views >= 30 ? 1 : 0),
+    headline: reception === "love" ? `Trailer de "${titulo}" explode: ${v} de views em 24 horas`
+      : reception === "ok" ? `Trailer de "${titulo}" soma ${v} de views em 24 horas`
+      : `Trailer de "${titulo}" é detonado nas redes: ${likes}% de aprovação`,
+    body: reception === "love" ? `Os fãs foram à loucura com a prévia da ${st.studio}: ${likes}% de curtidas e o filme entre os assuntos mais comentados do dia.`
+      : reception === "ok" ? `A prévia da ${st.studio} teve recepção morna: ${likes}% de curtidas. Nada de alarde, nada de crise.`
+      : `A prévia da ${st.studio} virou meme pelos motivos errados. Com ${v} de views, a internet não perdoou.`,
+  });
+  st.toast = { msg: `🎬 Trailer no ar: ${v} de views em 24h · ${likes}% de curtidas.`, kind: reception === "hate" ? "err" : "ok", key: Math.random() };
+}
+
 /** Sessão-teste: ~1% da produção, entre US$ 0,5M e US$ 4M. */
 export function testScreeningCost(producao: number) {
   return Math.round(clamp(Number(producao || 0) * 0.01, 0.5e6, 4e6) / 1e5) * 1e5;
@@ -820,7 +870,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   const maturity = Math.min(1, 0.68 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.045 + st.rep * 0.0015);
   const { sameWeek, holdovers } = releaseCompetition(st, year, week, p.id);
   const reach = perks(st).reach;
-  const perkBonus = 1 + careerPerks(st).openingBonus;
+  const perkBonus = (1 + careerPerks(st).openingBonus) * trailerMult(p);
   const samples: { us: number; global: number; intl: number; drop: number; legs: number; drag: number }[] = [];
   const swRivals = secondWeekendRivals(st, year, week, p.id);
   for (let i = 0; i < samplesN; i++) {
@@ -1202,10 +1252,11 @@ function activateScheduledReleases(st: GameState) {
     // Alcance de distribuição: estúdios pequenos conseguem menos salas.
     const reach = perks(st).reach;
     {
-      const raw = opening.openingUS * sequelLift * reach * (1 + careerPerks(st).openingBonus);
+      const boost = (1 + careerPerks(st).openingBonus) * trailerMult(p);
+      const raw = opening.openingUS * sequelLift * reach * boost;
       const us = compressOpening(raw, false, marketEra(st));
       const k = raw > 0 ? us / raw : 1;
-      opening = { ...opening, openingUS: us, openingIntl: opening.openingIntl * sequelLift * reach * (1 + careerPerks(st).openingBonus) * k };
+      opening = { ...opening, openingUS: us, openingIntl: opening.openingIntl * sequelLift * reach * boost * k };
     }
     {
       const anchor = franchiseAnchor(st, p, opening.openingUS, reviews);
