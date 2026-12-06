@@ -87,6 +87,7 @@ export function StocksScreen({ st, dispatch }: { st: GameState; dispatch: Dispat
       </PageHead>
 
       <RiskPanel st={st} />
+      <p className="stock-explain">💡 <b>Ação caindo não tira dinheiro do seu caixa.</b> O caixa só muda quando você emite ações (entra dinheiro) ou recompra (sai dinheiro). A cotação mexe no seu patrimônio e na confiança do mercado — e se cair abaixo da linha de falência por 12 semanas seguidas, o estúdio quebra.</p>
 
       <section className="stock-hero">
         <div className="stock-quote">

@@ -242,6 +242,16 @@ type MarketOverride = {
 
 const UNIVERSE_NAMES = new Set(RIVAL_UNIVERSES.map((u) => u.nome));
 
+/**
+ * Rampa do mercado rival: no começo da partida os estúdios ainda estão
+ * construindo suas marcas, então os maiores sucessos ficam na casa dos
+ * US$ 600–800M. O teto cresce ano a ano e chega ao normal no 5º ano.
+ */
+export function rivalRamp(st: { ano: number; week?: number; startYear: number }) {
+  const years = Math.max(0, st.ano - st.startYear + ((Number(st.week) || 1) - 1) / 52);
+  return Math.min(1, 0.66 + 0.34 * (years / 5));
+}
+
 function weightedPick<T>(items: [T, number][]): T {
   const total = items.reduce((a, [, w]) => a + Math.max(0, w), 0);
   let r = Math.random() * total;
@@ -389,7 +399,10 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
   // Mesma compressão de estreias gigantes aplicada ao jogador.
   {
     const comp = compressOpening(opening.openingUS, true, marketEra(st));
-    const us = ov?.event ? comp + Math.max(0, opening.openingUS - comp) * ov.event : comp;
+    const ramp = rivalRamp(st);
+    // Filmes-evento (equipes do universo) escapam em parte da compressão —
+    // mas, nos primeiros anos, também crescem junto com o mercado.
+    const us = (ov?.event ? comp + Math.max(0, opening.openingUS - comp) * ov.event * ramp : comp) * ramp;
     const k = opening.openingUS > 0 ? us / opening.openingUS : 1;
     opening.openingUS = us;
     opening.openingIntl *= k;
@@ -459,7 +472,12 @@ function universeState(st: GameState, U: RivalUniverse): RivalUniverseState {
 
 /** Monta o próximo filme do universo e avança o calendário/fase. */
 function makeUniverseFilm(st: GameState, U: RivalUniverse, u: RivalUniverseState, kind: "upcoming" | "cinema", atAbs?: number): MarketFilm {
-  const isTeam = u.desdeEquipe >= U.equipeACada;
+  // O primeiro filme de equipe precisa de mais heróis apresentados e só chega
+  // depois de ~3 anos de partida (o universo vai sendo construído aos poucos).
+  const yearsIn = st.ano - st.startYear + (st.week - 1) / 52;
+  const isTeam = u.equipes === 0
+    ? u.desdeEquipe >= U.equipeACada + 2 && yearsIn >= 3
+    : u.desdeEquipe >= U.equipeACada;
   let titulo: string;
   let chapter = 1;
   let heroId = "";

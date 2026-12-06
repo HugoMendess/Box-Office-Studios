@@ -830,8 +830,8 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
     if (dis.d > 0) { o.openingUS *= dis.openMult; o.openingIntl *= dis.openMult; o.dropFactor = secondWeekendBand(o.dropFactor + dis.dropAdd, reviews.cinema, p.rating, p.genre); o.sleeper = false; }
     const rawUS = o.openingUS * sequelLift * reach * perkBonus;
     let us = compressOpening(rawUS, false, marketEra(st));
-    const anchorK = franchiseAnchor(st, p, us, reviews).k;
-    us *= anchorK;
+    const anchor = franchiseAnchor(st, p, us, reviews);
+    us *= anchor.k;
     const kc = rawUS > 0 ? us / rawUS : 1;
     const drag = competitionDrag(us, sameWeek.map((c) => c.openingUS), holdovers.map((c) => c.openingUS));
     us *= drag;
@@ -839,7 +839,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
     const cap = competitiveOpeningCap(rank, sameWeek.length + 1, maturity);
     const ratio = us > cap ? cap / us : 1;
     us *= ratio;
-    const intl = o.openingIntl * sequelLift * reach * perkBonus * kc * drag * ratio;
+    const intl = Math.min(o.openingIntl * sequelLift * reach * perkBonus * kc * drag * ratio, us * anchor.intlRatioCap);
     samples.push({ us, intl, global: us + intl, drop: o.dropFactor, legs: o.intlLegs, drag });
   }
   samples.sort((a, b) => a.us - b.us);
@@ -1020,7 +1020,7 @@ function franchiseOpeningNews(st: GameState, p: Production, releaseId: string, t
 export function franchiseAnchor(st: GameState, p: Production, openingUS: number, reviews?: { critics: number; audience: number } | null) {
   const source: any = findSequelSource(st, p.sequelOfId, franchiseName(p));
   const prevOpening = Number(source?.openingUS || source?.weeklyUS?.[0] || 0);
-  if (!source || prevOpening <= 0) return { k: 1, cap: Infinity, floor: 0, prevOpening: 0, prevTitle: "", prevGlobal: 0, love: 0, chapter: 1, fatigue: 1, mPrev: 0, mNew: 0 };
+  if (!source || prevOpening <= 0) return { k: 1, cap: Infinity, floor: 0, prevOpening: 0, prevTitle: "", prevGlobal: 0, love: 0, chapter: 1, fatigue: 1, mPrev: 0, mNew: 0, intlRatioCap: Infinity };
   // Depois de um fracasso, um bom capítulo pode recuperar parte do auge da série.
   const franchiseFilms = [...(st.history || []), ...(st.activeReleases || [])].filter((f: any) => (f.franchise || "") === franchiseName(p) && f.id !== p.id);
   const peakOpening = Math.max(prevOpening, ...franchiseFilms.map((f: any) => Number(f.openingUS || f.weeklyUS?.[0] || 0)));
@@ -1028,8 +1028,10 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   const chapter = productionChapter(st, p);
   const pAud = Number(source.audience || 60), pCrit = Number(source.critics || 60);
   const love = clamp((pAud - 70) / 25, 0, 1) * 0.6 + clamp((pCrit - 60) / 35, 0, 1) * 0.4;
-  let hi = !p.sequel ? 0.82 + 0.2 * love // spin-off / derivado
-    : chapter <= 2 ? 1.0 + 0.25 * love
+  // Uma sequência de sucesso NÃO repete automaticamente o original: na vida
+  // real a maioria fica entre 70% e 110% do anterior, e só os amados passam.
+  let hi = !p.sequel ? 0.78 + 0.18 * love // spin-off / derivado
+    : chapter <= 2 ? 0.88 + 0.22 * love
     : chapter === 3 ? 0.95 + 0.15 * love
     : (0.9 + 0.12 * love) * Math.pow(0.96, Math.max(0, chapter - 4));
   const qPrev = (pAud + pCrit) / 2;
@@ -1038,26 +1040,46 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   { const dq = clamp((qNew - qPrev) / 100, -0.3, 0.2); hi *= 1 + dq * (dq < 0 ? 1.2 : 0.7); }
   const mPrev = Number(source.marketing || 0);
   const mNew = Number(p.marketing || marketingTotal(p) || 0);
+  // Campanha de referência: a do original OU a que um filme desse porte exige
+  // (~40% da estreia anterior). Um original de US$ 1B lançado com pouco
+  // marketing não autoriza a sequência a repetir o feito só com TV Spots.
+  const mRef = Math.max(mPrev, prevOpening * 0.4);
+  const mRatioRef = mRef > 0 ? mNew / mRef : 1;
   // Campanha menor derruba o teto; campanha maior ajuda só um pouco.
-  if (mPrev > 0) hi *= Math.pow(clamp(mNew / mPrev, 0.25, 1.5), mNew < mPrev ? 0.35 : 0.12);
+  if (mRef > 0) hi *= Math.pow(clamp(mRatioRef, 0.08, 1.5), mRatioRef < 1 ? 0.45 : 0.12);
   // Escala do filme: sequência mais barata que o anterior não sustenta a
   // mesma demanda; mais cara ganha um teto um pouco maior.
   const bPrev = Number(source.productionBudget || source.filmBudget || 0);
   const bNew = Number(p.producao || 0) / Math.max(0.01, productionCostFactor(st, p));
   if (bPrev > 0 && bNew > 0) hi *= Math.pow(clamp(bNew / bPrev, 0.4, 1.8), bNew < bPrev ? 0.3 : 0.15);
-  hi = clamp(hi, 0.45, 1.45);
+  hi = clamp(hi, 0.3, 1.35);
   const cap = refOpening * hi;
   // Piso de fãs: mesmo um capítulo ruim é visto pelos fãs no 1º fim de semana
   // (desde que haja campanha). O estrago vem depois, no boca a boca.
-  const mRatio = mPrev > 0 ? clamp(mNew / mPrev, 0.1, 1) : 1;
-  const floor = p.sequel ? prevOpening * (0.42 + 0.3 * love) * Math.sqrt(mRatio) : 0;
-  let soft = openingUS > cap ? cap + (openingUS - cap) * 0.15 : openingUS;
+  const mRatio = clamp(mRatioRef, 0.1, 1);
+  const floor = p.sequel ? prevOpening * (0.4 + 0.25 * love) * Math.sqrt(mRatio) : 0;
+  // Acima do teto passa só um resto pequeno, e nunca mais que 8% além dele.
+  let soft = openingUS > cap ? Math.min(cap * 1.08, cap + (openingUS - cap) * 0.06) : openingUS;
   if (soft < floor) soft = floor;
   const fatigue = !p.sequel ? 1 : chapter <= 2 ? 1 : chapter === 3 ? 0.93 : 0.9 * Math.pow(0.96, Math.max(0, chapter - 4));
   return {
     k: openingUS > 0 ? soft / openingUS : 1, cap, floor, prevOpening, prevTitle: String(source.titulo || source.title || ""),
     prevGlobal: Number(source.theatricalGlobal || source.theatrical || 0), love, chapter, fatigue, mPrev, mNew,
+    intlRatioCap: sequelIntlRatioCap(source),
   };
+}
+
+/**
+ * Teto da proporção internacional/EUA de uma sequência: o público de fora
+ * acompanha a franquia na mesma medida do filme anterior (+15% de folga).
+ * Sem isso o mercado externo inflava sozinho o total da sequência.
+ */
+function sequelIntlRatioCap(source: any) {
+  const us = Number(source?.theatricalUS || 0);
+  const global = Number(source?.theatricalGlobal || source?.theatrical || 0);
+  const intl = Number(source?.theatricalIntl || Math.max(0, global - us));
+  if (us <= 0 || intl <= 0) return Infinity;
+  return (intl / us) * 1.15;
 }
 
 function sequelCompetitionMultiplier(sameWeekend: any[], sequel: boolean) {
@@ -1182,6 +1204,7 @@ function activateScheduledReleases(st: GameState) {
     {
       const anchor = franchiseAnchor(st, p, opening.openingUS, reviews);
       if (anchor.k !== 1) opening = { ...opening, openingUS: opening.openingUS * anchor.k, openingIntl: opening.openingIntl * anchor.k };
+      if (opening.openingIntl > opening.openingUS * anchor.intlRatioCap) opening = { ...opening, openingIntl: opening.openingUS * anchor.intlRatioCap };
     }
     // Competição de calendário: vários filmes fortes na mesma data dividem o
     // público. O ajuste é aplicado antes do crédito financeiro, evitando que
