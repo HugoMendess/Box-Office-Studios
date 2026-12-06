@@ -414,15 +414,15 @@ export function isSmallTrailerFilm(genre: string, budget: number) {
 }
 
 
-/** Terror, comédia e romance: dois trailers (oficial e final), qualquer que seja o orçamento. */
-const DUO_TRAILER_GENRES = ["terror", "horror", "slasher", "comedia", "romance"];
+/** Terror, comédia, romance, biografia e musical: dois trailers (oficial e final), qualquer que seja o orçamento. */
+const DUO_TRAILER_GENRES = ["terror", "horror", "slasher", "comedia", "romance", "biografico", "musical"];
 export function isDuoTrailerFilm(genre: string) {
   return DUO_TRAILER_GENRES.includes(genre);
 }
 
-/** Grande orçamento (US$ 150M+, fora dos gêneros menores): direito a teaser. */
+/** Grande orçamento (US$ 150M+, qualquer gênero): direito a teaser. */
 export function isBigTrailerFilm(genre: string, budget: number) {
-  return !isSmallTrailerFilm(genre, budget) && Number(budget || 0) >= 150e6;
+  return Number(budget || 0) >= 150e6; // orçamento alto: 3 trailers, qualquer gênero
 }
 
 /**
@@ -431,11 +431,15 @@ export function isBigTrailerFilm(genre: string, budget: number) {
  * - filmes médios: oficial (8) e final (2);
  * - com 5–7 semanas de antecedência: oficial a 4 e final a 2;
  * - com menos: um único trailer a 2 semanas;
- * - terror, comédia e romance: oficial (6) e final (2); com 4–5 semanas: 4 e 2;
+ * - orçamento alto vale para qualquer gênero;
+ * - terror, comédia, romance, biografia e musical: oficial (6) e final (2); com 4–5 semanas: 4 e 2;
  * - outros gêneros menores (drama, documentário...): um único trailer a 4 semanas.
  */
 export function trailerPlan(small: boolean, lead: number, big = false, duo = false): { kind: TrailerKind; at: number }[] {
   if (lead < 1) return [];
+  if (big && lead >= 10) return [{ kind: "teaser", at: 10 }, { kind: "oficial", at: 6 }, { kind: "final", at: 2 }];
+  if (big && lead >= 6) return [{ kind: "oficial", at: 6 }, { kind: "final", at: 2 }];
+  if (big && lead >= 4) return [{ kind: "oficial", at: 4 }, { kind: "final", at: 2 }];
   if (duo) {
     if (lead >= 6) return [{ kind: "oficial", at: 6 }, { kind: "final", at: 2 }];
     if (lead >= 4) return [{ kind: "oficial", at: 4 }, { kind: "final", at: 2 }];
