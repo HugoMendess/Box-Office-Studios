@@ -16,12 +16,12 @@ import {
   belowTheLine,
 } from "@/game/helpers";
 import { weeksLeftLabel } from "./FilmDetail";
-import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor } from "@/game/engine";
+import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor, testScreeningCost } from "@/game/engine";
 import { predictFilm } from "@/game/casting";
 import { TrackingPanel } from "./Tracking";
 import { SuggestionStrip, TeamBoard } from "./Casting";
 import { isInSeason } from "@/game/helpers";
-import { weeksUntilRelease } from "@/game/lookup"
+import { criticsVisibleAt, weeksUntilRelease } from "@/game/lookup"
 import { Avatar, MarketingOptions, Opt, PageHead, Pager, useDevice, usePaged } from "./bits";
 import { perks, rankIdx } from "@/game/progression";
 import type { GameAction, GameState, Production } from "@/game/types";
@@ -99,7 +99,7 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
   const selectedYear = p.releaseYear || st.ano;
   const selectedWeek = p.releaseWeek || options[0]?.week;
   const reviewDelta = p.releaseDateSelected ? weeksUntilRelease(st, p.releaseYear, p.releaseWeek) : Infinity;
-  const criticsUnlocked = !!p.reviews && reviewDelta <= 2;
+  const criticsUnlocked = !!p.reviews && criticsVisibleAt(p.reviews.critics, reviewDelta);
   const audienceUnlocked = !!p.reviews && reviewDelta < 0;
   const acq = !!p.acquiredReady;
   const acqCost = Number(p.acquisitionProdCost || 0);
@@ -127,7 +127,7 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
       ) : (
       <div className="tierbox">
         🎬 Filmagem concluída! <b style={{ color: "var(--gold)" }}>{info.nome}</b> · produção líquida {fmt(p.producao)} após
-        cachês · crítica estimada {p.reviews ? p.reviews.critics : "—"}%.
+        cachês. A crítica fica sob embargo até perto da estreia.
       </div>
       )}
       <div className="ratingbox">
@@ -135,6 +135,7 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
         <div><b>{audienceUnlocked ? p.reviews!.audience + "%" : "—"}</b><small>Público</small></div>
         <div><b>{audienceUnlocked ? p.reviews!.cinema : "—"}</b><small>{CROWD_NAME}</small></div>
       </div>
+      {!acq && <TestScreening st={st} p={p} dispatch={dispatch} />}
       {p.modo === "streaming" && (
         <>
           <label>Plataforma de streaming</label>
@@ -170,6 +171,32 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
         📅 Agendar e Lançar na Data Escolhida
       </button>
     </>
+  );
+}
+
+/** Sessão-teste: paga para ter uma faixa aproximada da recepção, sem quebrar o embargo. */
+function TestScreening({ st, p, dispatch }: { st: GameState; p: Production; dispatch: Dispatch<GameAction> }) {
+  const t = p.testScreening;
+  if (t) {
+    const mid = (t.audLo + t.audHi) / 2;
+    const mood = mid >= 85 ? "A plateia aplaudiu de pé." : mid >= 70 ? "A plateia saiu satisfeita." : mid >= 55 ? "Reações divididas na saída da sala." : "Muita gente saiu antes do fim.";
+    return (
+      <div className="test-screen done">
+        <div className="test-screen-head"><span>🎟️</span><div><b>Sessão-teste</b><small>{mood}</small></div></div>
+        <div className="test-screen-grid">
+          <div><small>Plateia</small><b>{`${t.audLo}–${t.audHi}%`}</b></div>
+          <div><small>Críticos convidados</small><b>{`${t.critLo}–${t.critHi}%`}</b></div>
+        </div>
+        <small className="test-screen-note">Faixas aproximadas. A nota oficial da crítica só sai quando o embargo cair.</small>
+      </div>
+    );
+  }
+  const cost = testScreeningCost(p.producao);
+  return (
+    <div className="test-screen">
+      <div className="test-screen-head"><span>🎟️</span><div><b>Sessão-teste</b><small>Exiba o filme para uma plateia selecionada e alguns críticos de confiança. Você recebe uma faixa aproximada da recepção — útil para decidir data e marketing.</small></div></div>
+      <button className="ghost" disabled={st.money < cost} onClick={() => dispatch({ type: "TEST_SCREENING" })}>{`Fazer sessão-teste · ${fmt(cost)}`}</button>
+    </div>
   );
 }
 

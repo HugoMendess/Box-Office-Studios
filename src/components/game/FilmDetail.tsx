@@ -3,7 +3,7 @@ import { useMemo, useState, type Dispatch } from "react";
 import { CRITICS_NAME, CROWD_NAME, G, STORY_STYLES } from "@/game/constants";
 import { contractCost, projectOpening, sequelTeam, stageLabel, talentLocked } from "@/game/engine";
 import { cinemaLetter, durationLabel, fmt, gameDateLabel, genreById, weeksBetween, futureReleaseOptions, getPerson, isPersonBusy } from "@/game/helpers";
-import { findAnyFilm, weeksUntilRelease, type AnyFilm } from "@/game/lookup";
+import { criticsVisibleAt, findAnyFilm, weeksUntilRelease, type AnyFilm } from "@/game/lookup";
 import type { ActiveRelease, GameAction, GameState, Production } from "@/game/types";
 import { Avatar, MarketingOptions, Poster, Segmented, Stat, gradeTone } from "./bits";
 import { TrackingPanel } from "./Tracking";
@@ -300,7 +300,7 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
   const streamingTotal = (film.streamHistory || []).reduce((a, d) => a + d.bid, 0);
   const releaseWeeks = film.releaseYear != null && film.releaseWeek != null ? weeksUntilRelease(st, film.releaseYear, film.releaseWeek) : Infinity;
   const hasReleaseDate = film.releaseYear != null && film.releaseWeek != null && (film.kind !== "production" || !!(film.source as any)?.releaseDateSelected);
-  const criticsAvailable = hasReleaseDate && film.critics != null && releaseWeeks <= 2;
+  const criticsAvailable = hasReleaseDate && criticsVisibleAt(film.critics, releaseWeeks);
   const audienceAvailable = hasReleaseDate && film.audience != null && (film.kind === "active" || film.kind === "history" || (film.kind !== "scheduled" && releaseWeeks <= 0));
   const firstPlace = firstPlaceWeekends(st, film);
   const rereleaseHistory = Array.isArray((film.source as any)?.rereleaseHistory) ? ((film.source as any).rereleaseHistory as any[]) : [];

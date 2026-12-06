@@ -10,6 +10,7 @@ import {
   talentLocked,
   upgradeFacility,
   makeReviews,
+  testScreeningCost,
   chooseContract,
   contractCost,
   extendRelease,
@@ -731,6 +732,25 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       prod.releaseWeek = Number(action.week);
       prod.releaseDateSelected = true;
       prod.reviews = prod.reviews || makeReviews(prod, st);
+      break;
+    }
+    case "TEST_SCREENING": {
+      const prod = st.productions.find((x) => x.id === st.managingProduction);
+      if (!prod || prod.testScreening) break;
+      const cost = testScreeningCost(prod.producao);
+      if (st.money < cost) { st.toast = { msg: `Caixa insuficiente: a sessão-teste custa ${fmt(cost)}.`, kind: "err", key: Math.random() }; break; }
+      prod.reviews = prod.reviews || makeReviews(prod, st);
+      const jitter = (v: number, spread: number) => {
+        const c = v + (Math.random() - 0.5) * spread;
+        const lo = Math.max(0, Math.round(c - spread / 2 - 3));
+        return { lo, hi: Math.min(100, Math.max(lo + 8, Math.round(c + spread / 2 + 3))) };
+      };
+      const cr = jitter(prod.reviews.critics, 12);
+      const au = jitter(prod.reviews.audience, 10);
+      st.money -= cost;
+      prod.cashSpent = Number(prod.cashSpent || 0) + cost;
+      prod.testScreening = { critLo: cr.lo, critHi: cr.hi, audLo: au.lo, audHi: au.hi, cost, year: st.ano, week: st.week };
+      st.toast = { msg: `🎟️ Sessão-teste concluída: plateia deu entre ${au.lo}% e ${au.hi}% de aprovação.`, kind: "ok", key: Math.random() };
       break;
     }
     case "SCHEDULE_RELEASE": {

@@ -398,3 +398,18 @@ html[data-theme="light"] .bo-card-extra > span { background: rgba(0,0,0,.03); }
 }
 .stock-explain { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: rgba(233,195,124,.07); border: 1px solid rgba(233,195,124,.22); color: var(--sub); font-size: .8rem; line-height: 1.45; }
 .stock-explain b { color: var(--txt); }
+
+/* ---------- Sessão-teste ---------- */
+.test-screen { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; padding: 12px 14px; border-radius: 14px; border: 1px dashed rgba(233,195,124,.35); background: rgba(233,195,124,.05); }
+.test-screen.done { border-style: solid; }
+.test-screen-head { display: flex; gap: 10px; align-items: flex-start; }
+.test-screen-head > span { font-size: 1.3rem; line-height: 1; }
+.test-screen-head b { display: block; font-size: .92rem; }
+.test-screen-head small { display: block; color: var(--sub); font-size: .76rem; line-height: 1.4; margin-top: 2px; }
+.test-screen > button { align-self: flex-start; }
+.test-screen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.test-screen-grid > div { padding: 8px 10px; border-radius: 10px; background: var(--panel2, rgba(255,255,255,.04)); }
+.test-screen-grid small { display: block; font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; color: var(--sub); }
+.test-screen-grid b { font-size: 1.05rem; color: var(--gold); }
+.test-screen-note { color: var(--sub); font-size: .7rem; }
+@media (max-width: 640px) { .test-screen > button { align-self: stretch; } }

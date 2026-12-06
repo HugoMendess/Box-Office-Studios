@@ -90,6 +90,8 @@ export interface Production {
   releaseWeek: number;
   releaseDateSelected?: boolean;
   reviews: Reviews | null;
+  /** Sessão-teste paga: faixa aproximada da recepção, antes do embargo cair. */
+  testScreening?: { critLo: number; critHi: number; audLo: number; audHi: number; cost: number; year: number; week: number };
   totalCost?: number;
   /** Dinheiro já comprometido/gasto durante a montagem da produção. */
   cashSpent?: number;

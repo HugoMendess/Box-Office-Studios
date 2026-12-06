@@ -79,7 +79,7 @@ function visibleReviews(
 ) {
   if (!dateSelected) return { critics: null, audience: null, cinemaScore: "—" };
   const delta = weeksUntilRelease(st, releaseYear, releaseWeek);
-  const criticsVisible = delta <= 2;
+  const criticsVisible = criticsVisibleAt(critics, delta);
   // A release week is Thursday preview through Sunday; audience/CinemaTrend unlocks Friday,
   // represented by the first weekly turn after the release week.
   const audienceVisible = delta <= 0;
@@ -340,6 +340,24 @@ function fromCatalog(f: CatalogFilm, startYear = new Date().getFullYear()): AnyF
 
 export function weeksUntilRelease(st: GameState, year: number, week: number) {
   return weeksBetween(st.ano, st.week, year, week);
+}
+
+/**
+ * Embargo da crítica: quanto melhor o filme, mais cedo o estúdio libera as
+ * resenhas. Ótimo (80+) = 3 semanas antes · bom (70–79) = 2 · fraco (55–69) = 1 ·
+ * horrível (0–54) = só na semana da estreia.
+ */
+export function criticsRevealWeeks(critics: number) {
+  return critics >= 80 ? 3 : critics >= 70 ? 2 : critics >= 55 ? 1 : 0;
+}
+
+/** Primeiras reações (sessões para a imprensa). Filmes horríveis não têm: o estúdio esconde dos críticos. */
+export function firstReactionWeeks(critics: number): number | null {
+  return critics >= 80 ? 4 : critics >= 70 ? 3 : critics >= 55 ? 2 : null;
+}
+
+export function criticsVisibleAt(critics: number | null | undefined, weeksLeft: number) {
+  return critics != null && weeksLeft <= criticsRevealWeeks(Number(critics));
 }
 
 export function allRatedFilms(st: GameState): AnyFilm[] {

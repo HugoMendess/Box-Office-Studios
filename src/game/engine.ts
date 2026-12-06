@@ -53,6 +53,7 @@ import { PLATFORMS, VOD_PLATFORMS, mixedScores, processMarket, seedMarket } from
 import { ageUpPeople, initPeople } from "./people";
 import { FACILITY_UNLOCK, RANK_PERKS, STUDIO_RANKS, computedRankIdx, perks, rankIdx } from "./progression";
 import { pushNews, weeklyNews } from "./news";
+import { criticsVisibleAt } from "./lookup";
 import { careerPerks, checkMilestones, initCareer, trackWeekend, xpForCareerEnd, xpForRelease } from "./career";
 import { pickGenreTitle } from "./titles";
 import { initPlayerStock, initRivalStocks, markPlayerRelease, onPlayerCareerEnd, onPlayerOpening, playerStockShock, weeklyStockTick } from "./stocks";
@@ -266,7 +267,7 @@ function checkTracking(st: GameState) {
     st.pendingTracking = [...(st.pendingTracking || []).filter((r) => r.filmId !== p.id), {
       ...point, filmId: p.id, titulo: filmTitle(p), genreId: p.genre, prevMid: prev?.mid ?? null,
       inSeason: pr.inSeason, bestMonths: pr.bestMonths, pressure: pr.pressure, releaseYear: p.releaseYear, releaseWeek: p.releaseWeek,
-      critics: left <= 2 ? p.reviews?.critics : undefined,
+      critics: criticsVisibleAt(p.reviews?.critics, left) ? p.reviews?.critics : undefined,
       competitors: pr.competitors.filter((c) => !c.mine).slice(0, 4).map((c) => ({ titulo: c.titulo, studioNome: c.studioNome, openingUS: c.openingUS, genreId: c.genreId })),
     }];
   });
@@ -401,6 +402,11 @@ export function buyScript(st: GameState, id: string) {
 
 export function affinBonus(p: Person, genreId: string) {
   return ((p.affin[genreId] ?? 50) - 50) / 50 * 15;
+}
+
+/** Sessão-teste: ~1% da produção, entre US$ 0,5M e US$ 4M. */
+export function testScreeningCost(producao: number) {
+  return Math.round(clamp(Number(producao || 0) * 0.01, 0.5e6, 4e6) / 1e5) * 1e5;
 }
 
 export function makeReviews(p: Production, st: GameState): Reviews {

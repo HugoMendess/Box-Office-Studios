@@ -31,7 +31,7 @@ import {
   weeksBetween,
 } from "@/game/helpers";
 import { allAwardedFilms } from "@/game/awards";
-import { allRatedFilms, weeksUntilRelease } from "@/game/lookup";
+import { allRatedFilms, criticsVisibleAt, weeksUntilRelease } from "@/game/lookup";
 import { PLATFORMS } from "@/game/market";
 import { studioFilms, yearBoxOfficeRows } from "@/game/studios";
 import { downloadSaveTxt } from "@/game/txtdb";
@@ -1074,7 +1074,7 @@ export function GoldenTomatoesScreen({ st, dispatch }: { st: GameState; dispatch
   const [tab, setTab] = useState<"all" | "mine">(st.listSearchContext?.tomatoesTab || "all");
   const [q, setQ] = useState(st.listSearchContext?.tomatoesQuery || "");
   const saveListContext = (patch: Record<string, unknown>) => dispatch({ type: "SET_LIST_CONTEXT", ...patch });
-  const base = allRatedFilms(st).filter((f) => f.critics != null && f.releaseYear != null && f.releaseWeek != null && weeksUntilRelease(st, f.releaseYear, f.releaseWeek) <= 2);
+  const base = allRatedFilms(st).filter((f) => f.critics != null && f.releaseYear != null && f.releaseWeek != null && criticsVisibleAt(f.critics, weeksUntilRelease(st, f.releaseYear, f.releaseWeek)));
   let all = tab === "mine" ? base.filter((f) => f.isPlayer) : base;
   if (q.trim()) {
     const ql = q.toLowerCase();

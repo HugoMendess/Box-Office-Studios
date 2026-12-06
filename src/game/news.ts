@@ -5,7 +5,8 @@
  * clube do bilhão, anúncios, fracassos, bolsa, prêmios e tudo do jogador).
  * Cada notícia tem estúdio, categoria, tom e peso (para a capa).
  */
-import { fmt, gameDateLabel } from "./helpers";
+import { filmTitle, fmt, gameDateLabel, weeksBetween } from "./helpers";
+import { criticsRevealWeeks, firstReactionWeeks } from "./lookup";
 import type { BoxOfficeRecords, GameState, NewsItem, RecordEntry } from "./types";
 
 export const NEWS_CATS: Record<NewsItem["cat"], { label: string; icon: string }> = {
@@ -303,6 +304,80 @@ export function weeklyNews(st: GameState) {
       headline: `${m.ticker} ${m.chg > 0 ? "dispara" : "despenca"} ${(Math.abs(m.chg) * 100).toFixed(1)}% na semana`,
       body: `As ações da ${m.nome} fecharam a semana cotadas a US$ ${m.price.toFixed(2)}.` });
   }
+  // 7) Primeiras reações e embargo da crítica
+  criticsNews(st);
+}
+
+const OUTLETS = ["Reel Report", "Screen Pulse", "Marquee Daily", "Frame Rate", "CineVerso", "The Projection Booth", "Matinee Weekly", "Close-Up"];
+
+const REACTIONS: Record<"great" | "good" | "weak", { head: string[]; quotes: string[]; tone: NewsItem["tone"] }> = {
+  great: {
+    tone: "up",
+    head: [`Primeiras reações: "{t}" é aclamado após sessão para a imprensa`, `Críticos saem eufóricos da primeira exibição de "{t}"`, `"{t}" arranca aplausos de pé: primeiras reações são arrebatadoras`],
+    quotes: ["um dos melhores filmes do ano", "cinema em estado puro", "saí da sessão sem palavras", "já nasce clássico", "emocionante do início ao fim", "a {s} acertou em cheio"],
+  },
+  good: {
+    tone: "up",
+    head: [`Primeiras reações a "{t}" são positivas`, `"{t}" agrada nas primeiras sessões para a imprensa`, `Boas notícias para a {s}: primeiras reações a "{t}" animam`],
+    quotes: ["diversão garantida", "bem acima do esperado", "um programa sólido para o fim de semana", "elenco afiadíssimo", "não reinventa a roda, mas funciona muito bem"],
+  },
+  weak: {
+    tone: "neutral",
+    head: [`Primeiras reações a "{t}" dividem a crítica`, `"{t}" recebe reações mornas em sessão para a imprensa`, `Crítica sai dividida da primeira exibição de "{t}"`],
+    quotes: ["tem bons momentos, mas se perde no terceiro ato", "irregular, mas o público pode gostar", "esquecível, apesar do elenco", "promete mais do que entrega", "ok para quem é fã do gênero"],
+  },
+};
+
+const fill = (x: string, t: string, s: string) => x.replace("{t}", t).replace("{s}", s);
+
+/** Primeiras reações e queda do embargo da crítica (jogador + grandes lançamentos rivais). */
+function criticsNews(st: GameState) {
+  type C = { id: string; titulo: string; studio: string; critics: number; left: number; player: boolean };
+  const pool: C[] = [];
+  st.scheduledReleases.forEach((p) => {
+    if (p.reviews?.critics == null) return;
+    pool.push({ id: p.id, titulo: filmTitle(p), studio: st.studio, critics: p.reviews.critics, left: weeksBetween(st.ano, st.week, p.releaseYear, p.releaseWeek), player: true });
+  });
+  st.activeReleases.forEach((r: any) => {
+    if (r.critics == null || (r.weeklyUS?.length || 0) > 1) return;
+    pool.push({ id: r.id, titulo: String(r.titulo), studio: st.studio, critics: Number(r.critics), left: 0, player: true });
+  });
+  st.marketFilms.filter((f) => (f.stage === "upcoming" || f.stage === "cinema") && f.critics != null && ((f.franchise && f.franchise !== "Sem franquia") || Number(f.filmBudget || 0) >= 120e6))
+    .forEach((f) => pool.push({ id: f.id, titulo: f.titulo, studio: f.studioNome, critics: Number(f.critics), left: weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek), player: false }));
+  let rivalSlots = 3;
+  pool.forEach((f) => {
+    if (!f.player && rivalSlots <= 0) return;
+    const c = Math.round(f.critics);
+    const react = firstReactionWeeks(c);
+    let used = false;
+    if (react != null && f.left >= 0 && f.left <= react && flag(st, `react-${f.id}`)) {
+      const kind = c >= 80 ? "great" : c >= 70 ? "good" : "weak";
+      const R = REACTIONS[kind];
+      const outlets = [...OUTLETS].sort(() => Math.random() - 0.5).slice(0, 2);
+      const quotes = [...R.quotes].sort(() => Math.random() - 0.5).slice(0, 2).map((q) => fill(q, f.titulo, f.studio));
+      pushNews(st, {
+        id: `react-${f.id}`, cat: "estreias", studio: f.studio, filmId: f.id, tone: R.tone,
+        weight: (kind === "great" ? 3 : 2) + (f.player ? 2 : 0),
+        headline: fill(pick(R.head), f.titulo, f.studio),
+        body: `A ${f.studio} exibiu "${f.titulo}" para a imprensa ${f.left > 0 ? `a ${f.left} ${f.left === 1 ? "semana" : "semanas"} da estreia` : "na semana da estreia"}. "${quotes[0]}", escreveu o ${outlets[0]}; o ${outlets[1]} resumiu: "${quotes[1]}". As resenhas completas seguem sob embargo.`,
+      });
+      used = true;
+    }
+    if (f.left >= 0 && f.left <= criticsRevealWeeks(c) && flag(st, `embargo-${f.id}`)) {
+      const verdict = c >= 90 ? "aclamação quase unânime" : c >= 80 ? "críticas excelentes" : c >= 70 ? "críticas positivas" : c >= 55 ? "críticas mistas" : c >= 35 ? "críticas negativas" : "massacre da crítica";
+      const hidden = react == null;
+      pushNews(st, {
+        id: `embargo-${f.id}`, cat: "estreias", studio: f.studio, filmId: f.id, tone: c >= 70 ? "up" : c >= 55 ? "neutral" : "down",
+        weight: (c >= 85 || c < 40 ? 3 : 2) + (f.player ? 2 : 0),
+        headline: hidden ? `Sem sessão para a imprensa, "${f.titulo}" estreia com ${c}% no Golden Tomatoes` : `Embargo cai: "${f.titulo}" tem ${c}% de aprovação no Golden Tomatoes`,
+        body: hidden
+          ? `A ${f.studio} escondeu o filme dos críticos até a estreia — e o motivo ficou claro: ${verdict}.`
+          : `As resenhas de "${f.titulo}" foram liberadas ${f.left > 0 ? `a ${f.left} ${f.left === 1 ? "semana" : "semanas"} da estreia` : "na semana da estreia"}: ${verdict}.${c >= 80 ? " Estúdio que libera cedo é estúdio confiante." : ""}`,
+      });
+      used = true;
+    }
+    if (used && !f.player) rivalSlots--;
+  });
 }
 
 export function newsYears(st: GameState) {
