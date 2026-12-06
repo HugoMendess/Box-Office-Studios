@@ -406,12 +406,19 @@ export function affinBonus(p: Person, genreId: string) {
 }
 
 /** Gêneros "menores": um único trailer, 4 semanas antes da estreia. */
-const SMALL_TRAILER_GENRES = ["comedia", "terror", "romance", "drama", "documentario", "suspense", "musical", "thriller"];
+const SMALL_TRAILER_GENRES = ["comedia", "terror", "horror", "slasher", "romance", "drama", "documentario", "suspense", "musical", "thriller", "biografico", "crime", "western", "holiday"];
+const HORROR_GENRES = ["terror", "horror", "slasher"];
 
 export function isSmallTrailerFilm(genre: string, budget: number) {
   return SMALL_TRAILER_GENRES.includes(genre) || Number(budget || 0) < 40e6;
 }
 
+
+/** Terror, comédia e romance: dois trailers (oficial e final), qualquer que seja o orçamento. */
+const DUO_TRAILER_GENRES = ["terror", "horror", "slasher", "comedia", "romance"];
+export function isDuoTrailerFilm(genre: string) {
+  return DUO_TRAILER_GENRES.includes(genre);
+}
 
 /** Grande orçamento (US$ 150M+, fora dos gêneros menores): direito a teaser. */
 export function isBigTrailerFilm(genre: string, budget: number) {
@@ -424,10 +431,16 @@ export function isBigTrailerFilm(genre: string, budget: number) {
  * - filmes médios: oficial (8) e final (2);
  * - com 5–7 semanas de antecedência: oficial a 4 e final a 2;
  * - com menos: um único trailer a 2 semanas;
- * - gêneros menores (comédia, terror...): um único trailer a 4 semanas.
+ * - terror, comédia e romance: oficial (6) e final (2); com 4–5 semanas: 4 e 2;
+ * - outros gêneros menores (drama, documentário...): um único trailer a 4 semanas.
  */
-export function trailerPlan(small: boolean, lead: number, big = false): { kind: TrailerKind; at: number }[] {
+export function trailerPlan(small: boolean, lead: number, big = false, duo = false): { kind: TrailerKind; at: number }[] {
   if (lead < 1) return [];
+  if (duo) {
+    if (lead >= 6) return [{ kind: "oficial", at: 6 }, { kind: "final", at: 2 }];
+    if (lead >= 4) return [{ kind: "oficial", at: 4 }, { kind: "final", at: 2 }];
+    return [{ kind: "unico", at: Math.min(lead, 2) }];
+  }
   if (small) return [{ kind: "unico", at: lead >= 4 ? 4 : Math.min(lead, 2) }];
   if (big && lead >= 10) return [{ kind: "teaser", at: 10 }, { kind: "oficial", at: 6 }, { kind: "final", at: 2 }];
   if (big && lead >= 6) return [{ kind: "oficial", at: 6 }, { kind: "final", at: 2 }];
@@ -465,7 +478,12 @@ function processTrailers(st: GameState) {
     const left = weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek);
     if (left < 1) continue;
     const small = isSmallTrailerFilm(it.genre, it.budget);
-    if (!f.trailerPlan) f.trailerPlan = trailerPlan(small, left, isBigTrailerFilm(it.genre, it.budget));
+    if (!f.trailerPlan) {
+      f.trailerPlan = trailerPlan(small, left, isBigTrailerFilm(it.genre, it.budget), isDuoTrailerFilm(it.genre));
+      // Fenômenos de internet: terror é o gênero que mais "estoura" em trailer.
+      const viralChance = HORROR_GENRES.includes(it.genre) ? (it.franchise ? 0.25 : 0.14) : 0.04;
+      f.trailerViral = Math.random() < viralChance;
+    }
     // A recepção é do filme, não do vídeo: todos os trailers partem da mesma impressão.
     if (f.trailerFeel == null) f.trailerFeel = it.audience + rand(-12, 12);
     const done: any[] = f.trailers || [];
@@ -483,10 +501,11 @@ function processTrailers(st: GameState) {
         likes = Math.round(clamp(teaser.likes + rand(-2, 3), 40, 99));
       } else {
         const franchiseF = it.sequel ? 1.7 : it.franchise ? 1.3 : 1;
-        const genreF = EVENT_GENRES.includes(it.genre) ? 1.45 : it.genre === "terror" ? 1.15 : 0.85;
+        const genreF = EVENT_GENRES.includes(it.genre) ? 1.45 : HORROR_GENRES.includes(it.genre) ? 1.15 : 0.85;
         const trend = (st.genreTrends[it.genre] || 50) / 50;
         const fame = it.player ? 0.6 + Math.min(1.2, st.rep / 100) : 1.1;
-        views = Math.max(0.4, (2 + (it.mk / 1e6) * 0.3) * franchiseF * genreF * (0.7 + 0.3 * trend) * fame * rand(0.75, 1.3)) * (step.kind === "teaser" ? rand(0.55, 0.85) : 1);
+        views = Math.max(0.4, (2 + (it.mk / 1e6) * 0.3) * franchiseF * genreF * (0.7 + 0.3 * trend) * fame * rand(0.75, 1.3)) * (step.kind === "teaser" ? rand(0.55, 0.85) : 1)
+          * (f.trailerViral ? (HORROR_GENRES.includes(it.genre) ? rand(4, 11) : rand(1.8, 3)) : 1);
         const feel = Number(f.trailerFeel) + rand(-3, 3);
         likes = Math.round(feel >= 75 ? rand(93, 99) : feel >= 55 ? rand(79, 91) : rand(50, 75));
       }
@@ -513,7 +532,8 @@ function processTrailers(st: GameState) {
       pushNews(st, {
         cat: "estreias", studio: it.studio, filmId: f.id, tone: reception === "hate" ? "down" : "up",
         weight: (it.player ? 3 : 2) + (views >= 80 ? 2 : views >= 30 ? 1 : 0),
-        headline: reception === "love" ? `${label} de "${it.title}" explode: ${v} de views em 24 horas`
+        headline: f.trailerViral && reception !== "hate" ? `${label} de "${it.title}" viraliza e vira fenômeno: ${v} de views em 24 horas`
+          : reception === "love" ? `${label} de "${it.title}" explode: ${v} de views em 24 horas`
           : reception === "ok" ? `${label} de "${it.title}" soma ${v} de views em 24 horas`
           : `${label} de "${it.title}" é detonado nas redes: ${likes}% de aprovação`,
         body: (reception === "love" ? `A ${it.studio} soltou a prévia ${when} e os fãs foram à loucura: ${likes}% de curtidas.`

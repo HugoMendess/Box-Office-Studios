@@ -1,7 +1,7 @@
 import { downloadPosterPng } from "./PosterArt";
 import { useMemo, useState, type Dispatch } from "react";
 import { CRITICS_NAME, CROWD_NAME, G, STORY_STYLES } from "@/game/constants";
-import { contractCost, isBigTrailerFilm, isSmallTrailerFilm, projectOpening, sequelTeam, stageLabel, talentLocked, trailerPlan, TRAILER_LABEL } from "@/game/engine";
+import { contractCost, isBigTrailerFilm, isDuoTrailerFilm, isSmallTrailerFilm, projectOpening, sequelTeam, stageLabel, talentLocked, trailerPlan, TRAILER_LABEL } from "@/game/engine";
 import { cinemaLetter, durationLabel, fmt, gameDateLabel, genreById, weeksBetween, futureReleaseOptions, getPerson, isPersonBusy } from "@/game/helpers";
 import { criticsVisibleAt, findAnyFilm, weeksUntilRelease, type AnyFilm } from "@/game/lookup";
 import type { ActiveRelease, GameAction, GameState, Production, TrailerDrop, TrailerKind } from "@/game/types";
@@ -15,7 +15,7 @@ function TrailerPanel({ p, weeksLeft }: { p: any; weeksLeft: number }) {
   const drops: TrailerDrop[] = [...(p.trailer ? [{ ...p.trailer, kind: "oficial" }] : []), ...(p.trailers || [])];
   const budget = Number(p.producao || p.filmBudget || 0);
   const genre = String(p.genre || p.genreId || "");
-  const plan: { kind: TrailerKind; at: number }[] = p.trailerPlan || trailerPlan(isSmallTrailerFilm(genre, budget), Math.max(0, weeksLeft), isBigTrailerFilm(genre, budget));
+  const plan: { kind: TrailerKind; at: number }[] = p.trailerPlan || trailerPlan(isSmallTrailerFilm(genre, budget), Math.max(0, weeksLeft), isBigTrailerFilm(genre, budget), isDuoTrailerFilm(genre));
   const pending = plan.filter((s) => !drops.some((d) => d.kind === s.kind));
   if (!drops.length && !pending.length) return null;
   const total = drops.reduce((a, d) => a + Number(d.boost || 0), 0);
