@@ -11,7 +11,6 @@ import {
   upgradeFacility,
   makeReviews,
   testScreeningCost,
-  launchTrailer,
   chooseContract,
   contractCost,
   extendRelease,
@@ -735,11 +734,6 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       prod.reviews = prod.reviews || makeReviews(prod, st);
       break;
     }
-    case "LAUNCH_TRAILER": {
-      const p = st.scheduledReleases.find((x) => x.id === String(action.id));
-      if (p) launchTrailer(st, p);
-      break;
-    }
     case "TEST_SCREENING": {
       const prod = st.productions.find((x) => x.id === st.managingProduction);
       if (!prod || prod.testScreening) break;
@@ -778,6 +772,7 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       if (conflict) { toast(st, "Seu estúdio precisa espaçar os lançamentos. Escolha outra semana."); break; }
       r.releaseYear = y; r.releaseWeek = w; r.releaseDateSelected = true;
       r.trackingDone = [];
+      r.trailerPlan = undefined; // o calendário de trailers é refeito para a nova data
       toast(st, `Lançamento adiado para ${y}, semana ${w}.`, "ok");
       break;
     }

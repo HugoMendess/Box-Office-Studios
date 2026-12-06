@@ -1,39 +1,46 @@
 import { downloadPosterPng } from "./PosterArt";
 import { useMemo, useState, type Dispatch } from "react";
 import { CRITICS_NAME, CROWD_NAME, G, STORY_STYLES } from "@/game/constants";
-import { contractCost, projectOpening, sequelTeam, stageLabel, talentLocked } from "@/game/engine";
+import { contractCost, isBigTrailerFilm, isSmallTrailerFilm, projectOpening, sequelTeam, stageLabel, talentLocked, trailerPlan, TRAILER_LABEL } from "@/game/engine";
 import { cinemaLetter, durationLabel, fmt, gameDateLabel, genreById, weeksBetween, futureReleaseOptions, getPerson, isPersonBusy } from "@/game/helpers";
 import { criticsVisibleAt, findAnyFilm, weeksUntilRelease, type AnyFilm } from "@/game/lookup";
-import type { ActiveRelease, GameAction, GameState, Production } from "@/game/types";
+import type { ActiveRelease, GameAction, GameState, Production, TrailerDrop, TrailerKind } from "@/game/types";
 import { Avatar, MarketingOptions, Poster, Segmented, Stat, gradeTone } from "./bits";
 import { TrackingPanel } from "./Tracking";
 import { STUDIO_RANKS, famousRankNeeded, rankIdx } from "@/game/progression";
 
-/** Trailer oficial na internet: uma chance por filme. */
-function TrailerPanel({ p, weeksLeft, onLaunch }: { p: any; weeksLeft: number; onLaunch: () => void }) {
-  const t = p.trailer as { views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number } | undefined;
-  if (t) {
-    const pct = Math.round(t.boost * 1000) / 10;
-    const label = t.reception === "love" ? "🔥 Os fãs amaram" : t.reception === "ok" ? "🙂 Recepção morna" : "💀 A internet detonou";
-    return (
-      <section className={`film-panel trailer-panel ${t.reception}`}>
-        <header><h3>🎬 Trailer oficial</h3><span className="sub">{`lançado a ${t.weeksLeft} ${t.weeksLeft === 1 ? "semana" : "semanas"} da estreia`}</span></header>
-        <div className="trailer-stats">
-          <div><small>Views em 24h</small><b>{`${t.views >= 10 ? Math.round(t.views) : t.views.toFixed(1)}M`}</b></div>
-          <div><small>Curtidas</small><b>{t.likes}%</b></div>
-          <div><small>Efeito na estreia</small><b className={pct >= 0 ? "pos" : "neg"}>{`${pct >= 0 ? "+" : ""}${pct}%`}</b></div>
-        </div>
-        <p className="trailer-verdict">{label}</p>
-      </section>
-    );
-  }
-  const timing = weeksLeft >= 4 && weeksLeft <= 10 ? "Momento ideal" : weeksLeft > 10 ? "Cedo demais: o público esquece" : "Em cima da hora: pouco tempo para o burburinho";
+/** Trailers do filme: calendário previsto e resultado de cada um. */
+function TrailerPanel({ p, weeksLeft }: { p: any; weeksLeft: number }) {
+  if (!p) return null;
+  const drops: TrailerDrop[] = [...(p.trailer ? [{ ...p.trailer, kind: "oficial" }] : []), ...(p.trailers || [])];
+  const budget = Number(p.producao || p.filmBudget || 0);
+  const genre = String(p.genre || p.genreId || "");
+  const plan: { kind: TrailerKind; at: number }[] = p.trailerPlan || trailerPlan(isSmallTrailerFilm(genre, budget), Math.max(0, weeksLeft), isBigTrailerFilm(genre, budget));
+  const pending = plan.filter((s) => !drops.some((d) => d.kind === s.kind));
+  if (!drops.length && !pending.length) return null;
+  const total = drops.reduce((a, d) => a + Number(d.boost || 0), 0);
+  const fmtViews = (v: number) => `${v >= 10 ? Math.round(v) : v.toFixed(1)}M`;
+  const verdict = (r: string) => (r === "love" ? "🔥 Os fãs amaram" : r === "ok" ? "🙂 Recepção morna" : "💀 A internet detonou");
   return (
     <section className="film-panel trailer-panel">
-      <header><h3>🎬 Trailer oficial</h3><span className="sub">uma chance por filme</span></header>
-      <p className="trailer-copy">Solte a prévia na internet. Se o público amar, a estreia cresce; se odiar, vira meme — e a estreia sente. O melhor momento é entre 4 e 10 semanas antes.</p>
-      <div className={`trailer-timing ${weeksLeft >= 4 && weeksLeft <= 10 ? "good" : "meh"}`}>{`⏱️ Faltam ${weeksLeft} ${weeksLeft === 1 ? "semana" : "semanas"} · ${timing}`}</div>
-      <button className="launch" onClick={onLaunch}>Lançar trailer na internet</button>
+      <header><h3>🎬 Trailers</h3><span className="sub">{drops.length ? `efeito na estreia: ${total >= 0 ? "+" : ""}${(total * 100).toFixed(1)}%` : "lançados automaticamente"}</span></header>
+      <div className="trailer-list">
+        {drops.map((d, i) => (
+          <div key={i} className={`trailer-item ${d.reception}`}>
+            <div className="trailer-item-head"><b>{TRAILER_LABEL[d.kind] || "Trailer"}</b><small>{`${d.weeksLeft} ${d.weeksLeft === 1 ? "semana" : "semanas"} antes · ${verdict(d.reception)}`}</small></div>
+            <div className="trailer-stats">
+              <div><small>Views 24h</small><b>{fmtViews(d.views)}</b></div>
+              <div><small>Curtidas</small><b>{d.likes}%</b></div>
+              <div><small>Estreia</small><b className={d.boost >= 0 ? "pos" : "neg"}>{`${d.boost >= 0 ? "+" : ""}${(d.boost * 100).toFixed(1)}%`}</b></div>
+            </div>
+          </div>
+        ))}
+        {pending.map((s) => (
+          <div key={s.kind} className="trailer-item pending">
+            <div className="trailer-item-head"><b>{TRAILER_LABEL[s.kind]}</b><small>{weeksLeft > s.at ? `sai faltando ${s.at} semanas · em ${weeksLeft - s.at} ${weeksLeft - s.at === 1 ? "semana" : "semanas"}` : "sai nesta semana"}</small></div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -530,8 +537,8 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
             </section>
           )}
 
-          {film.kind === "scheduled" && source?.modo === "cinema" && (weeksLeft > 0 || source?.trailer) && (
-            <TrailerPanel p={source} weeksLeft={weeksLeft} onLaunch={() => dispatch({ type: "LAUNCH_TRAILER", id: film.id })} />
+          {((film.kind === "scheduled" && source?.modo === "cinema") || (!film.isPlayer && film.stage === "upcoming")) && (
+            <TrailerPanel p={source} weeksLeft={weeksLeft} />
           )}
 
           {rereleaseHistory.length > 0 && (

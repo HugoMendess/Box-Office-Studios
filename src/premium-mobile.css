@@ -461,3 +461,11 @@ html[data-theme="light"] .bo-card-extra > span { background: rgba(0,0,0,.03); }
 .trailer-verdict { margin: 10px 0 0; font-weight: 800; }
 .trailer-panel.love { border-color: rgba(233,195,124,.45) !important; }
 .trailer-panel.hate { border-color: rgba(255,93,115,.4) !important; }
+.trailer-list { display: flex; flex-direction: column; gap: 10px; }
+.trailer-item { padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line2); background: rgba(255,255,255,.02); }
+.trailer-item.love { border-color: rgba(233,195,124,.45); }
+.trailer-item.hate { border-color: rgba(255,93,115,.4); }
+.trailer-item.pending { border-style: dashed; opacity: .8; }
+.trailer-item-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin-bottom: 8px; }
+.trailer-item.pending .trailer-item-head { margin-bottom: 0; }
+.trailer-item-head small { color: var(--sub); font-size: .72rem; }

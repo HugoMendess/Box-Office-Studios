@@ -304,18 +304,7 @@ export function weeklyNews(st: GameState) {
       headline: `${m.ticker} ${m.chg > 0 ? "dispara" : "despenca"} ${(Math.abs(m.chg) * 100).toFixed(1)}% na semana`,
       body: `As ações da ${m.nome} fecharam a semana cotadas a US$ ${m.price.toFixed(2)}.` });
   }
-  // 7) Trailers dos grandes lançamentos rivais (6 semanas antes)
-  st.marketFilms.filter((f) => f.stage === "upcoming" && ((f.franchise && f.franchise !== "Sem franquia") || Number(f.filmBudget || 0) >= 150e6))
-    .filter((f) => { const l = weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek); return l >= 5 && l <= 7; })
-    .filter((f) => flag(st, `trailer-${f.id}`)).slice(0, 1).forEach((f) => {
-      const views = Math.max(3, (Number(f.filmBudget || 0) / 1e6) * 0.35 * (f.franchise && f.franchise !== "Sem franquia" ? 1.5 : 1) * (0.75 + Math.random() * 0.5));
-      const loved = Number(f.audience || 60) + (Math.random() * 20 - 10) >= 72;
-      const v = `${Math.round(views)} milhões`;
-      pushNews(st, { cat: "estreias", studio: f.studioNome, filmId: f.id, tone: loved ? "up" : "neutral", weight: views >= 60 ? 3 : 2,
-        headline: loved ? `Trailer de "${f.titulo}" incendeia a internet: ${v} de views` : `Trailer de "${f.titulo}" chega a ${v} de views, mas divide os fãs`,
-        body: `A ${f.studioNome} soltou a prévia a poucas semanas da estreia, marcada para ${gameDateLabel(f.releaseYear, f.releaseWeek)}.` });
-    });
-  // 8) Primeiras reações e embargo da crítica
+  // 7) Primeiras reações e embargo da crítica
   criticsNews(st);
 }
 

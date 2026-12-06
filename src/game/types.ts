@@ -94,6 +94,10 @@ export interface Production {
   testScreening?: { critLo: number; critHi: number; audLo: number; audHi: number; cost: number; year: number; week: number };
   /** Trailer oficial lançado na internet: views em 24h, recepção e efeito na estreia. */
   trailer?: { views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number; year: number; week: number };
+  /** Trailers lançados (oficial/final/único) e o calendário previsto. */
+  trailers?: TrailerDrop[];
+  trailerPlan?: { kind: TrailerKind; at: number }[];
+  trailerFeel?: number;
   totalCost?: number;
   /** Dinheiro já comprometido/gasto durante a montagem da produção. */
   cashSpent?: number;
@@ -159,6 +163,9 @@ export interface RivalUniverseState {
   /** Próxima data de lançamento, em semana absoluta (ano * 52 + semana). */
   prox: number;
 }
+
+export type TrailerKind = "teaser" | "oficial" | "final" | "unico";
+export interface TrailerDrop { kind: TrailerKind; views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number; year: number; week: number }
 
 export interface NewsItem {
   id: string;
@@ -424,6 +431,9 @@ export interface HistoryFilm {
 }
 
 export interface MarketFilm {
+  trailers?: TrailerDrop[];
+  trailerPlan?: { kind: TrailerKind; at: number }[];
+  trailerFeel?: number;
   id: string;
   titulo: string;
   title: string;
@@ -701,6 +711,8 @@ export interface GameState {
   construction?: { id: string; toLevel: number; weeksLeft: number; total: number; cost: number } | null;
   /** Jornal do jogo (The Hollywood Ledger). */
   newsFeed?: NewsItem[];
+  /** Trailer mais visto em 24h (milhões de views). */
+  trailerRecord?: { views: number; titulo: string; studio: string; year?: number };
   newsFlags?: string[];
   records?: BoxOfficeRecords;
   /** Estado dos universos compartilhados de heróis dos rivais (calendário, fase, hype). */
