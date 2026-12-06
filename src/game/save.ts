@@ -1,7 +1,7 @@
 import { recordsNeedReseed, seedRecords } from "./news";
 import { SAVE_KEY, SAVE_VERSION } from "./constants";
 import { industryBaseline, initStudioBooks } from "./studios";
-import { competitiveOpeningCap, rescaleOpeningSeries } from "./boxoffice";
+import { CINEMA_WEEKS, competitiveOpeningCap, rescaleOpeningSeries } from "./boxoffice";
 import { genPerson } from "./people";
 import { refreshScriptMarket } from "./engine";
 import { computedRankIdx } from "./progression";
@@ -186,7 +186,7 @@ export function hydrateState(s: GameState): GameState {
   s.scheduledReleases = s.scheduledReleases || [];
   s.history = (s.history || []).map((f) => ({ ...normalizeFilm(f, "f"), releaseYear: normalizeHistoricalYear(f.releaseYear) || s.ano, previewUS: f.previewUS || 0, previewIntl: f.previewIntl || 0, previewGlobal: f.previewGlobal || 0 }));
   s.activeReleases = (s.activeReleases || []).map((f) => {
-    const clean: any = { ...normalizeFilm(f, "r"), releaseYear: normalizeHistoricalYear(f.releaseYear) || s.ano, previewUS: f.previewUS || 0, previewIntl: f.previewIntl || 0, previewGlobal: f.previewGlobal || 0, cinemaWeeksTotal: 12 };
+    const clean: any = { ...normalizeFilm(f, "r"), releaseYear: normalizeHistoricalYear(f.releaseYear) || s.ano, previewUS: f.previewUS || 0, previewIntl: f.previewIntl || 0, previewGlobal: f.previewGlobal || 0, cinemaWeeksTotal: CINEMA_WEEKS };
     const oldDone = Number(f.streamingWeeksDone || 0);
     clean.streamingWeeksNeeded = 16;
     clean.streamingWeeksDone = Math.min(16, oldDone);
@@ -218,7 +218,7 @@ export function hydrateState(s: GameState): GameState {
     // Filmes comprados prontos em saves antigos: a compra já saiu do caixa.
     cashSpent: p.acquiredReady && !Number(p.cashSpent) ? Number(p.acquisitionProdCost || 0) + Number(p.acquisitionCost || 0) + Number(p.marketing || 0) : Math.max(0, Number(p.cashSpent) || 0),
   }));
-  s.marketFilms = (s.marketFilms || []).map((f) => ({ ...f, cinemaWeeksTotal: 12, releaseYear: f.releaseYear && f.releaseYear >= s.startYear ? Math.min(f.releaseYear, s.ano) : s.startYear, releaseWeek: f.releaseYear && f.releaseYear > s.ano ? 1 : (f.releaseWeek || 1) }));
+  s.marketFilms = (s.marketFilms || []).map((f) => ({ ...f, cinemaWeeksTotal: CINEMA_WEEKS, releaseYear: f.releaseYear && f.releaseYear >= s.startYear ? Math.min(f.releaseYear, s.ano) : s.startYear, releaseWeek: f.releaseYear && f.releaseYear > s.ano ? 1 : (f.releaseWeek || 1) }));
   s.releasedFilms = (s.releasedFilms || []).map((f) => ({ ...normalizeFilm(f, "rf"), releaseYear: normalizeHistoricalYear(f.releaseYear) || s.startYear, ano: normalizeHistoricalYear(f.ano) || s.startYear }));
   repairDuplicateFilmTitles(s);
   renameLegacySagas(s);

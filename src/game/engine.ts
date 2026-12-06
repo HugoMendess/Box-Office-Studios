@@ -1,4 +1,4 @@
-import { blurayFromTheatrical, competitionDrag, secondWeekendBand, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, legsMultiplier, studioCut, vodFromTheatrical, weeklyDrop } from "./boxoffice";
+import { CINEMA_WEEKS, blurayFromTheatrical, competitionDrag, secondWeekendBand, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, legsMultiplier, studioCut, vodFromTheatrical, weeklyDrop } from "./boxoffice";
 import {
   BASE_GENRE_TRENDS,
   EVENT_GENRES,
@@ -547,6 +547,47 @@ function processTrailers(st: GameState) {
       });
     }
   }
+}
+
+/**
+ * Pré-venda de ingressos: na semana anterior à estreia, os seus filmes e o
+ * maior lançamento rival ganham notícia com a venda antecipada (≈20–30% da
+ * estreia projetada nos EUA). A maior pré-venda do ano vira destaque.
+ */
+function processPresales(st: GameState) {
+  type C = { id: string; titulo: string; studio: string; us: number; player: boolean };
+  const list: C[] = [];
+  st.scheduledReleases.forEach((p) => {
+    if (p.modo === "streaming" || weeksBetween(st.ano, st.week, p.releaseYear, p.releaseWeek) !== 1) return;
+    const pr = projectOpening(st, p, p.releaseYear, p.releaseWeek, 12);
+    list.push({ id: p.id, titulo: filmTitle(p), studio: st.studio, us: pr.mid.us, player: true });
+  });
+  const rivals = st.marketFilms
+    .filter((f) => f.stage === "upcoming" && weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek) === 1)
+    .map((f) => ({ id: f.id, titulo: f.titulo, studio: f.studioNome, us: Number(f.openingUS || f.opening * 0.4 || 0), player: false }))
+    .filter((f) => f.us >= 25e6)
+    .sort((a, b) => b.us - a.us);
+  if (rivals[0]) list.push(rivals[0]);
+  for (const c of list) {
+    if (c.us < 3e6) continue;
+    const value = c.us * rand(0.2, 0.3);
+    const best = st.presaleBest && st.presaleBest.year === st.ano ? st.presaleBest : null;
+    const top = !best || value > best.value;
+    if (top) st.presaleBest = { year: st.ano, value, titulo: c.titulo, studio: c.studio };
+    pushNews(st, {
+      id: `presale-${c.id}`, cat: "estreias", studio: c.studio, filmId: c.id, tone: "up",
+      weight: (c.player ? 3 : 2) + (top && best ? 2 : 0),
+      headline: top && best ? `"${c.titulo}" tem a maior pré-venda do ano: ${fmt(value)} em ingressos`
+        : `Pré-venda de "${c.titulo}" soma ${fmt(value)} a uma semana da estreia`,
+      body: `${c.us >= 80e6 ? "Sessões de quinta esgotadas e redes ampliando salas" : c.us >= 30e6 ? "Procura firme nas bilheterias online" : "Venda antecipada discreta, típica de estreia menor"}: os ingressos antecipados indicam uma estreia na casa de ${fmt(c.us * 0.9)} a ${fmt(c.us * 1.1)} nos EUA.`
+        + (top && best ? ` A marca supera "${best.titulo}" (${best.studio}), que tinha ${fmt(best.value)}.` : ""),
+    });
+  }
+}
+
+/** Custo do relançamento: 3, 4 ou 5 semanas em cartaz. */
+export function rereleaseCost(weekends: number) {
+  return weekends >= 5 ? 18e6 : weekends === 4 ? 15e6 : 12e6;
 }
 
 /** Sessão-teste: ~1% da produção, entre US$ 0,5M e US$ 4M. */
@@ -1411,7 +1452,7 @@ function activateScheduledReleases(st: GameState) {
       stage: "cinema",
       weekInStage: 0,
       extWeeks: 0,
-      cinemaWeeksTotal: 12,
+      cinemaWeeksTotal: CINEMA_WEEKS,
       vodWeeksTotal: 4,
       blurayWeeksTotal: 4,
       streamingWeeksNeeded: 0,
@@ -1567,7 +1608,7 @@ function processReleases(st: GameState) {
         // bilheteria quando o acumulado encostava no limite estimado, causando
         // quedas de 95–99% mesmo em blockbusters com boa recepção. A sustentação
         // agora é determinada pelo dropFactor (boca a boca) ao longo da janela.
-        // A exibição normal dura 12 fins de semana e cada um deles precisa ter
+        // A exibição normal dura 15 fins de semana e cada um deles precisa ter
         // uma arrecadação real. Evita que a queda exponencial faça a tabela mostrar
         // US$ 0,0M nas últimas semanas. O piso é deliberadamente pequeno.
         const openingFloor = Math.max(100_000, Number(r.openingUS || r.weeklyUS[0] || 0) * 0.001);
@@ -1773,7 +1814,7 @@ export function stageLabel(r: ActiveRelease) {
 
 export function extendRelease(st: GameState, id: string) {
   const r = st.activeReleases.find((x) => x.id === id);
-  if (!r || r.stage !== "cinema" || r.extWeeks >= 3 || r.cinemaWeeksTotal >= 12) return;
+  if (!r || r.stage !== "cinema" || r.extWeeks >= 3 || r.cinemaWeeksTotal >= CINEMA_WEEKS) return;
   const cost = 5e6 + r.extWeeks * 1e6;
   if (cost > st.money) {
     toast(st, "Dinheiro insuficiente para estender a exibição.");
@@ -1781,7 +1822,7 @@ export function extendRelease(st: GameState, id: string) {
   }
   st.money -= cost;
   r.extWeeks++;
-  r.cinemaWeeksTotal = Math.min(12, r.cinemaWeeksTotal + 1);
+  r.cinemaWeeksTotal = Math.min(CINEMA_WEEKS, r.cinemaWeeksTotal + 1);
 }
 
 export function acceptDeal(st: GameState, id: string, idx: number) {
@@ -2131,6 +2172,7 @@ function processPendingRereleases(st: GameState) {
 
     const prior = (f.rereleaseHistory || []).at(-1)?.global || 0;
     const targetGlobal = prior > 0 ? prior * 0.82 : Infinity;
+    pending.weekends = Math.max(3, Math.min(5, Number(pending.weekends) || 3));
     f.rereleases = (f.rereleases || 0) + 1;
     f.lastRereleaseYear = pending.year;
     f.lastRereleaseWeek = pending.week;
@@ -2227,6 +2269,7 @@ export function advanceWeek(st: GameState, n = 1) {
   const cashBefore = st.money;
   for (let i = 0; i < n; i++) {
     processTrailers(st);
+    processPresales(st);
     st.week++;
     if (st.week > 52) {
       closeYear(st);

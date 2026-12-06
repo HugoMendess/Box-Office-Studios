@@ -203,10 +203,13 @@ export function competitionDrag(ourUS: number, sameWeekUS: number[], holdoverUS:
   return clamp(1 - pressure, 0.65, 1);
 }
 
-/** Quantas vezes a estreia o filme deve fazer nos 12 fins de semana (sem saturação). */
+/** Janela fixa de cinema (fins de semana) para todos os filmes. */
+export const CINEMA_WEEKS = 15;
+
+/** Quantas vezes a estreia o filme deve fazer nos 15 fins de semana (sem saturação). */
 export function legsMultiplier(secondWeekendDrop: number, region: "us" | "intl" = "us", intlLegs?: number, sleeper = false) {
   let cur = 1, sum = 1;
-  for (let w = 2; w <= 12; w++) {
+  for (let w = 2; w <= CINEMA_WEEKS; w++) {
     cur *= 1 - weeklyDrop({ secondWeekendDrop, weekend: w, region, intlLegs, sleeper });
     sum += cur;
   }

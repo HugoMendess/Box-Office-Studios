@@ -11,6 +11,7 @@ import {
   upgradeFacility,
   makeReviews,
   testScreeningCost,
+  rereleaseCost,
   chooseContract,
   contractCost,
   extendRelease,
@@ -935,14 +936,14 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
     case "RERELEASE": {
       const f = st.history[Number(action.idx)];
       if (!f) break;
-      const weekends = Math.max(1, Math.min(3, Number(action.weekends) || 1));
+      const weekends = Math.max(3, Math.min(5, Number(action.weekends) || 3));
       const year = Number(action.year) || st.ano;
       const week = Number(action.week) || st.week + 1;
       const last = f.lastRereleaseYear || 0;
       if (f.pendingRerelease) { toast(st, "Esse filme já tem um relançamento agendado."); break; }
       if (last && weeksBetween(last, f.lastRereleaseWeek || 1, year, week) < 156) { toast(st, "Esse filme só poderá ser relançado novamente após 3 anos."); break; }
       if (year < st.ano || (year === st.ano && week <= st.week)) { toast(st, "Escolha uma data futura."); break; }
-      const cost = weekends === 1 ? 4e6 : weekends === 2 ? 8e6 : 16e6;
+      const cost = rereleaseCost(weekends);
       if (cost > st.money) { toast(st, "Dinheiro insuficiente para esse relançamento."); break; }
       st.money -= cost;
       f.pendingRerelease = { year, week, weekends, cost };

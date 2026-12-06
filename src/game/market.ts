@@ -1,6 +1,6 @@
 import { BASE_GENRE_TRENDS, DURATIONS, G, POPCORN, PRESTIGE, RATINGS, RIVAL_FRANCHISES, RIVAL_UNIVERSES, STUDIOS, TIERS } from "./constants";
 import type { RivalStudio, RivalUniverse } from "./constants";
-import { audienceDrivenDropFactor, secondWeekendBand, autoStreamBid, blurayFromTheatrical, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, rescaleOpeningSeries, vodFromTheatrical, weeklyDrop } from "./boxoffice";
+import { CINEMA_WEEKS, audienceDrivenDropFactor, secondWeekendBand, autoStreamBid, blurayFromTheatrical, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, rescaleOpeningSeries, vodFromTheatrical, weeklyDrop } from "./boxoffice";
 import {
   budgetTier,
   cinemaLetter,
@@ -437,7 +437,7 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
     critics: scores.critics, audience: trendAudience,
     cinemaScore: rivalCinema, tomato: tomatoLabel(scores.critics),
     releaseYear: year, releaseWeek: week,
-    stage: kind, weekInStage: weeksIn, cinemaWeeksTotal: 12,
+    stage: kind, weekInStage: weeksIn, cinemaWeeksTotal: CINEMA_WEEKS,
     dropFactor: opening.dropFactor, sleeper: opening.sleeper || undefined, intlMult: opening.intlRatio, intlLegs: opening.intlLegs,
     weeklyUS, weeklyIntl, weeklyGlobal, theatrical, theatricalUS, theatricalIntl, theatricalGlobal: theatrical,
     previewUS: opening.openingUS * 0.18, previewIntl: opening.openingIntl * 0.18, previewGlobal: opening.openingUS * 0.18 + opening.openingIntl * 0.18,

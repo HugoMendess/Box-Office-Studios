@@ -566,9 +566,6 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
             <section className="film-panel">
               <header><h3>🎬 Janela de cinema</h3></header>
               <div className="run-meter"><div className="gs-progress big"><i style={{ width: (active.weeklyUS.length / active.cinemaWeeksTotal) * 100 + "%" }} /></div><span>{active.weeklyUS.length} de {active.cinemaWeeksTotal} fins de semana</span></div>
-              {(active.extWeeks || 0) < 3 && (active.cinemaWeeksTotal || 12) < 12 && (
-                <button className="launch" onClick={() => dispatch({ type: "EXTEND_RELEASE" })}>Estender +1 semana · {fmt(5e6 + (active.extWeeks || 0) * 1e6)}</button>
-              )}
               <p className="footnote">Depois do cinema: 4 semanas de VOD, 4 de Blu-ray/DVD e 16 de streaming.</p>
             </section>
           )}

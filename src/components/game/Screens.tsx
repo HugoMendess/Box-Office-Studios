@@ -13,7 +13,7 @@ import {
   STUDIO_ICONS,
   TIERS,
 } from "@/game/constants";
-import { contractCost, stageLabel, talentLocked } from "@/game/engine";
+import { contractCost, rereleaseCost, stageLabel, talentLocked } from "@/game/engine";
 import {
   cinemaLetter,
   clamp,
@@ -1402,8 +1402,8 @@ export function RereleaseScreen({ st, dispatch }: { st: GameState; dispatch: Dis
   const cooling = all.filter(({ f }) => !f.pendingRerelease && !f.rereleaseActive && f.lastRereleaseYear && weeksBetween(f.lastRereleaseYear, f.lastRereleaseWeek || 1, st.ano, st.week) < 156);
   const opts = futureReleaseOptions(st);
   const [choice, setChoice] = useState<Record<string, string>>({});
-  const [weeks, setWeeks] = useState<Record<string, "1" | "2" | "3">>({});
-  const COST: Record<string, number> = { "1": 4e6, "2": 8e6, "3": 16e6 };
+  const [weeks, setWeeks] = useState<Record<string, "3" | "4" | "5">>({});
+  const COST: Record<string, number> = { "3": rereleaseCost(3), "4": rereleaseCost(4), "5": rereleaseCost(5) };
   const eligibleRev = eligible.slice().reverse();
   const pg = usePaged(eligibleRev, 6);
   return (
@@ -1430,11 +1430,11 @@ export function RereleaseScreen({ st, dispatch }: { st: GameState; dispatch: Dis
           {pg.slice.map(({ f, idx }) => {
             const key = f.id;
             const sel = choice[key] || (opts[0] ? opts[0].year + "-" + opts[0].week : "");
-            const w = weeks[key] || "1";
+            const w = weeks[key] || "3";
             const orig = Number(f.originalTheatricalGlobal || f.theatricalGlobal || f.theatrical || 0);
             const decay = 1 / (2 + Math.max(0, f.rereleases || 0));
             const firstWeekend = orig * 0.031 * decay;
-            const estimate = firstWeekend * (w === "1" ? 1 : w === "2" ? 1.65 : 2.1);
+            const estimate = firstWeekend * (w === "3" ? 2.05 : w === "4" ? 2.32 : 2.5);
             const cost = COST[w];
             return (
               <article key={key} className="rr-card">
@@ -1449,7 +1449,7 @@ export function RereleaseScreen({ st, dispatch }: { st: GameState; dispatch: Dis
                   <label>Data de retorno</label>
                   <select value={sel} onChange={(e) => setChoice({ ...choice, [key]: e.target.value })}>{opts.map((o) => <option key={o.year + "-" + o.week} value={o.year + "-" + o.week}>{o.label}</option>)}</select>
                   <label>Fins de semana em cartaz</label>
-                  <Segmented value={w} options={[{ id: "1", label: "1 · US$ 4M" }, { id: "2", label: "2 · US$ 8M" }, { id: "3", label: "3 · US$ 16M" }]} onChange={(v) => setWeeks({ ...weeks, [key]: v })} />
+                  <Segmented value={w} options={(["3", "4", "5"] as const).map((n) => ({ id: n, label: `${n} sem. · ${fmt(COST[n])}` }))} onChange={(v) => setWeeks({ ...weeks, [key]: v })} />
                   <button className="launch" onClick={() => { const [year, week] = sel.split("-").map(Number); dispatch({ type: "RERELEASE", idx, year, week, weekends: Number(w) }); }}>Agendar relançamento · {fmt(cost)}</button>
                   {(f.rereleaseHistory || []).length > 0 && (
                     <details className="rr-history">

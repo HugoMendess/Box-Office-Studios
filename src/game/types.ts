@@ -715,6 +715,8 @@ export interface GameState {
   newsFeed?: NewsItem[];
   /** Trailer mais visto em 24h (milhões de views). */
   trailerRecord?: { views: number; titulo: string; studio: string; year?: number };
+  /** Maior pré-venda de ingressos do ano (US$). */
+  presaleBest?: { year: number; value: number; titulo: string; studio: string };
   newsFlags?: string[];
   records?: BoxOfficeRecords;
   /** Estado dos universos compartilhados de heróis dos rivais (calendário, fase, hype). */
