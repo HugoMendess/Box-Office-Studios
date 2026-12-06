@@ -750,7 +750,7 @@ export function processMarket(st: GameState) {
       }
     } else if (f.stage === "bluray") {
       f.weekInStage++;
-      const pay = ((f.blurayRevenue || 0) * 0.6) / 4;
+      const pay = ((f.blurayRevenue || 0) * 0.8) / 4;
       const books = st.studioBooks[f.studioNome];
       if (books) books.cash += pay;
       if (f.weekInStage >= 4) {

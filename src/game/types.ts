@@ -99,6 +99,7 @@ export interface Production {
   trailerPlan?: { kind: TrailerKind; at: number }[];
   trailerFeel?: number;
   trailerViral?: boolean;
+  presale?: { open?: number; final?: number };
   totalCost?: number;
   /** Dinheiro já comprometido/gasto durante a montagem da produção. */
   cashSpent?: number;
@@ -436,6 +437,7 @@ export interface MarketFilm {
   trailerPlan?: { kind: TrailerKind; at: number }[];
   trailerFeel?: number;
   trailerViral?: boolean;
+  presale?: { open?: number; final?: number };
   id: string;
   titulo: string;
   title: string;

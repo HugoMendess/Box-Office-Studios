@@ -526,7 +526,7 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
                   </div>
                 ))}
               </div>
-              <p className="footnote">O estúdio fica com 60% dos EUA, 50% do internacional, 65% do VOD, 80% do Blu-ray e 85% do streaming.</p>
+              <p className="footnote">O estúdio fica com 60% dos EUA, 50% do internacional, 70% do VOD, 80% do Blu-ray e 100% do streaming.</p>
             </section>
           )}
 

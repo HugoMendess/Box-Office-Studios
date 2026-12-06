@@ -549,39 +549,72 @@ function processTrailers(st: GameState) {
   }
 }
 
+/** Filme grande para a pré-venda: orçamento alto ou produção de gênero-evento acima de US$ 80M. */
+function isBigPresaleFilm(genre: string, budget: number) {
+  return isBigTrailerFilm(genre, budget) || (!isSmallTrailerFilm(genre, budget) && Number(budget || 0) >= 80e6);
+}
+
 /**
- * Pré-venda de ingressos: na semana anterior à estreia, os seus filmes e o
- * maior lançamento rival ganham notícia com a venda antecipada (≈20–30% da
- * estreia projetada nos EUA). A maior pré-venda do ano vira destaque.
+ * Pré-venda de ingressos.
+ * - Filmes grandes abrem a venda 4 semanas antes (notícia do 1º dia) e
+ *   fecham com o balanço na semana anterior à estreia.
+ * - Filmes menores só abrem a venda 1 semana antes.
+ * Seus filmes sempre viram notícia; dos rivais, o maior de cada fase.
+ * A maior pré-venda do ano vira destaque.
  */
 function processPresales(st: GameState) {
-  type C = { id: string; titulo: string; studio: string; us: number; player: boolean };
+  type C = { f: any; id: string; titulo: string; studio: string; us: () => number; player: boolean; big: boolean; left: number };
   const list: C[] = [];
   st.scheduledReleases.forEach((p) => {
-    if (p.modo === "streaming" || weeksBetween(st.ano, st.week, p.releaseYear, p.releaseWeek) !== 1) return;
-    const pr = projectOpening(st, p, p.releaseYear, p.releaseWeek, 12);
-    list.push({ id: p.id, titulo: filmTitle(p), studio: st.studio, us: pr.mid.us, player: true });
+    if (p.modo === "streaming") return;
+    const left = weeksBetween(st.ano, st.week, p.releaseYear, p.releaseWeek);
+    let cache = 0;
+    list.push({ f: p, id: p.id, titulo: filmTitle(p), studio: st.studio, player: true, left, big: isBigPresaleFilm(p.genre, Number(p.producao || 0)),
+      us: () => cache || (cache = projectOpening(st, p, p.releaseYear, p.releaseWeek, 12).mid.us) });
   });
-  const rivals = st.marketFilms
-    .filter((f) => f.stage === "upcoming" && weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek) === 1)
-    .map((f) => ({ id: f.id, titulo: f.titulo, studio: f.studioNome, us: Number(f.openingUS || f.opening * 0.4 || 0), player: false }))
-    .filter((f) => f.us >= 25e6)
-    .sort((a, b) => b.us - a.us);
-  if (rivals[0]) list.push(rivals[0]);
+  st.marketFilms.forEach((f) => {
+    if (f.stage !== "upcoming") return;
+    const us = Number(f.openingUS || f.opening * 0.4 || 0);
+    list.push({ f, id: f.id, titulo: f.titulo, studio: f.studioNome, player: false, left: weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek), big: isBigPresaleFilm(f.genreId, Number(f.filmBudget || 0)), us: () => us });
+  });
+  const rivalPick = (phase: "open" | "final") => list
+    .filter((c) => !c.player && (phase === "open" ? c.big && c.left >= 2 && c.left <= 4 && !c.f.presale?.open : c.left === 1 && !c.f.presale?.final) && c.us() >= 25e6)
+    .sort((a, b) => b.us() - a.us())[0];
+  const openR = rivalPick("open"), finalR = rivalPick("final");
   for (const c of list) {
-    if (c.us < 3e6) continue;
-    const value = c.us * rand(0.2, 0.3);
-    const best = st.presaleBest && st.presaleBest.year === st.ano ? st.presaleBest : null;
-    const top = !best || value > best.value;
-    if (top) st.presaleBest = { year: st.ano, value, titulo: c.titulo, studio: c.studio };
-    pushNews(st, {
-      id: `presale-${c.id}`, cat: "estreias", studio: c.studio, filmId: c.id, tone: "up",
-      weight: (c.player ? 3 : 2) + (top && best ? 2 : 0),
-      headline: top && best ? `"${c.titulo}" tem a maior pré-venda do ano: ${fmt(value)} em ingressos`
-        : `Pré-venda de "${c.titulo}" soma ${fmt(value)} a uma semana da estreia`,
-      body: `${c.us >= 80e6 ? "Sessões de quinta esgotadas e redes ampliando salas" : c.us >= 30e6 ? "Procura firme nas bilheterias online" : "Venda antecipada discreta, típica de estreia menor"}: os ingressos antecipados indicam uma estreia na casa de ${fmt(c.us * 0.9)} a ${fmt(c.us * 1.1)} nos EUA.`
-        + (top && best ? ` A marca supera "${best.titulo}" (${best.studio}), que tinha ${fmt(best.value)}.` : ""),
-    });
+    if (c.left < 1) continue;
+    // Abertura da pré-venda (só filmes grandes, 4 semanas antes — ou assim que agendado, se faltar menos)
+    if (c.big && c.left >= 2 && c.left <= 4 && !c.f.presale?.open && (c.player || c === openR)) {
+      const us = c.us();
+      if (us >= 3e6) {
+        const day1 = us * rand(0.05, 0.09);
+        c.f.presale = { ...(c.f.presale || {}), open: day1 };
+        pushNews(st, {
+          id: `presale-open-${c.id}`, cat: "estreias", studio: c.studio, filmId: c.id, tone: "up", weight: c.player ? 3 : 2,
+          headline: us >= 80e6 ? `Pré-venda de "${c.titulo}" derruba sites de ingressos: ${fmt(day1)} no 1º dia` : `Abre a pré-venda de "${c.titulo}": ${fmt(day1)} no primeiro dia`,
+          body: `A ${c.studio} liberou os ingressos ${c.left} semanas antes da estreia. ${us >= 80e6 ? "Filas virtuais de horas e sessões de madrugada criadas às pressas." : "As redes de cinema já reservam as melhores salas para o filme."}`,
+        });
+      }
+    }
+    // Balanço final (todos os filmes, na semana anterior à estreia)
+    if (c.left === 1 && !c.f.presale?.final && (c.player || c === finalR)) {
+      const us = c.us();
+      if (us < 3e6) continue;
+      const value = us * (c.big ? rand(0.25, 0.35) : rand(0.15, 0.25));
+      c.f.presale = { ...(c.f.presale || {}), final: value };
+      const best = st.presaleBest && st.presaleBest.year === st.ano ? st.presaleBest : null;
+      const top = !best || value > best.value;
+      if (top) st.presaleBest = { year: st.ano, value, titulo: c.titulo, studio: c.studio };
+      const mood = us >= 80e6 ? "Sessões de quinta esgotadas e redes ampliando salas" : us >= 30e6 ? "Procura firme nas bilheterias online" : "Venda antecipada discreta, típica de estreia menor";
+      pushNews(st, {
+        id: `presale-${c.id}`, cat: "estreias", studio: c.studio, filmId: c.id, tone: "up",
+        weight: (c.player ? 3 : 2) + (top && best ? 2 : 0),
+        headline: top && best ? `"${c.titulo}" tem a maior pré-venda do ano: ${fmt(value)} em ingressos`
+          : c.big ? `Pré-venda de "${c.titulo}" chega a ${fmt(value)} a uma semana da estreia` : `Abre a pré-venda de "${c.titulo}": ${fmt(value)} a uma semana da estreia`,
+        body: `${mood}: os ingressos antecipados indicam uma estreia na casa de ${fmt(us * 0.9)} a ${fmt(us * 1.1)} nos EUA.`
+          + (top && best ? ` A marca supera "${best.titulo}" (${best.studio}), que tinha ${fmt(best.value)}.` : ""),
+      });
+    }
   }
 }
 
@@ -1657,7 +1690,7 @@ function processReleases(st: GameState) {
       }
     } else if (r.stage === "bluray") {
       r.weekInStage++;
-      const pay = (r.blurayRevenue * 0.6) / r.blurayWeeksTotal;
+      const pay = (r.blurayRevenue * 0.8) / r.blurayWeeksTotal;
       st.money += pay;
       r.studioRevenueTotal += pay;
       if (r.weekInStage >= r.blurayWeeksTotal) {

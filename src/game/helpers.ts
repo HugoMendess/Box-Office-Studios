@@ -250,7 +250,7 @@ export function calculateFilmBudgetFromParts(p: {
 }
 
 export function grossRevenueFormula(us: number, intl: number, vod: number, bluray: number, streaming: number) {
-  return us * 0.6 + intl * 0.5 + vod * 0.65 + bluray * 0.8 + streaming * 0.85;
+  return us * 0.6 + intl * 0.5 + vod * 0.7 + bluray * 0.8 + streaming * 1;
 }
 
 export function realisticTheatricalCeiling(production: number, tier: "indie" | "medio" | "block") {
