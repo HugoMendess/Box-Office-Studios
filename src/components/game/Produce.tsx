@@ -255,97 +255,108 @@ function playerFranchises(st: GameState, currentId?: string): FranchiseCard[] {
   return [...map.values()].sort((x, y) => y.gross - x.gross || y.films - x.films);
 }
 
-/** Escolha da franquia em cartões: original, uma das suas franquias ou uma nova. */
+/** Escolha da franquia: abas simples e uma lista compacta (com busca) só do modo escolhido. */
 function FranchisePicker({ st, p, dispatch }: { st: GameState; p: Production; dispatch: Dispatch<GameAction> }) {
   const list = playerFranchises(st, p.id);
   const set = (value: string) => dispatch({ type: "SET_PROD_FRANCHISE", value });
   const isNew = p.franchise === "Nova franquia";
   const isNone = !p.franchise || p.franchise === "Sem franquia";
-  const [allOriginals, setAllOriginals] = useState(false);
   // Filmes seus lançados como história original, que podem ganhar sequência.
   const originals = ([...st.history, ...st.activeReleases] as any[])
     .filter((f) => !f.franchise || f.franchise === "Sem franquia")
     .filter((f, i, arr) => arr.findIndex((x) => x.id === f.id) === i)
     .sort((a, b) => Number(b.theatricalGlobal || b.theatrical || 0) - Number(a.theatricalGlobal || a.theatrical || 0));
-  // O original escolhido sempre aparece, mesmo fora dos 6 primeiros.
-  const shownOriginals = allOriginals ? originals : [
-    ...originals.slice(0, 6),
-    ...originals.slice(6).filter((f) => f.id === p.sequelOfId),
+  type Mode = "none" | "fr" | "new" | "orig" | "team";
+  const [mode, setMode] = useState<Mode>(p.crossover?.length ? "team" : "none");
+  const derived: Mode = isNew ? ((p.crossover?.length || mode === "team") ? "team" : "new") : p.sequelOfId ? "orig" : isNone ? "none" : "fr";
+  const [q, setQ] = useState("");
+  const shown: Mode = derived !== "none" ? derived : mode;
+  const pick = (m: Mode) => {
+    setMode(m); setQ("");
+    if (m === "none") set("Sem franquia");
+    else if (m === "new") { if (p.crossover?.length) dispatch({ type: "SET_PROD_CROSSOVER", names: [] }); set("Nova franquia"); }
+    else if (m === "team") dispatch({ type: "SET_PROD_CROSSOVER", names: [] });
+    else if (derived !== "none" && derived !== m) set("Sem franquia");
+  };
+  const qn = q.trim().toLowerCase();
+  const frList = list.filter((f) => !qn || f.name.toLowerCase().includes(qn) || f.lastTitle.toLowerCase().includes(qn));
+  const origList = originals.filter((f) => !qn || filmTitle(f).toLowerCase().includes(qn));
+  const tabs: [Mode, string, string, number | null][] = [
+    ["none", "🎬", "Original", null],
+    ["fr", "🧩", "Sequência", list.length],
+    ["new", "＋", "Nova", null],
+    ["orig", "↪", "Continuar", originals.length],
+    ["team", "🤝", "Reunião", list.length >= 2 ? list.length : 0],
   ];
+  const team = p.crossover || [];
+  const toggleTeam = (name: string) => dispatch({ type: "SET_PROD_CROSSOVER", names: team.includes(name) ? team.filter((n) => n !== name) : [...team, name].slice(0, 6) });
+  const selected = shown === "fr" ? list.find((f) => f.name === p.franchise) : null;
   return (
-    <div className="frp">
-      <div className="frp-head">
-        <label>Franquia</label>
-        <small>{list.length ? `${list.length} ${list.length === 1 ? "franquia sua" : "franquias suas"}` : "Você ainda não tem franquias"}</small>
+    <div className="frp frp2">
+      <div className="frp-head"><label>Franquia</label><small>{selected ? `Capítulo ${selected.films + selected.inProgress + 1} de "${selected.name}"` : shown === "orig" && p.sequelOfId ? `Capítulo 2 de "${p.franchise}"` : ""}</small></div>
+      <div className="frp-tabs" role="tablist">
+        {tabs.map(([m, ico, label, n]) => (
+          <button key={m} type="button" role="tab" aria-selected={shown === m} className={shown === m ? "on" : ""} disabled={n === 0} onClick={() => pick(m)}>
+            <span>{ico}</span><b>{label}</b>{n ? <em>{n}</em> : null}
+          </button>
+        ))}
       </div>
-      <div className="frp-grid" role="radiogroup" aria-label="Franquia do filme">
-        <button type="button" role="radio" aria-checked={isNone} className={"frp-card" + (isNone ? " on" : "")} onClick={() => set("Sem franquia")}>
-          <span className="frp-ico">🎬</span>
-          <span className="frp-txt"><b>Filme original</b><small>História nova, sem ligação com outros filmes.</small></span>
-        </button>
-        {list.map((f) => {
-          const on = p.franchise === f.name;
-          const g = f.genreId ? genreById(f.genreId) : null;
-          return (
-            <button key={f.name} type="button" role="radio" aria-checked={on} className={"frp-card" + (on ? " on" : "")} onClick={() => set(f.name)}>
-              <span className="frp-ico">{g?.icone || "🧩"}</span>
-              <span className="frp-txt">
-                <b>{f.name}</b>
-                <small>{f.lastTitle ? `Último: ${f.lastTitle}` : "Primeiro filme em produção"}</small>
-                <span className="frp-meta">
-                  {f.films > 0 && <i>{`${f.films} ${f.films === 1 ? "filme" : "filmes"}`}</i>}
-                  {f.gross > 0 && <i>{fmt(f.gross)}</i>}
-                  {f.inProgress > 0 && <i className="busy">{`${f.inProgress} em produção`}</i>}
-                  <i className="next">{`Cap. ${f.films + f.inProgress + 1}`}</i>
-                </span>
-              </span>
-            </button>
-          );
-        })}
-        <div className={"frp-card frp-new" + (isNew ? " on" : "")} role="radio" aria-checked={isNew} tabIndex={0}
-          onClick={() => { if (!isNew) set("Nova franquia"); }}
-          onKeyDown={(e) => { if (!isNew && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); set("Nova franquia"); } }}>
-          <span className="frp-ico">＋</span>
-          <span className="frp-txt">
-            <b>Criar nova franquia</b>
-            {isNew
-              ? <input type="text" autoFocus value={p.customFranchise || ""} onChange={(e) => dispatch({ type: "SET_PROD_CUSTOM_FRANCHISE", value: e.target.value })} placeholder="Nome da franquia" onClick={(e) => e.stopPropagation()} />
-              : <small>Este filme abre uma série com sequências.</small>}
-          </span>
+      {shown === "none" && <p className="frp-note">História nova, sem ligação com outros filmes. Se fizer sucesso, pode virar franquia depois.</p>}
+      {shown === "new" && (
+        <div className="frp-newbox">
+          <input type="text" autoFocus value={p.customFranchise || ""} onChange={(e) => dispatch({ type: "SET_PROD_CUSTOM_FRANCHISE", value: e.target.value })} placeholder="Nome da nova franquia" />
+          <small>Este filme abre a série como capítulo 1.</small>
         </div>
-      </div>
-      {originals.length > 0 && (
-        <>
-          <div className="frp-head frp-sub">
-            <label>Continuar um filme original</label>
-            <small>O primeiro filme vira o capítulo 1 de uma nova franquia</small>
-          </div>
-          <div className="frp-grid">
-            {shownOriginals.map((f) => {
-              const on = p.sequelOfId === f.id;
+      )}
+      {shown === "team" && (
+        <div className="frp-newbox">
+          <input type="text" value={p.customFranchise || ""} onChange={(e) => dispatch({ type: "SET_PROD_CUSTOM_FRANCHISE", value: e.target.value })} placeholder="Nome do evento (ex.: Liga Suprema)" />
+          <small>{team.length >= 2 ? `🤝 ${team.length} franquias reunidas: o público de todas soma na expectativa. Campanha à altura do evento faz a estreia explodir.` : "Escolha de 2 a 6 franquias suas para reunir num filme-evento."}</small>
+          <div className="frp-list" role="group">
+            {list.map((f) => {
+              const on = team.includes(f.name);
               const g = f.genreId ? genreById(f.genreId) : null;
-              const name = on ? p.franchise : franchiseNameForSource(st, f);
               return (
-                <button key={f.id} type="button" role="radio" aria-checked={on} className={"frp-card" + (on ? " on" : "")} onClick={() => dispatch({ type: "SET_PROD_SEQUEL_OF", id: f.id })}>
-                  <span className="frp-ico">{g?.icone || "🎬"}</span>
-                  <span className="frp-txt">
-                    <b>{filmTitle(f)}</b>
-                    <small>{`Vira a franquia "${name}"`}</small>
-                    <span className="frp-meta">
-                      {Number(f.theatricalGlobal || f.theatrical || 0) > 0 && <i>{fmt(Number(f.theatricalGlobal || f.theatrical || 0))}</i>}
-                      {f.cinemaScore && <i>{`${CROWD_NAME} ${f.cinemaScore}`}</i>}
-                      <i className="next">Cap. 2</i>
-                    </span>
-                  </span>
+                <button key={f.name} type="button" aria-pressed={on} className={"frp-row" + (on ? " on" : "")} onClick={() => toggleTeam(f.name)}>
+                  <span className="frp-ico">{on ? "✓" : g?.icone || "🧩"}</span>
+                  <span className="frp-txt"><b>{f.name}</b><small>{[`${f.films} ${f.films === 1 ? "filme" : "filmes"}`, f.gross > 0 ? fmt(f.gross) : ""].filter(Boolean).join(" · ")}</small></span>
                 </button>
               );
             })}
           </div>
-          {originals.length > 6 && (
-            <button type="button" className="ghost frp-more" onClick={() => setAllOriginals(!allOriginals)}>
-              {allOriginals ? "Mostrar menos" : `Ver todos os filmes originais (${originals.length})`}
-            </button>
+        </div>
+      )}
+      {(shown === "fr" || shown === "orig") && (
+        <>
+          {(shown === "fr" ? list.length : originals.length) > 5 && (
+            <input className="frp-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={shown === "fr" ? "Buscar franquia…" : "Buscar filme…"} />
           )}
+          <div className="frp-list" role="radiogroup">
+            {shown === "fr" && frList.map((f) => {
+              const on = p.franchise === f.name;
+              const g = f.genreId ? genreById(f.genreId) : null;
+              return (
+                <button key={f.name} type="button" role="radio" aria-checked={on} className={"frp-row" + (on ? " on" : "")} onClick={() => set(f.name)}>
+                  <span className="frp-ico">{g?.icone || "🧩"}</span>
+                  <span className="frp-txt"><b>{f.name}</b><small>{[`${f.films} ${f.films === 1 ? "filme" : "filmes"}`, f.gross > 0 ? fmt(f.gross) : "", f.inProgress ? `${f.inProgress} em produção` : ""].filter(Boolean).join(" · ")}</small></span>
+                  <em className="frp-cap">{`Cap. ${f.films + f.inProgress + 1}`}</em>
+                </button>
+              );
+            })}
+            {shown === "orig" && origList.map((f) => {
+              const on = p.sequelOfId === f.id;
+              const g = f.genreId ? genreById(f.genreId) : null;
+              const gross = Number(f.theatricalGlobal || f.theatrical || 0);
+              return (
+                <button key={f.id} type="button" role="radio" aria-checked={on} className={"frp-row" + (on ? " on" : "")} onClick={() => dispatch({ type: "SET_PROD_SEQUEL_OF", id: f.id })}>
+                  <span className="frp-ico">{g?.icone || "🎬"}</span>
+                  <span className="frp-txt"><b>{filmTitle(f)}</b><small>{[gross > 0 ? fmt(gross) : "", f.cinemaScore ? `${CROWD_NAME} ${f.cinemaScore}` : "", on ? `vira "${p.franchise}"` : ""].filter(Boolean).join(" · ")}</small></span>
+                  <em className="frp-cap">Cap. 2</em>
+                </button>
+              );
+            })}
+            {(shown === "fr" ? frList : origList).length === 0 && <p className="frp-note">Nada encontrado.</p>}
+          </div>
         </>
       )}
     </div>

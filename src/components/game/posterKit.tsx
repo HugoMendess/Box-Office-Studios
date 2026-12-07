@@ -192,3 +192,100 @@ export function motifArt(m: Motif, cx: number, cy: number, s: number, fill: stri
 
 /** Perfil de cabeça (de lado, olhando para a direita) para a dupla exposição. */
 export const HEAD_PROFILE = "M52 300 L54 252 C34 238 26 206 38 180 C22 150 30 96 66 70 C98 46 150 52 168 90 C178 112 172 128 174 140 L186 162 C188 167 183 169 178 169 L178 180 C181 184 177 187 174 189 C178 193 176 199 171 201 C174 214 162 222 142 218 L140 252 C154 262 166 276 172 300 Z";
+
+/* ------------------------- elenco em meio-corpo ------------------------- */
+
+export type BustOpts = {
+  skin: string; hair: string; style: 0 | 1 | 2 | 3 | 4; shirt: string; jacket?: string;
+  expr: 0 | 1 | 2 | 3; gesture: 0 | 1 | 2 | 3 | 4; beard?: boolean; look?: number; hat?: string;
+};
+
+function shade(c: string, t: number) {
+  const n = parseInt(c.slice(1), 16);
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(t < 0 ? v * (1 + t) : v + (255 - v) * t)));
+  return "#" + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => ch(v).toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Personagem de comédia em meio-corpo, estilo "recorte" de pôster: proporções
+ * reais, rosto expressivo, roupa com gola/paletó, mãos e sombra de recorte.
+ * Coordenadas locais: base do recorte em y = 0, topo da cabeça em ~ y = -146.
+ */
+export function bustArt(o: BustOpts, x: number, base: number, s: number, flip: boolean, k: string): ReactNode {
+  const skinD = shade(o.skin, -0.18), shirtD = shade(o.shirt, -0.2);
+  const jack = o.jacket, jackD = jack ? shade(jack, -0.22) : "";
+  const hairD = shade(o.hair, -0.25);
+  const hx = 0, hy = -118;
+  const arm = (d: string, col: string, w = 15) => <path d={d} stroke={col} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill="none" />;
+  const hand = (cx: number, cy: number, r = 7.5) => <g><circle cx={cx} cy={cy} r={r} fill={o.skin} /><circle cx={cx + 1.5} cy={cy + 1.5} r={r * 0.6} fill={skinD} opacity={0.25} /></g>;
+  const sleeve = jack || o.shirt;
+  const sleeveD = jack ? jackD : shirtD;
+  const body = (
+    <g>
+      {/* cabelo comprido fica atrás da cabeça */}
+      {o.style === 2 && <path d={`M${hx - 22} ${hy - 6} Q${hx - 26} ${hy + 30} ${hx - 28} ${hy + 40} L${hx + 28} ${hy + 40} Q${hx + 26} ${hy + 30} ${hx + 22} ${hy - 6} Z`} fill={o.hair} transform="translate(0 -100) scale(1.2) translate(0 100)" />}
+      {/* tronco */}
+      <path d="M-34 -82 Q-46 -78 -47 -54 L-49 0 L49 0 L47 -54 Q46 -78 34 -82 Q18 -88 0 -88 Q-18 -88 -34 -82Z" fill={o.shirt} />
+      <path d="M18 -86 Q38 -82 45 -66 L49 0 L26 0 Z" fill={shirtD} opacity={0.35} />
+      {/* gola em V e pescoço */}
+      <rect x={-8} y={-100} width={16} height={18} rx={4} fill={skinD} />
+      <path d="M-11 -86 L0 -66 L11 -86 Z" fill={skinD} />
+      {jack && <g>
+        <path d="M-34 -82 Q-46 -78 -47 -54 L-49 0 L-11 0 L-13 -40 L-12 -86 Q-24 -86 -34 -82Z" fill={jack} />
+        <path d="M34 -82 Q46 -78 47 -54 L49 0 L11 0 L13 -40 L12 -86 Q24 -86 34 -82Z" fill={jackD} />
+        <path d="M-12 -86 L-22 -62 L-13 -54 L-6 -70 Z" fill={shade(jack, 0.12)} />
+        <path d="M12 -86 L22 -62 L13 -54 L6 -70 Z" fill={jackD} />
+      </g>}
+      {/* braços por gesto */}
+      {o.gesture === 0 && <g>{/* braços cruzados */}
+        {arm("M-41 -72 Q-50 -42 -26 -36 L24 -42", sleeve, 14)}{arm("M41 -72 Q50 -48 26 -48 L-22 -52", sleeveD, 14)}{hand(26, -43, 7)}{hand(-24, -52, 7)}
+      </g>}
+      {(o.gesture === 1 || o.gesture === 4) && <g>{/* mãos na cintura */}
+        {arm("M-41 -72 Q-64 -46 -44 -18", sleeve, 14)}{arm("M41 -72 Q64 -46 44 -18", sleeveD, 14)}{hand(-42, -16, 7)}{hand(42, -16, 7)}
+      </g>}
+      {o.gesture === 2 && <g>{/* dar de ombros, palmas para cima */}
+        {arm("M-41 -72 Q-62 -60 -66 -82", sleeve, 14)}{arm("M41 -72 Q62 -60 66 -82", sleeveD, 14)}
+        <ellipse cx={-67} cy={-88} rx={9} ry={5} fill={o.skin} /><ellipse cx={67} cy={-88} rx={9} ry={5} fill={o.skin} />
+      </g>}
+      {o.gesture === 3 && <g>{/* apontando para o lado */}
+        {arm("M-41 -72 Q-50 -40 -44 -6", sleeve, 14)}{arm("M41 -72 Q66 -70 82 -80", sleeveD, 14)}
+        <g><circle cx={84} cy={-81} r={6.5} fill={o.skin} /><rect x={86} y={-85} width={14} height={4.5} rx={2.2} fill={o.skin} /></g>
+      </g>}
+      <g transform="translate(0 -100) scale(1.2) translate(0 100)">
+      {/* cabeça */}
+      <ellipse cx={hx - 19} cy={hy + 4} rx={4.5} ry={6.5} fill={skinD} />
+      <ellipse cx={hx + 19} cy={hy + 4} rx={4.5} ry={6.5} fill={skinD} />
+      <ellipse cx={hx} cy={hy} rx={19} ry={23} fill={o.skin} />
+      <path d={`M${hx + 6} ${hy - 22} Q${hx + 22} ${hy - 8} ${hx + 17} ${hy + 12} Q${hx + 10} ${hy + 24} ${hx} ${hy + 23} Q${hx + 14} ${hy + 10} ${hx + 6} ${hy - 22}Z`} fill={skinD} opacity={0.35} />
+      {o.beard && <path d={`M${hx - 17} ${hy + 4} Q${hx - 14} ${hy + 26} ${hx} ${hy + 27} Q${hx + 14} ${hy + 26} ${hx + 17} ${hy + 4} Q${hx + 10} ${hy + 14} ${hx} ${hy + 13} Q${hx - 10} ${hy + 14} ${hx - 17} ${hy + 4}Z`} fill={o.hair} />}
+      {/* cabelo */}
+      {o.style === 0 && <path d={`M${hx - 19} ${hy - 2} Q${hx - 22} ${hy - 26} ${hx} ${hy - 26} Q${hx + 22} ${hy - 26} ${hx + 19} ${hy - 2} Q${hx + 14} ${hy - 16} ${hx} ${hy - 17} Q${hx - 12} ${hy - 16} ${hx - 19} ${hy - 2}Z`} fill={o.hair} />}
+      {o.style === 1 && <g fill={o.hair}>{[-16, -8, 0, 8, 16, -12, 12, -4, 4].map((dx, i) => <circle key={i} cx={hx + dx} cy={hy - 18 - (i > 4 ? 6 : 0) + Math.abs(dx) * 0.3} r={8} />)}</g>}
+      {o.style === 2 && <path d={`M${hx - 20} ${hy + 6} Q${hx - 24} ${hy - 28} ${hx + 2} ${hy - 26} Q${hx + 24} ${hy - 24} ${hx + 20} ${hy + 6} Q${hx + 16} ${hy - 10} ${hx + 4} ${hy - 16} Q${hx - 8} ${hy - 8} ${hx - 20} ${hy + 6}Z`} fill={o.hair} />}
+      {o.style === 3 && <g fill={o.hair}><circle cx={hx} cy={hy - 30} r={9} /><path d={`M${hx - 19} ${hy - 2} Q${hx - 21} ${hy - 25} ${hx} ${hy - 24} Q${hx + 21} ${hy - 25} ${hx + 19} ${hy - 2} Q${hx} ${hy - 14} ${hx - 19} ${hy - 2}Z`} /></g>}
+      {o.style === 4 && <path d={`M${hx - 18} ${hy - 4} Q${hx - 16} ${hy - 16} ${hx - 10} ${hy - 18} L${hx - 12} ${hy - 8} Z M${hx + 18} ${hy - 4} Q${hx + 16} ${hy - 16} ${hx + 10} ${hy - 18} L${hx + 12} ${hy - 8} Z`} fill={hairD} />}
+      {o.hat && <g><ellipse cx={hx} cy={hy - 16} rx={27} ry={5} fill={o.hat} /><path d={`M${hx - 16} ${hy - 16} Q${hx - 16} ${hy - 38} ${hx} ${hy - 38} Q${hx + 16} ${hy - 38} ${hx + 16} ${hy - 16}Z`} fill={o.hat} /></g>}
+      {/* rosto */}
+      <g transform={`translate(${o.look || 0} 0)`}>
+        <path d={o.expr === 3 ? `M${hx - 13} ${hy - 11} L${hx - 4} ${hy - 9} M${hx + 4} ${hy - 9} L${hx + 13} ${hy - 11}` : `M${hx - 13} ${hy - 9 - (o.expr === 2 ? 4 : 0)} Q${hx - 8} ${hy - 13 - (o.expr === 2 ? 4 : 0)} ${hx - 3} ${hy - 10 - (o.expr === 2 ? 3 : 0)} M${hx + 3} ${hy - 10 - (o.expr === 1 ? 4 : 0)} Q${hx + 8} ${hy - 14 - (o.expr === 1 ? 4 : 0)} ${hx + 13} ${hy - 9 - (o.expr === 1 ? 3 : 0)}`} stroke={hairD} strokeWidth={2.4} strokeLinecap="round" fill="none" />
+        <ellipse cx={hx - 7.5} cy={hy - 2} rx={o.expr === 2 ? 4.2 : 3.6} ry={o.expr === 2 ? 4.6 : 3.2} fill="#ffffff" />
+        <ellipse cx={hx + 7.5} cy={hy - 2} rx={o.expr === 2 ? 4.2 : 3.6} ry={o.expr === 2 ? 4.6 : 3.2} fill="#ffffff" />
+        <circle cx={hx - 7} cy={hy - 1.6} r={2} fill="#2a1a12" /><circle cx={hx + 8} cy={hy - 1.6} r={2} fill="#2a1a12" />
+        <path d={`M${hx + 1} ${hy + 1} Q${hx + 4} ${hy + 8} ${hx} ${hy + 9}`} stroke={skinD} strokeWidth={1.8} fill="none" strokeLinecap="round" />
+        {o.expr === 0 && <path d={`M${hx - 9} ${hy + 12} Q${hx} ${hy + 22} ${hx + 9} ${hy + 12} Z`} fill="#5a1a1a" />}
+        {o.expr === 0 && <path d={`M${hx - 8} ${hy + 12.4} Q${hx} ${hy + 15} ${hx + 8} ${hy + 12.4} L${hx + 7} ${hy + 14} Q${hx} ${hy + 16} ${hx - 7} ${hy + 14} Z`} fill="#ffffff" />}
+        {o.expr === 1 && <path d={`M${hx - 7} ${hy + 14} Q${hx + 2} ${hy + 18} ${hx + 9} ${hy + 11}`} stroke="#5a1a1a" strokeWidth={2.4} fill="none" strokeLinecap="round" />}
+        {o.expr === 2 && <ellipse cx={hx} cy={hy + 15} rx={4.2} ry={5.5} fill="#5a1a1a" />}
+        {o.expr === 3 && <path d={`M${hx - 8} ${hy + 15} Q${hx} ${hy + 12} ${hx + 8} ${hy + 15}`} stroke="#5a1a1a" strokeWidth={2.4} fill="none" strokeLinecap="round" />}
+        <ellipse cx={hx - 12} cy={hy + 7} rx={4} ry={2.4} fill="#ff6b6b" opacity={0.18} /><ellipse cx={hx + 12} cy={hy + 7} rx={4} ry={2.4} fill="#ff6b6b" opacity={0.18} />
+      </g>
+      </g>
+    </g>
+  );
+  return (
+    <g key={k} transform={`translate(${x} ${base}) scale(${flip ? -s : s} ${s})`}>
+      <g transform="translate(3.5 4)" opacity={0.13}>{body}</g>
+      {body}
+    </g>
+  );
+}

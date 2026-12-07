@@ -31,7 +31,7 @@
   .gs-mobile-item { display: flex !important; }
   .gs-fab {
     display: flex !important; position: fixed; z-index: 72;
-    right: max(14px, env(safe-area-inset-right)); bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    right: max(14px, env(safe-area-inset-right)); bottom: calc(76px + var(--sab));
     width: 62px; height: 62px; border-radius: 20px; border: 0;
     flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     color: #1c1405; background: linear-gradient(180deg, #f6d99c, var(--gold) 50%, #c99a48);
@@ -47,7 +47,7 @@
 /* ---------- Celulares em retrato ---------- */
 @media (max-width: 640px) {
   /* Cabeçalho em uma linha só, rolando com a página (libera a tela). */
-  .gs-hud { position: relative !important; flex-wrap: nowrap !important; gap: 6px !important; padding-top: max(8px, env(safe-area-inset-top)) !important; padding-bottom: 8px !important; }
+  .gs-hud { position: relative !important; flex-wrap: nowrap !important; gap: 6px !important; padding-top: max(8px, var(--sat)) !important; padding-bottom: 8px !important; }
   .gs-hud-stats { flex: 1 1 auto; min-width: 0; gap: 6px; overflow: visible; }
   .gs-stat { padding: 5px 9px !important; border-radius: 12px !important; }
   .gs-stat-label { font-size: .5rem !important; letter-spacing: .1em !important; }
@@ -123,7 +123,7 @@
   .gs-play small { display: none; }
   .gs-cal, .gs-skip { height: 42px !important; min-width: 42px !important; }
   .gs-ticker { display: none !important; }
-  .gs-tabbar { padding: 3px 8px calc(3px + env(safe-area-inset-bottom, 0px)) !important; }
+  .gs-tabbar { padding: 3px 8px calc(3px + var(--sab)) !important; }
   .gs-tabbar button { flex-direction: row !important; gap: 6px !important; min-height: 40px !important; padding: 4px !important; }
   .gs-fab { display: none !important; }
   .gs-content { padding-bottom: 80px !important; }
@@ -156,17 +156,17 @@
     box-shadow: 0 12px 24px -10px rgba(233,195,124,.8), 0 0 0 4px var(--bg), inset 0 1px 0 rgba(255,255,255,.6); transition: transform .12s; }
   .gs-tab-play:active .gs-tab-play-btn { transform: scale(.92); }
   .gs-tabbar button.gs-tab-play span:last-child { font-weight: 900; }
-  .gs-content { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
+  .gs-content { padding-bottom: calc(96px + var(--sab)) !important; }
 
   .trk-toast { top: auto !important; right: 10px !important; left: 10px !important; width: auto !important; z-index: 75 !important;
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; padding: 10px 12px !important; grid-template-columns: 34px minmax(0, 1fr) auto !important; }
+    bottom: calc(84px + var(--sab)) !important; padding: 10px 12px !important; grid-template-columns: 34px minmax(0, 1fr) auto !important; }
   .trk-toast-icon { width: 34px !important; height: 34px !important; }
   .trk-toast-num b { font-size: 1.05rem !important; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .gs-tab-play-btn { width: 40px; height: 40px; margin-top: 0; border-radius: 13px; }
   .gs-content { padding-bottom: 80px !important; }
-  .trk-toast { bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important; left: auto !important; width: 320px !important; }
+  .trk-toast { bottom: calc(58px + var(--sab)) !important; left: auto !important; width: 320px !important; }
 }
 
 /* =====================================================================
@@ -216,8 +216,8 @@ html[data-theme="light"] .modal-x { background: rgba(255,255,255,.9); }
 @media (max-width: 640px) {
   .modalwrap { align-items: flex-end !important; padding: 0 !important; }
   .modalcard {
-    max-height: calc(100vh - 10px) !important; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 10px) !important;
-    overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100vh - 10px) !important; max-height: calc(100dvh - var(--sat) - 10px) !important;
+    overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: calc(14px + var(--sab));
   }
   .modalcard.gs-weekend { display: flex !important; flex-direction: column; overflow: hidden !important; padding: 0 !important; }
   .gs-weekend-head { flex: none; padding: 16px 56px 12px 16px !important; }
@@ -228,7 +228,7 @@ html[data-theme="light"] .modal-x { background: rgba(255,255,255,.9); }
   .gs-weekend-sum span { font-size: .52rem !important; }
   .gs-chart { flex: 1 1 auto; min-height: 0; max-height: none !important; overflow-y: auto; padding: 6px 8px !important; overscroll-behavior: contain; }
   .gs-chart-row.head > span:nth-child(5), .gs-chart-row > span:nth-child(5) { display: none; }
-  .modalcard.gs-weekend > .launch { flex: none; margin: 8px 16px calc(12px + env(safe-area-inset-bottom, 0px)) !important; width: calc(100% - 32px) !important; }
+  .modalcard.gs-weekend > .launch { flex: none; margin: 8px 16px calc(12px + var(--sab)) !important; width: calc(100% - 32px) !important; }
 }
 
 /* ---------- Elenco: botão para reabrir as sugestões ---------- */
@@ -516,4 +516,37 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .rr-card .rr-body { display: contents; }
   .rr-card .rr-body > * { grid-column: 1 / -1; }
   .rr-card .rr-body > .rr-head { grid-column: 2; grid-row: 1; align-self: center; }
+}
+
+/* ===== Tela inicial: sempre cabe na tela, sem rolagem ===== */
+:root {
+  --sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+}
+.mm.mm-mobile {
+  height: 100vh; height: 100dvh; min-height: 0 !important; box-sizing: border-box; overflow-y: auto; overscroll-behavior: none;
+  padding-top: calc(var(--sat) + clamp(10px, 2.6vh, 22px)) !important; padding-bottom: calc(var(--sab) + clamp(8px, 2vh, 18px)) !important;
+}
+.mm-v3 .mm-m-top .menu-title { font-size: clamp(1.7rem, min(11vw, 6vh), 2.8rem) !important; }
+.mm-v3 .mm-m-top .menu-marquee { padding: clamp(6px, 1.4vh, 12px) 16px !important; }
+.mm-v3 .menu-subtitle { margin-top: clamp(4px, 1.2vh, 12px) !important; }
+.mm-v3-body { margin-top: clamp(10px, 2.8vh, 28px) !important; gap: clamp(8px, 1.5vh, 12px) !important; }
+.mm-v3-main { gap: clamp(8px, 1.4vh, 12px) !important; }
+.mm-v3 .menu-credits { padding-top: clamp(6px, 1.4vh, 12px) !important; }
+@media (max-height: 760px) {
+  .mm-v3-btn { min-height: 56px !important; } .mm-v3-btn.primary { min-height: 64px !important; }
+  .mm-v3-btn .i { width: 38px; height: 38px; } .mm-v3-btn.primary .i { width: 44px; height: 44px; }
+  .mm-v3-chip { min-height: 44px !important; } .mm-v3 .mm-save { padding: 9px 12px !important; }
+}
+@media (max-height: 620px) { .mm-v3 .menu-subtitle { display: none; } .mm-v3 .menu-bulbs { display: none; } }
+
+/* ===== Desempenho no celular ===== */
+@media (pointer: coarse) {
+  /* Pôsteres fora da tela não são desenhados; os visíveis ficam isolados. */
+  .gs-content .poster.has-art { content-visibility: auto; contain: layout paint style; }
+  /* Listas longas: cada cartão é isolado para o navegador repintar menos. */
+  .bo-card, .trl-row, .rel-row, .frp-row, .award-nom, .news, .rr-card { contain: layout paint style; }
+  /* Transições curtas deixam os toques mais responsivos. */
+  button, .btn, [role="button"] { transition-duration: .12s !important; }
+  * { -webkit-tap-highlight-color: transparent; }
 }

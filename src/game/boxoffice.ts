@@ -238,7 +238,7 @@ export function compressOpening(us: number, rival = false, era = 1) {
   const e = Math.max(0.5, Math.min(1, era));
   // Rivais grandes têm máquinas de distribuição maduras: compressão um pouco
   // mais branda mantém alguns blockbusters de US$ 1B+ no mercado a cada ano.
-  const [t1, s1, t2, s2] = rival ? [118e6, 0.6, 178e6, 0.35] : [112e6, 0.58, 172e6, 0.34];
+  const [t1, s1, t2, s2] = rival ? [118e6, 0.6, 178e6, 0.35] : [118e6, 0.6, 178e6, 0.35];
   const a = t1 * e, b = t2 * e, sl2 = s2 * e;
   if (us <= a) return us;
   if (us <= b) return a + (us - a) * s1;
@@ -253,8 +253,8 @@ export function compressOpening(us: number, rival = false, era = 1) {
 export const INTL_SHARE: Record<string, number> = {
   // Participação na ESTREIA. Como o internacional segura melhor (intlLegs),
   // a participação no total da carreira fica ~3–6 p.p. acima destes valores.
-  fantasia: 0.65, animacao: 0.60, aventura: 0.59, monstro: 0.60, acao: 0.57,
-  ficcao: 0.56, super: 0.55, thriller: 0.51, musical: 0.49, terror: 0.48,
+  fantasia: 0.65, animacao: 0.60, aventura: 0.59, monstro: 0.60, acao: 0.62,
+  ficcao: 0.58, super: 0.58, thriller: 0.51, musical: 0.49, terror: 0.48,
   suspense: 0.48, romance: 0.48, horror: 0.46, drama: 0.46, crime: 0.44,
   holiday: 0.41, slasher: 0.41, biografico: 0.40, comedia: 0.36,
   western: 0.34, documentario: 0.32,
@@ -265,7 +265,8 @@ export function defaultIntlLegs(genreId?: string) {
   const g = String(genreId || "");
   if (g === "fantasia") return 0.88;
   if (g === "animacao" || g === "aventura" || g === "monstro") return 0.91;
-  if (g === "acao" || g === "ficcao" || g === "super") return 0.94;
+  if (g === "acao") return 0.91;
+  if (g === "ficcao" || g === "super") return 0.93;
   return 0.97;
 }
 
@@ -393,8 +394,8 @@ export function computeOpening(opts: {
   // ficção científica e animação familiar têm maior alcance global; drama,
   // romance e documentário dependem muito mais de recepção e custo controlado.
   const genreDemand: Record<string, number> = {
-    super: 1.12, fantasia: 1.10, aventura: 1.08, animacao: 1.06,
-    ficcao: 1.05, acao: 1.04, monstro: 1.02, holiday: 1.02,
+    super: 1.14, fantasia: 1.10, aventura: 1.08, animacao: 1.06,
+    ficcao: 1.06, acao: 1.09, monstro: 1.02, holiday: 1.02,
     comedia: 1.03, musical: 0.98, terror: 1.04, horror: 1.02,
     thriller: 0.98, suspense: 0.96, crime: 0.96, slasher: 1.00,
     romance: 0.94, drama: 0.92, biografico: 0.90,

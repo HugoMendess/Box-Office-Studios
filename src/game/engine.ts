@@ -519,6 +519,14 @@ function processTrailers(st: GameState) {
       const drop = { kind: step.kind, views: +views.toFixed(1), likes, reception, boost, weeksLeft: left, year: st.ano, week: st.week };
       done.push(drop);
       f.trailers = done;
+      const log = st.trailerLog || (st.trailerLog = []);
+      log.push({ filmId: String(f.id), titulo: it.title, studio: it.studio, genre: it.genre, kind: step.kind, views: drop.views, likes, reception, year: st.ano, week: st.week, player: it.player, viral: !!f.trailerViral });
+      if (log.length > 320) {
+        // Mantém os 150 mais recentes e os 150 mais vistos.
+        const byDate = [...log].sort((a, b) => (b.year * 60 + b.week) - (a.year * 60 + a.week));
+        const keep = new Set([...byDate.slice(0, 150), ...[...log].sort((a, b) => b.views - a.views).slice(0, 150)]);
+        st.trailerLog = log.filter((e) => keep.has(e));
+      }
       const v = views >= 10 ? Math.round(views) + " milhões" : views.toFixed(1).replace(".", ",") + " milhões";
       const label = TRAILER_LABEL[step.kind];
       const notable = it.player || it.franchise || it.budget >= 150e6;
@@ -1242,7 +1250,65 @@ function franchiseOpeningNews(st: GameState, p: Production, releaseId: string, t
  * Acima do teto, só 20% do excesso passa (crescimento suave, nunca explosivo).
  * Retorna o fator a aplicar na estreia (≤ 1) e o teto usado.
  */
+/**
+ * Filme-reunião (estilo "Vingadores"/"Liga"): junta franquias do jogador.
+ * A estreia de referência soma o público das séries reunidas, e a expectativa
+ * cresce com o carinho dos fãs e com uma campanha à altura do evento.
+ */
+function crossoverAnchor(st: GameState, p: Production, openingUS: number, reviews?: { critics: number; audience: number } | null) {
+  const names = (p.crossover || []).filter((n, i, a) => n && a.indexOf(n) === i);
+  if (names.length < 2) return null;
+  const films = [...(st.history || []), ...(st.activeReleases || [])] as any[];
+  const series = names.map((n) => {
+    const fs = films.filter((f) => (f.franchise || "") === n);
+    if (!fs.length) return null;
+    const last = fs.reduce((x, y) => (Number(y.releaseYear || y.ano || 0) * 60 + Number(y.releaseWeek || 0) >= Number(x.releaseYear || x.ano || 0) * 60 + Number(x.releaseWeek || 0) ? y : x));
+    const best = Math.max(...fs.map((f) => Number(f.openingUS || f.weeklyUS?.[0] || 0)));
+    const aud = Number(last.audience || 60), crit = Number(last.critics || 60);
+    const love = clamp((aud - 70) / 25, 0, 1) * 0.6 + clamp((crit - 60) / 35, 0, 1) * 0.4;
+    const us = Number(last.theatricalUS || 0), glob = Number(last.theatricalGlobal || last.theatrical || 0);
+    return { name: n, best, love, q: (aud + crit) / 2, mkt: Number(last.marketing || 0), budget: Number(last.productionBudget || last.filmBudget || 0), intlRatio: us > 0 ? Math.max(0, glob - us) / us : 0, title: String(last.titulo || last.title || n) };
+  }).filter(Boolean) as { name: string; best: number; love: number; q: number; mkt: number; budget: number; intlRatio: number; title: string }[];
+  if (series.length < 2) return null;
+  series.sort((x, y) => y.best - x.best);
+  const top = series[0].best;
+  if (top <= 0) return null;
+  // Público somado: a maior série inteira + parte das outras (há sobreposição).
+  const ref = top + series[1].best * 0.26 + series.slice(2).reduce((s, x) => s + x.best * 0.1, 0);
+  const love = series.reduce((s, x) => s + x.love, 0) / series.length;
+  const qPrev = series.reduce((s, x) => s + x.q, 0) / series.length;
+  const qNew = reviews ? (reviews.critics + reviews.audience) / 2 : qPrev;
+  let hi = 1 + 0.32 * love + 0.04 * Math.min(4, series.length - 2);
+  { const dq = clamp((qNew - qPrev) / 100, -0.3, 0.2); hi *= 1 + dq * (dq < 0 ? 1.2 : 0.7); }
+  const mPrev = Math.max(...series.map((x) => x.mkt));
+  const mNew = Number(p.marketing || marketingTotal(p) || 0);
+  const mRef = Math.max(mPrev, ref * 0.4);
+  const mRatio = mRef > 0 ? mNew / mRef : 1;
+  hi *= Math.pow(clamp(mRatio, 0.08, 1.7), mRatio < 1 ? 0.5 : 0.35);
+  const bPrev = Math.max(...series.map((x) => x.budget));
+  const bNew = effectiveProduction(st, p);
+  if (bPrev > 0 && bNew > 0) hi *= Math.pow(clamp(bNew / bPrev, 0.4, 1.8), bNew < bPrev ? 0.35 : 0.15);
+  hi = clamp(hi, 0.4, 1.9);
+  const cap = ref * hi;
+  const floor = top * (0.5 + 0.3 * love) * Math.sqrt(clamp(mRatio, 0.1, 1));
+  let soft = openingUS > cap ? Math.min(cap * 1.08, cap + (openingUS - cap) * 0.06) : openingUS;
+  if (soft < floor) soft = floor;
+  // Evento anunciado com campanha à altura: os fãs de todas as séries comparecem.
+  if (mRatio >= 0.75 && qNew >= qPrev - 6) {
+    const target = cap * 0.95;
+    if (soft < target) soft += (target - soft) * clamp(0.5 + love * 0.35, 0, 0.85);
+  }
+  const maxIntl = Math.max(...series.map((x) => x.intlRatio));
+  return {
+    k: openingUS > 0 ? soft / openingUS : 1, cap, floor, prevOpening: top, prevTitle: `Reunião: ${series.map((x) => x.name).join(" + ")}`,
+    prevGlobal: 0, love, chapter: 1, fatigue: 1, mPrev, mNew,
+    intlRatioCap: maxIntl > 0 ? maxIntl * 1.2 : Infinity,
+  };
+}
+
 export function franchiseAnchor(st: GameState, p: Production, openingUS: number, reviews?: { critics: number; audience: number } | null) {
+  const cross = crossoverAnchor(st, p, openingUS, reviews);
+  if (cross) return cross;
   const source: any = findSequelSource(st, p.sequelOfId, franchiseName(p));
   const prevOpening = Number(source?.openingUS || source?.weeklyUS?.[0] || 0);
   if (!source || prevOpening <= 0) return { k: 1, cap: Infinity, floor: 0, prevOpening: 0, prevTitle: "", prevGlobal: 0, love: 0, chapter: 1, fatigue: 1, mPrev: 0, mNew: 0, intlRatioCap: Infinity };
@@ -1271,13 +1337,15 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   const mRef = Math.max(mPrev, prevOpening * 0.4);
   const mRatioRef = mRef > 0 ? mNew / mRef : 1;
   // Campanha menor derruba o teto; campanha maior ajuda só um pouco.
-  if (mRef > 0) hi *= Math.pow(clamp(mRatioRef, 0.08, 1.6), mRatioRef < 1 ? 0.45 : 0.2);
+  // Gêneros de evento: uma campanha maior que a do anterior eleva a expectativa.
+  const eventG = EVENT_GENRES.includes(String(p.genre));
+  if (mRef > 0) hi *= Math.pow(clamp(mRatioRef, 0.08, 1.7), mRatioRef < 1 ? 0.45 : eventG ? 0.32 : 0.2);
   // Escala do filme: sequência mais barata que o anterior não sustenta a
   // mesma demanda; mais cara ganha um teto um pouco maior.
   const bPrev = Number(source.productionBudget || source.filmBudget || 0);
   const bNew = effectiveProduction(st, p);
   if (bPrev > 0 && bNew > 0) hi *= Math.pow(clamp(bNew / bPrev, 0.4, 1.8), bNew < bPrev ? 0.3 : 0.15);
-  hi = clamp(hi, 0.3, 1.6);
+  hi = clamp(hi, 0.3, eventG ? 1.75 : 1.6);
   const cap = refOpening * hi;
   // Piso de fãs: mesmo um capítulo ruim é visto pelos fãs no 1º fim de semana
   // (desde que haja campanha). O estrago vem depois, no boca a boca.

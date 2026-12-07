@@ -274,6 +274,11 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       productions: state.productions.map((prod) => {
         if (prod.id !== idProd) return prod;
         const next = { ...prod };
+        // Trocar de opção desfaz uma sequência/reunião escolhida no seletor.
+        if (action.type === "SET_PROD_FRANCHISE" && next.stage === "setup") {
+          if (next.sequelOfId) { next.sequelOfId = undefined; next.sequel = false; }
+          if (String(action.value) !== "Nova franquia") next.crossover = undefined;
+        }
         if (action.type === "SET_PROD_CUSTOM_FRANCHISE") {
           next.franchise = "Nova franquia";
           next.customFranchise = String(action.value ?? "");
@@ -289,6 +294,22 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
             next.customFranchise = "";
           }
         }
+        return next;
+      }),
+    };
+  }
+
+  if (action.type === "SET_PROD_CROSSOVER") {
+    const idProd = state.managingProduction;
+    if (!idProd) return state;
+    const names = (Array.isArray(action.names) ? action.names : []).map(String).slice(0, 6);
+    return {
+      ...state,
+      toast: null,
+      productions: state.productions.map((prod) => {
+        if (prod.id !== idProd || prod.stage !== "setup") return prod;
+        const next = { ...prod, crossover: names.length ? names : undefined, sequelOfId: undefined, sequel: false };
+        if (next.franchise !== "Nova franquia") { next.franchise = "Nova franquia"; next.customFranchise = next.customFranchise || ""; }
         return next;
       }),
     };

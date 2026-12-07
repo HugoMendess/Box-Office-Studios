@@ -26,6 +26,7 @@ import {
   TrendingUp,
   Trophy,
   Tv,
+  Video,
   X,
 } from "lucide-react";
 import { G } from "@/game/constants";
@@ -69,6 +70,7 @@ function navGroups(st: GameState): { title: string; items: NavItem[] }[] {
       items: [
         { view: "news", label: "Notícias", icon: <Newspaper size={18} /> },
         { view: "nowplaying", label: "Em Cartaz", icon: <Ticket size={18} /> },
+        { view: "trailers", label: "Trailers", icon: <Video size={18} /> },
         { view: "boxoffice", label: "Bilheteria", icon: <ChartColumnBig size={18} /> },
         { view: "stocks", label: "Bolsa", icon: <ChartCandlestick size={18} /> },
         { view: "studios", label: "Estúdios & Leilões", icon: <Landmark size={18} /> },

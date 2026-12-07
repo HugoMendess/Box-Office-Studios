@@ -1,6 +1,6 @@
-import { useId, type ReactNode } from "react";
+import { memo, useId, type ReactNode } from "react";
 import { hashStr, seededRand } from "@/game/helpers";
-import { GENRE_MOTIF, HEAD_PROFILE, motifArt, pickTitleType, titleMotif } from "./posterKit";
+import { GENRE_MOTIF, HEAD_PROFILE, bustArt, motifArt, pickTitleType, titleMotif, type BustOpts } from "./posterKit";
 
 /* ------------------------------------------------------------------ */
 /* Pôsteres procedurais — estilo "blockbuster"                         */
@@ -40,9 +40,11 @@ const PALETTES: Record<string, Pal[]> = {
     { top: "#0d0a1f", bot: "#3b2f8a", accent: "#ffb23f", sil: "#05040d", ink: "#f2efff", glow: "#a99bff", haze: "#4a4380" },
   ],
   comedia: [
-    { top: "#ffe066", bot: "#ff9f1c", accent: "#e63946", sil: "#2b1a05", ink: "#1d1205", glow: "#fff6c2", haze: "#ffd28a" },
-    { top: "#8ee3f5", bot: "#2ec4b6", accent: "#ff3c7e", sil: "#062a2a", ink: "#08201f", glow: "#ffffff", haze: "#bff3ee" },
-    { top: "#ffa3bd", bot: "#fb6f92", accent: "#ffe66d", sil: "#3b0918", ink: "#2a0611", glow: "#fff0f5", haze: "#ffd0dc" },
+    // Comédia de verdade: fundo branco, elenco recortado e título colorido.
+    { top: "#ffffff", bot: "#f1f1f1", accent: "#e63946", sil: "#2a2a2a", ink: "#17181c", glow: "#ffffff", haze: "#e8e8e8" },
+    { top: "#ffffff", bot: "#eef3f7", accent: "#1d6fe0", sil: "#20262e", ink: "#141820", glow: "#ffffff", haze: "#e3eaf0" },
+    { top: "#fffdf6", bot: "#f6efe0", accent: "#ff7a00", sil: "#2b2116", ink: "#1b150d", glow: "#ffffff", haze: "#eee3cc" },
+    { top: "#ffffff", bot: "#f4f4f4", accent: "#00a676", sil: "#222222", ink: "#151515", glow: "#ffffff", haze: "#e6e6e6" },
   ],
   holiday: [
     { top: "#0b3d2e", bot: "#1f6b45", accent: "#e63946", sil: "#04170f", ink: "#fff8ec", glow: "#ffd166", haze: "#3f7a5e" },
@@ -178,7 +180,22 @@ function torsoPath(b: Body) {
   const wl: P2 = [sl[0] + (hl[0] - sl[0]) * 0.72 + 2, sl[1] + (hl[1] - sl[1]) * 0.72];
   const wr: P2 = [sr[0] + (hr[0] - sr[0]) * 0.72 - 2, sr[1] + (hr[1] - sr[1]) * 0.72];
   const mid: P2 = [(sl[0] + sr[0]) / 2, (sl[1] + sr[1]) / 2 - 3];
-  return `M${sl[0]} ${sl[1]} Q${mid[0]} ${mid[1]} ${sr[0]} ${sr[1]} L${wr[0]} ${wr[1]} L${hr[0] + 1} ${hr[1] + 3} L${hl[0] - 1} ${hl[1] + 3} L${wl[0]} ${wl[1]} Z`;
+  // Tronco em V: ombros arredondados, peito, cintura mais fina e quadril.
+  return `M${sl[0] - 3} ${sl[1] + 3} Q${sl[0] - 2} ${sl[1] - 3} ${sl[0] + 4} ${sl[1] - 2} Q${mid[0]} ${mid[1]} ${sr[0] - 4} ${sr[1] - 2} Q${sr[0] + 2} ${sr[1] - 3} ${sr[0] + 3} ${sr[1] + 3} C${sr[0] + 2} ${sr[1] + 14} ${wr[0] + 1} ${wr[1] - 8} ${wr[0] - 0.5} ${wr[1]} L${hr[0] + 1.5} ${hr[1] + 3} L${hl[0] - 1.5} ${hl[1] + 3} L${wl[0] + 0.5} ${wl[1]} C${wl[0] - 1} ${wl[1] - 8} ${sl[0] - 2} ${sl[1] + 14} ${sl[0] - 3} ${sl[1] + 3} Z`;
+}
+
+/** Membro afunilado (coxa→joelho, braço→cotovelo...) com juntas arredondadas. */
+function taper(a: P2, b: P2, wa: number, wb: number, fill: string, k: string): ReactNode {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  const pt = (p: P2, w: number, s: number) => `${r1(p[0] + nx * w * s / 2)} ${r1(p[1] + ny * w * s / 2)}`;
+  return (
+    <g key={k} fill={fill}>
+      <path d={`M${pt(a, wa, 1)} L${pt(b, wb, 1)} L${pt(b, wb, -1)} L${pt(a, wa, -1)} Z`} />
+      <circle cx={a[0]} cy={a[1]} r={wa / 2} />
+      <circle cx={b[0]} cy={b[1]} r={wb / 2} />
+    </g>
+  );
 }
 
 /** Segmentos dos membros: parte de cima (coxa/braço) e de baixo (canela/antebraço). */
@@ -219,16 +236,11 @@ function person(f: Figure, fill: string, rim: string | null, accent: string, pro
     return (
       <>
         {f.cape && <path d={`M${b.sh[0][0]} ${b.sh[0][1]} L${b.sh[1][0]} ${b.sh[1][1]} C${b.sh[1][0] + 12} ${b.sh[1][1] + 30} ${b.sh[1][0] + 22} ${b.sh[1][1] + 62} ${b.sh[1][0] + 16} ${-2} Q${0} ${6} ${b.sh[0][0] - 16} ${-4} C${b.sh[0][0] - 20} ${b.sh[0][1] + 50} ${b.sh[0][0] - 8} ${b.sh[0][1] + 24} ${b.sh[0][0]} ${b.sh[0][1]} Z`} fill={isRim ? color : f.cape} />}
-        <path d={limbSegs(b, "legs", 0)} stroke={pants} strokeWidth={11.5} strokeLinecap="round" fill="none" />
-        <path d={limbSegs(b, "legs", 1)} stroke={pants} strokeWidth={8} strokeLinecap="round" fill="none" />
-        {b.legs.map(([, e], i) => <ellipse key={"ft" + i} cx={e[0] + (i ? 2 : -2)} cy={e[1] - 1.5} rx={5.5} ry={2.6} fill={pants} />)}
+        {b.legs.map(([j, e], i) => <g key={"lg" + i}>{taper(b.hip[i], j, 13.5, 9.6, pants, "th")}{taper(j, e, 9.6, 6.4, pants, "sh")}<path d={`M${r1(e[0] - (i ? 2.5 : 6.5))} ${r1(e[1] + 0.5)} Q${r1(e[0] + (i ? 7 : 2))} ${r1(e[1] + 1)} ${r1(e[0] + (i ? 6.5 : 2.5))} ${r1(e[1] - 2.5)} L${r1(e[0] + (i ? 1 : -3))} ${r1(e[1] - 4)} Z`} fill={pants} /></g>)}
         <path d={torsoPath(b)} fill={shirt} />
-        <path d={limbSegs(b, "arms", 0)} stroke={shirt} strokeWidth={8.4} strokeLinecap="round" fill="none" />
-        <path d={limbSegs(b, "arms", 1)} stroke={shirt} strokeWidth={6.2} strokeLinecap="round" fill="none" />
-        <circle cx={b.arms[0][1][0]} cy={b.arms[0][1][1]} r={3.6} fill={skin} />
-        <circle cx={b.arms[1][1][0]} cy={b.arms[1][1][1]} r={3.6} fill={skin} />
-        <path d={`M${b.head[0]} ${b.head[1] + 4} L${(b.sh[0][0] + b.sh[1][0]) / 2} ${(b.sh[0][1] + b.sh[1][1]) / 2}`} stroke={skin} strokeWidth={6.5} />
-        <ellipse cx={b.head[0]} cy={b.head[1]} rx={5.9} ry={6.9} fill={skin} />
+        {b.arms.map(([j, e], i) => <g key={"ar" + i}>{taper(b.sh[i], j, 9.6, 7.2, shirt, "ua")}{taper(j, e, 7.2, 5.4, shirt, "fa")}<ellipse cx={e[0]} cy={e[1]} rx={3.4} ry={3.9} fill={skin} /></g>)}
+        <path d={`M${b.head[0] - 3.4} ${b.head[1] + 4} L${(b.sh[0][0] + b.sh[1][0]) / 2 - 5} ${(b.sh[0][1] + b.sh[1][1]) / 2 + 1} L${(b.sh[0][0] + b.sh[1][0]) / 2 + 5} ${(b.sh[0][1] + b.sh[1][1]) / 2 + 1} L${b.head[0] + 3.4} ${b.head[1] + 4} Z`} fill={skin} />
+        <path d={`M${b.head[0] - 6} ${b.head[1] - 1} Q${b.head[0] - 6.4} ${b.head[1] - 8.2} ${b.head[0]} ${b.head[1] - 8.2} Q${b.head[0] + 6.4} ${b.head[1] - 8.2} ${b.head[0] + 6} ${b.head[1] - 1} Q${b.head[0] + 5.6} ${b.head[1] + 5.4} ${b.head[0] + 1.2} ${b.head[1] + 7.6} Q${b.head[0]} ${b.head[1] + 8} ${b.head[0] - 1.2} ${b.head[1] + 7.6} Q${b.head[0] - 5.6} ${b.head[1] + 5.4} ${b.head[0] - 6} ${b.head[1] - 1} Z`} fill={skin} />
         {!f.hat && !f.mask && hair !== 0 && (
           <path fill={isRim ? color : f.skin ? hairColor : color} d={
             hair === 1 ? `M${b.head[0] - 6.8} ${b.head[1] - 1} Q${b.head[0] - 7} ${b.head[1] - 9.5} ${b.head[0]} ${b.head[1] - 9} Q${b.head[0] + 7.5} ${b.head[1] - 9} ${b.head[0] + 6.8} ${b.head[1] - 1} Q${b.head[0]} ${b.head[1] - 5} ${b.head[0] - 6.8} ${b.head[1] - 1} Z`
@@ -695,18 +707,31 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
     }
     case "comedia":
     case "holiday": {
-      art.push(shafts(100, 150, 16, Math.PI * 2, family === "holiday" ? pal.glow : "#ffffff", "burst", 0.22));
-      art.push(<circle key="spot" cx={100} cy={190} r={100} fill={pal.glow} opacity={0.35} />);
-      if (family === "holiday") art.push(embers(rng, 70, "#ffffff", "snow", [0, 300]));
+      const holiday = family === "holiday";
+      if (holiday) {
+        art.push(<circle key="spot" cx={100} cy={170} r={110} fill={pal.glow} opacity={0.18} />);
+        art.push(embers(rng, 60, "#ffffff", "snow", [0, 300]));
+      } else {
+        // Fundo branco com um leve cinza atrás do elenco (como estúdio fotográfico).
+        art.push(<ellipse key="studio" cx={100} cy={205} rx={120} ry={70} fill={pal.haze} opacity={0.55} />);
+      }
       const n = Math.max(2, Math.min(4, nCast));
-      const shirts = family === "holiday" ? [pal.accent, "#2a9d5c", "#ffffff", "#e9c46a"] : [pal.accent, "#3a86ff", "#ffbe0b", "#8338ec", "#06d6a0"];
-      const poses: Pose[] = ["cheer", "power", "stand", "fight", "walk"];
+      const shirts = holiday ? ["#c1121f", "#2a9d5c", "#f4f1de", "#1d3557"] : ["#f4a261", "#2a9d8f", "#e9c46a", "#457b9d", "#e76f51", "#8d99ae", "#ffffff"];
+      const jackets = ["#264653", "#3d405b", "#6d597a", "#1d3557", "#5e503f"];
+      const hairs = ["#2a1a10", "#4a2e1a", "#c99a5b", "#111111", "#8a4b2a", "#9a9a9a"];
       const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
+      const spread = n === 2 ? 70 : n === 3 ? 58 : 46;
       order.forEach((i) => {
         const center = Math.abs(i - (n - 1) / 2) < 0.6;
-        art.push(person({ x: 100 + (i - (n - 1) / 2) * (150 / n), base: 300 + (center ? 6 : 0), h: center ? 165 : 140, pose: i === 0 ? "cheer" : pickOf(rng, poses), flip: i > (n - 1) / 2, shirt: shirts[i % shirts.length], pants: mix(pal.sil, "#334", 0.3), skin: pickOf(rng, SKIN), face: true, hat: family === "holiday" && rng() < 0.4 }, pal.sil, null, pal.accent, pal.sil, "c" + i));
+        const opts: BustOpts = {
+          skin: pickOf(rng, SKIN), hair: pickOf(rng, hairs), style: Math.floor(rng() * 5) as BustOpts["style"],
+          shirt: shirts[(i + Math.floor(rng() * 3)) % shirts.length], jacket: rng() < 0.45 ? pickOf(rng, jackets) : undefined,
+          expr: (i === 0 ? 0 : Math.floor(rng() * 4)) as BustOpts["expr"], gesture: Math.floor(rng() * 5) as BustOpts["gesture"],
+          beard: rng() < 0.25, look: (rng() - 0.5) * 3, hat: holiday && rng() < 0.45 ? "#c1121f" : undefined,
+        };
+        art.push(bustArt(opts, 100 + (i - (n - 1) / 2) * spread, holiday ? 300 : 278, center ? 0.9 : 0.78, i > (n - 1) / 2, "b" + i));
       });
-      if (family === "holiday") art.push(<g key="tree"><polygon points="176,150 200,236 152,236" fill="#1f6b45" /><polygon points="176,140 180,148 172,148" fill={pal.glow} /></g>);
+      if (holiday) art.push(<g key="tree"><polygon points="180,120 204,206 156,206" fill="#1f6b45" /><polygon points="180,110 184,118 176,118" fill={pal.glow} /></g>);
       break;
     }
     case "animacao": {
@@ -756,13 +781,13 @@ function wrap(title: string, maxChars: number) {
 }
 
 /** Ajusta tamanho da fonte para o título caber em até 3 linhas. */
-function fitTitle(title: string, widthFactor: number, maxFs = 36) {
-  for (let fs = maxFs; fs >= 13; fs -= 1) {
-    const maxChars = Math.max(4, Math.floor(180 / (fs * widthFactor)));
+function fitTitle(title: string, widthFactor: number, maxFs = 36, maxW = 180) {
+  for (let fs = maxFs; fs >= 11; fs -= 1) {
+    const maxChars = Math.max(4, Math.floor(maxW / (fs * widthFactor)));
     const lines = wrap(title, maxChars);
     if (lines.length <= 3 && lines.every((l) => l.length <= maxChars)) return { fs, lines };
   }
-  return { fs: 13, lines: wrap(title, 22).slice(0, 4) };
+  return { fs: 11, lines: wrap(title, 26).slice(0, 4) };
 }
 
 const TITLE_STYLE: Record<string, "epic" | "serif" | "block" | "wide"> = {
@@ -779,7 +804,7 @@ const TITLE_LAYOUT: Record<string, number> = {
 
 /* ------------------------------ pôster ------------------------------ */
 
-export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?: "full" | "title" | "art" }) {
+function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "full" | "title" | "art" }) {
   const rawId = useId();
   const uid = "pa" + rawId.replace(/[^a-zA-Z0-9]/g, "");
   const genreId = info.genreId || "drama";
@@ -805,8 +830,8 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
   const mainT = colon > 0 && colon < title.length - 3 ? title.slice(0, colon) : title;
   const subT = mainT !== title ? title.slice(colon + 2) : "";
   const disp = (s: string) => (tt.upper ? s.toUpperCase() : s);
-  const { fs, lines } = fitTitle(disp(mainT), cw, subT ? Math.min(tt.maxFs, 42) : tt.maxFs);
-  const subFs = subT ? Math.max(7.5, Math.min(12, fs * 0.36)) : 0;
+  const { fs, lines } = fitTitle(disp(mainT), cw, Math.round((subT ? Math.min(tt.maxFs, 42) : tt.maxFs) * 0.66), 156);
+  const subFs = subT ? Math.max(7, Math.min(11, fs * 0.42)) : 0;
   const subLines = subT ? fitTitle(subT.toUpperCase(), 0.68, subFs).lines.slice(0, 2) : [];
   const subFsFit = subT ? fitTitle(subT.toUpperCase(), 0.68, subFs).fs : 0;
   const scaleY = tt.sy;
@@ -840,8 +865,8 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
     gold: [`url(#${uid}-gold)`, "#3a2604", 0.05],
     blood: [`url(#${uid}-blood)`, "#1a0000", 0.035],
     neon: ["#fffaf2", pal.glow, 0.07],
-    comic: [mix(pal.accent, "#ffe14d", 0.45), "#111111", 0.14],
-    bubble: ["#ffffff", mix(pal.accent, "#000000", 0.35), 0.17],
+    comic: [lightBg ? pal.accent : mix(pal.accent, "#ffe14d", 0.45), "#111111", lightBg ? 0.08 : 0.14],
+    bubble: lightBg ? [pal.accent, mix(pal.accent, "#000000", 0.45), 0.07] : ["#ffffff", mix(pal.accent, "#000000", 0.35), 0.17],
     script: [pal.ink, "none", 0],
     ink: [pal.ink, inkStroke, 0.035],
     type: [pal.ink, inkStroke, 0.02],
@@ -964,8 +989,9 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
       ) : (
         <g>
           <rect width="200" height="300" fill={`url(#${uid}-bg)`} />
-          {kwMotif && <g opacity={0.55}>{motifArt(kwMotif, 100, layout === 0 ? 92 : 140, 0.72, pal.glow, pal.accent, pal.top, rng, "kwm")}</g>}
+          {kwMotif && !cartoon && <g opacity={0.55}>{motifArt(kwMotif, 100, layout === 0 ? 92 : 140, 0.72, pal.glow, pal.accent, pal.top, rng, "kwm")}</g>}
           {art}
+          {family === "comedia" && full && <g><rect x={0} y={246} width={200} height={8} fill="#ffffff" opacity={0.7} /><rect x={0} y={253} width={200} height={47} fill="#ffffff" /></g>}
         </g>
       )}
       {(style === "epic" || family === "noir") && <rect width="200" height="300" fill={`url(#${uid}-grade)`} style={{ mixBlendMode: "soft-light" }} />}
@@ -1038,6 +1064,12 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
     </svg>
   );
 }
+
+/** Pôsteres são SVGs pesados: só redesenha quando os dados do pôster mudam. */
+const sameInfo = (a: PosterInfo, b: PosterInfo) =>
+  a.title === b.title && a.genreId === b.genreId && a.studio === b.studio && a.director === b.director && a.rating === b.rating &&
+  a.year === b.year && a.dateLabel === b.dateLabel && (a.cast || []).join("|") === (b.cast || []).join("|");
+export const PosterArt = memo(PosterArtImpl, (p, n) => p.detail === n.detail && sameInfo(p.info, n.info));
 
 /* ---------------------------- download PNG ---------------------------- */
 

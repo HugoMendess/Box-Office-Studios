@@ -85,6 +85,8 @@ export interface Production {
   producao: number;
   sequel: boolean;
   sequelOfId?: string;
+  /** Filme-reunião: franquias do jogador reunidas num só filme. */
+  crossover?: string[];
   platform: string;
   releaseYear: number;
   releaseWeek: number;
@@ -167,6 +169,7 @@ export interface RivalUniverseState {
 }
 
 export type TrailerKind = "teaser" | "oficial" | "final" | "unico";
+export interface TrailerLogEntry { filmId: string; titulo: string; studio: string; genre: string; kind: TrailerKind; views: number; likes: number; reception: "love" | "ok" | "hate"; year: number; week: number; player: boolean; viral?: boolean }
 export interface TrailerDrop { kind: TrailerKind; views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number; year: number; week: number }
 
 export interface NewsItem {
@@ -717,6 +720,8 @@ export interface GameState {
   newsFeed?: NewsItem[];
   /** Trailer mais visto em 24h (milhões de views). */
   trailerRecord?: { views: number; titulo: string; studio: string; year?: number };
+  /** Histórico de trailers lançados (para rankings e recordes). */
+  trailerLog?: TrailerLogEntry[];
   /** Maior pré-venda de ingressos do ano (US$). */
   presaleBest?: { year: number; value: number; titulo: string; studio: string };
   newsFlags?: string[];
