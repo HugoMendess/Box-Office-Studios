@@ -1,4 +1,19 @@
 @import "tailwindcss";
+/* Fontes de pôster (títulos por gênero) */
+@font-face { font-family: 'PF Bebas'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Anton'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Creep'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/creepster/files/creepster-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Bangers'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/bangers/files/bangers-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Orbitron'; font-style: normal; font-weight: 700; font-display: swap; src: url(../node_modules/@fontsource/orbitron/files/orbitron-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Cinzel'; font-style: normal; font-weight: 700; font-display: swap; src: url(../node_modules/@fontsource/cinzel-decorative/files/cinzel-decorative-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Vibes'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/great-vibes/files/great-vibes-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Rye'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/rye/files/rye-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Monoton'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/monoton/files/monoton-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Elite'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Fredoka'; font-style: normal; font-weight: 700; font-display: swap; src: url(../node_modules/@fontsource/fredoka/files/fredoka-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Playfair'; font-style: normal; font-weight: 700; font-display: swap; src: url(../node_modules/@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'PF Playfair'; font-style: italic; font-weight: 700; font-display: swap; src: url(../node_modules/@fontsource/playfair-display/files/playfair-display-latin-700-italic.woff2) format('woff2'); }
+@font-face { font-family: 'PF Abril'; font-style: normal; font-weight: 400; font-display: swap; src: url(../node_modules/@fontsource/abril-fatface/files/abril-fatface-latin-400-normal.woff2) format('woff2'); }
 
 @theme {
   --color-bg: #050308;

@@ -132,6 +132,139 @@ export const GENRE_TITLES: Record<string, string[]> = {
   ],
 };
 
+/** Mais títulos por gênero: ampliam o repertório antes de recorrer a modelos. */
+const MORE_TITLES: Record<string, string[]> = {
+  acao: [
+    "Velocidade Terminal", "O Último Cartucho", "Ruas em Chamas", "Esquadrão de Elite", "Queda Livre", "O Protocolo Kronos",
+    "Cerco a Istambul", "Chumbo Grosso", "O Atirador do Telhado", "Fuga de Alcatraz Norte", "Nitro", "Ferro e Fúria",
+    "Asfalto Quente", "Sem Misericórdia", "A Retaliação", "Ponte Aérea", "O Comboio Blindado", "Detonador",
+    "Missão Cobra Negra", "Vingança a Sangue Frio", "Linha Inimiga", "72 Horas Para Morrer", "Tempestade de Aço", "O Resgate de Kabul",
+  ],
+  super: [
+    "Aurora: A Primeira Luz", "O Homem de Cobalto", "Tempestade Escarlate", "A Vingadora Noturna", "Kid Trovão",
+    "Os Imbatíveis", "Liga dos Sete Céus", "O Sentinela de Néon", "Valquíria", "O Retorno do Titã", "Doutor Vórtex",
+    "Lâmina Prateada", "Supernova", "A Ascensão de Onyx", "Esquadrão Quântico", "O Arqueiro Fantasma", "Mulher-Magma",
+  ],
+  comedia: [
+    "Meu Vizinho é um Espião", "Casamento à Brasileira", "Socorro, os Sogros Chegaram!", "Tá Todo Mundo Doido",
+    "Herança Para Dois Idiotas", "O Pior Garçom do Mundo", "Cruzeiro do Barulho", "Até Que a Fofoca Nos Separe",
+    "Um Morto Muito Animado", "Dois Tiras Muito Loucos", "A Babá é um Pirata", "Quem Vai Ficar Com a Vovó?",
+    "Volta Pra Casa, Papai!", "Bagunça no Resort", "Agentes de Shopping", "Noivo Por Acidente", "O Grande Mico",
+    "Cuidado, Marido Novo!", "Os Penetras do Casamento", "Faça o Que Eu Digo",
+  ],
+  drama: [
+    "O Som do Mar", "Quando as Andorinhas Voltam", "Os Invisíveis", "Pão e Sal", "A Filha do Pescador",
+    "O Último Verão de Rosa", "Terra Prometida", "Um Lugar à Mesa", "As Horas Sem Você", "O Pianista do Asilo",
+    "Linha de Montagem", "Céu Aberto", "A Costureira", "Os Anos de Chumbo", "Quintal de Infância", "Inverno em Agosto",
+    "A Fábrica de Sonhos", "Margem", "O Que o Rio Levou", "O Tempo das Cerejas",
+  ],
+  terror: [
+    "Não Diga o Nome Dela", "Algo no Sótão", "O Inquilino da Rua Sete", "Ela Ainda Está Aqui", "Fique no Escuro",
+    "A Última Vela", "O Espelho de Ashgrove", "Batidas na Parede", "Quarto 13", "A Coisa Que Sorri",
+    "Ninguém Mora Ali", "O Assobio", "Sono Profundo", "Debaixo da Cama", "Ruídos", "A Hora Morta",
+    "Os Que Voltaram", "Quem Bate à Porta?", "A Menina do Poço", "Sangue na Neve",
+  ],
+  romance: [
+    "Tudo Que Eu Nunca Te Disse", "Cartas de Veneza", "Depois do Pôr do Sol", "O Último Trem Para Viena",
+    "Doce Acaso", "Te Encontro em Dezembro", "Nas Asas do Vento", "Amor à Segunda Vista", "Cem Dias Com Você",
+    "O Jardim de Inverno", "Bilhete Para Dois", "A Livraria da Esquina", "Corações em Trânsito", "Quase Para Sempre",
+    "Música Para Nós Dois", "Amor de Verão em Capri", "Mapa Para Te Achar", "O Ano em Que Nos Conhecemos",
+  ],
+  ficcao: [
+    "Estrela Zero", "Horizonte de Eventos", "Neon Eterno", "A Colônia Perdida", "Nave Sombra", "Os Sintéticos",
+    "Protocolo Lázaro", "Singularidade", "Cidade Holograma", "Eclipse Total", "O Sétimo Planeta", "Matéria Escura",
+    "Despertar em Titã", "A Última Geração", "Quantum", "Fuga de Netuno", "Memória Artificial", "O Dia do Contato",
+  ],
+  animacao: [
+    "Bolota e o Cometa", "O Grande Sonho de Tico", "Chef Bigode", "A Baleia Que Cantava", "Super Pets da Vila",
+    "O Mistério do Pirulito Gigante", "Dino Escola", "A Fábrica de Nuvens", "Os Robôs do Ferro-Velho", "Teco e o Tesouro",
+    "Zé Formiga", "A Vila das Abóboras", "O Pinguim Detetive", "Tartarugas Turbo", "Luna e as Estrelas Cadentes",
+    "O Dragão Que Tinha Medo do Escuro", "Floresta Encantada 3D", "A Princesa Pirata",
+  ],
+  suspense: [
+    "A Mulher na Janela de Cima", "Doze Minutos", "O Último Convidado", "Visita Inesperada", "Sinais", "O Diário de Helena",
+    "Sono Leve", "A Babá", "Câmera Escondida", "O Quarto Trancado", "Tudo Que Ela Escondeu", "A Ilha", "Sem Sinal",
+    "A Hóspede do 302", "Pegadas na Neve", "O Que Aconteceu em Lake Moor",
+  ],
+  musical: [
+    "Luzes da Ribalta", "Coração de Vinil", "A Garota do Jukebox", "Bailando", "O Rei do Swing", "Os Acordes de Ana",
+    "Diva", "Neon Disco", "Na Batida do Coração", "Uma Noite no Cabaré", "Sapatilhas Vermelhas", "Rádio Estrela",
+    "Clube da Meia-Noite", "Voz e Violão",
+  ],
+  biografico: [
+    "O Camisa 10", "A Cientista", "Asas do Brasil", "A Voz da Liberdade", "O Bilionário Solitário", "A Química",
+    "O Comandante", "A Primeira Dama", "Ritmo de Uma Vida", "O Mestre de Ouro Preto", "Sangue de Campeã",
+    "O Jornalista", "Mãos de Ouro", "A Lenda do Cais",
+  ],
+  fantasia: [
+    "O Trono de Espinhos", "A Guardiã das Runas", "Sangue de Dragão", "O Cálice de Ébano", "A Feiticeira de Prata",
+    "Os Sete Reinos", "O Lobo de Inverno", "A Coroa Partida", "O Bosque dos Sussurros", "A Última Fada",
+    "Asas de Fogo", "O Portal de Âmbar", "O Rei Sem Sombra", "A Cidade Sob o Lago", "Elfos do Norte",
+  ],
+  thriller: [
+    "Ameaça Invisível", "Dia Zero", "A Lista Negra", "Fogo Amigo", "Senha Mortal", "O Negociador", "Interceptado",
+    "Jogo Duplo", "Agente Sem Nome", "Plano de Fuga", "O Arquivo Viena", "Missão de Risco em Hong Kong", "Zona Morta",
+    "A Toupeira",
+  ],
+  slasher: [
+    "Pânico na Fraternidade", "O Retorno do Mascarado", "Noite das Abóboras", "Massacre no Shopping", "Faca Cega",
+    "Acampamento Lago Negro", "O Último Grito", "Hora do Recreio", "Baile de Máscaras Mortal", "O Zelador",
+    "Não Atenda o Telefone", "Corra Enquanto Pode",
+  ],
+  crime: [
+    "Dinheiro Sujo", "O Contador da Máfia", "Dois Lados da Lei", "O Grande Golpe de Monte Carlo", "Fronteira do Crime",
+    "A Rainha do Tráfico", "Os Intocáveis do Porto", "O Último Trabalho", "Ladrões de Elite", "O Juiz Corrupto",
+    "Cofre", "Noites de Las Vegas", "O Caso Valentina",
+  ],
+  horror: [
+    "A Freira Sem Rosto", "Possuída", "O Livro dos Mortos", "A Invocação de Ashford", "A Última Missa",
+    "O Sétimo Selo", "Encarnação", "O Diabo Mora ao Lado", "Linhagem Maldita", "A Noiva do Pântano",
+    "Os Filhos do Milharal", "O Sacrifício", "A Marca da Besta", "Sussurro Profano",
+  ],
+  monstro: [
+    "Rei dos Mares", "O Despertar do Leviatã", "Garras", "A Ilha Proibida", "Mandíbulas", "Colosso de Fogo",
+    "O Ninho", "Fúria Jurássica", "A Serpente do Ártico", "Titãs em Guerra",
+  ],
+  western: [
+    "Sangue no Deserto", "A Balada de Jack Moreno", "O Último Trem de Yuma", "Forasteiro", "Cinco Cavaleiros",
+    "Ouro Maldito", "Duelo ao Meio-Dia", "Pradaria Sem Lei", "O Caçador de Recompensas", "Vale da Vingança",
+  ],
+  holiday: [
+    "O Natal Que Quase Não Aconteceu", "Papai Noel Está de Férias", "Ceia de Natal em Família", "Sinos de Dezembro",
+    "Natal no Polo Norte", "O Pinheiro Encantado", "Um Duende em Apuros", "O Trenó Desgovernado",
+  ],
+  aventura: [
+    "A Coroa de Jade", "O Navio Fantasma", "Os Segredos de Petra", "A Lenda do Rio Negro", "O Cálice Dourado",
+    "Na Trilha do Jaguar", "A Montanha Proibida", "O Diário do Explorador", "Ilha do Tesouro Perdido", "Os Piratas de Coral",
+  ],
+  documentario: [
+    "A Copa Que Ninguém Viu", "Amazônia Viva", "Planeta Plástico", "O Preço do Ouro", "A Rede", "Corpo e Alma",
+    "Marte: A Próxima Casa", "Os Últimos Tigres",
+  ],
+};
+for (const [g, list] of Object.entries(MORE_TITLES)) GENRE_TITLES[g] = [...(GENRE_TITLES[g] || []), ...list];
+
+/** Modelos de título por gênero: {A} e {B} vêm das listas de palavras. */
+const TEMPLATES: Record<string, { t: string[]; A: string[]; B: string[] }> = {
+  acao: { t: ["Operação {A}", "{A}: Contra-Ataque", "Código {A}", "Alvo: {B}", "Fuga de {B}", "Missão {A}", "Cerco a {B}"], A: ["Trovão", "Cobra Negra", "Fênix", "Tempestade", "Lobo Cinzento", "Medusa", "Falcão", "Ônix"], B: ["Istambul", "Hong Kong", "Berlim", "Cairo", "Moscou", "Lagos", "Bangkok", "Rio"] },
+  super: { t: ["{A}", "{A}: Origens", "A Ascensão de {A}", "{A} e a Liga {B}", "O Retorno de {A}"], A: ["Capitão Vento", "Lady Lux", "O Falcão Rubro", "Mulher-Ônix", "Kid Cometa", "Doutor Prisma", "Trovoada", "Sombra Azul"], B: ["Estelar", "Ômega", "Aurora", "Escarlate", "de Prata"] },
+  comedia: { t: ["Socorro, {A}!", "{B} do Barulho", "Ai, Meu Deus, {A}!", "Quem Chamou {B}?"], A: ["Virei Babá", "Casei de Novo", "Herdei um Hotel", "Meu Pai Voltou", "Troquei de Corpo", "Perdi a Noiva"], B: ["Os Sogros", "O Cachorro", "A Vovó", "Os Primos", "O Estagiário", "A Tia Rica"] },
+  drama: { t: ["{A} em {B}", "As Cartas de {B}", "Depois de {B}", "O Último {A}"], A: ["Inverno", "Outono", "Verão", "Domingo", "Silêncio", "Adeus"], B: ["Lisboa", "Sofia", "Maria", "Valparaíso", "Nápoles", "Ouro Preto"] },
+  terror: { t: ["A Maldição de {B}", "{A} de {B}", "Não Entre em {B}", "Os Mortos de {B}"], A: ["A Casa", "O Sótão", "O Poço", "A Capela", "O Sanatório", "O Farol"], B: ["Blackwood", "Ravenmoor", "Hollow Creek", "Ashgrove", "Saint Clair", "Graymoor"] },
+  horror: { t: ["O Exorcismo de {B}", "A Possessão de {B}", "{A} de {B}", "O Ritual de {B}"], A: ["A Seita", "A Bruxa", "O Demônio", "A Freira", "O Pacto"], B: ["Clara", "Saint Agnes", "Rose Hall", "Vale Escuro", "Emily Rose", "Salem Norte"] },
+  slasher: { t: ["O Mascarado de {B}", "Massacre em {B}", "Noite de Terror em {B}", "{A} em {B}"], A: ["Sexta-Feira Sangrenta", "Grito", "Baile Mortal", "Acampamento"], B: ["Elm Valley", "Crystal Bay", "Pine Lake", "Camp Willow", "Ashford"] },
+  romance: { t: ["Um {A} em {B}", "Amor em {B}", "Encontro em {B}", "{B}, Com Amor"], A: ["Verão", "Inverno", "Outono", "Natal", "Domingo"], B: ["Positano", "Paris", "Lisboa", "Florença", "Santorini", "Buenos Aires", "Kyoto"] },
+  ficcao: { t: ["Projeto {A}", "Estação {A}", "{A}: O Despertar", "Colônia {A}", "Missão {B}"], A: ["Kepler", "Órion", "Vega", "Titã", "Andrômeda", "Ícaro", "Lázaro"], B: ["Marte", "Europa", "Netuno", "Proxima", "Encélado"] },
+  fantasia: { t: ["As Crônicas de {B}", "A Lenda de {B}", "{A} de {B}", "Os Herdeiros de {B}"], A: ["O Trono", "A Espada", "O Dragão", "A Rainha", "A Coroa", "O Mago"], B: ["Eldoria", "Valmyr", "Avalon", "Drakmor", "Elora", "Nimbria"] },
+  aventura: { t: ["Em Busca de {B}", "O Tesouro de {B}", "{A} de {B}", "Expedição {B}"], A: ["O Templo", "A Cidade Perdida", "O Ídolo", "A Coroa", "O Mapa"], B: ["El Dorado", "Atlântida", "Zanzibar", "Shangri-La", "Petra", "Lemúria"] },
+  animacao: { t: ["As Aventuras de {B}", "{B} e {A}", "A Jornada de {B}", "O Mundo de {B}"], A: ["o Dragão", "a Lua Mágica", "o Robô Perdido", "a Floresta", "os Piratas"], B: ["Pipoca", "Luna", "Tito", "Bolota", "Lili", "Nino", "Fufa"] },
+  suspense: { t: ["O Caso {B}", "O Mistério de {B}", "O Desaparecimento de {B}", "A Testemunha de {B}"], A: [""], B: ["Harlow", "Riverside", "Clara", "Blackmoor", "Helena", "Lake Moor"] },
+  thriller: { t: ["Operação {A}", "Protocolo {A}", "Dossiê {B}", "Infiltrado em {B}"], A: ["Sombra", "Zero", "Fantasma", "Vidro", "Silêncio"], B: ["Berlim", "Istambul", "Viena", "Praga", "Lisboa", "Seul"] },
+  crime: { t: ["A Família {A}", "Os Irmãos {A}", "O Golpe de {B}", "O Chefão de {B}"], A: ["Moretti", "Castillo", "Varga", "Lombardi", "Salazar"], B: ["Chicago", "Nápoles", "Marselha", "Monte Carlo", "Miami"] },
+  monstro: { t: ["O Ataque de {B}", "A Fera de {B}", "{A}: O Despertar", "A Criatura de {B}"], A: ["Kaiju", "Leviatã", "Behemoth", "Kraken"], B: ["Tóquio", "Baía Negra", "Ilha Negra", "Monte Fuji", "Fossa Abissal"] },
+  western: { t: ["O Xerife de {B}", "Duelo em {B}", "A Lei de {B}", "{A} em {B}"], A: ["Sangue", "Poeira", "Pólvora", "Ouro"], B: ["Laredo", "Dead Creek", "Tombstone", "Santa Fé", "Rio Seco", "El Paso"] },
+};
+
 /** Títulos avulsos que servem para quase qualquer drama/suspense/aventura. */
 const GENERIC_TITLES = [
   "Sombras do Amanhã", "Última Fronteira", "Entre Dois Mundos", "Luz Distante", "Véu Escarlate", "Maré Vermelha",
@@ -171,6 +304,12 @@ export function pickGenreTitle(genreId: string, rnd: () => number, taken: (t: st
   for (let n = 0; n < pool.length; n++) {
     const t = pool[(start + n) % pool.length];
     if (!taken(t)) return t;
+  }
+  const tpl = TEMPLATES[genreId] || TEMPLATES[FAMILY[genreId] || "drama"];
+  if (tpl) for (let n = 0; n < 30; n++) {
+    const pick = (a: string[]) => a[Math.floor(rnd() * a.length)];
+    const t = pick(tpl.t).replace("{A}", pick(tpl.A)).replace("{B}", pick(tpl.B)).trim();
+    if (t && !taken(t)) return t;
   }
   const combo = COMBOS[genreId] || COMBOS[FAMILY[genreId] || "drama"] || COMBOS.drama;
   for (let n = 0; n < 24; n++) {

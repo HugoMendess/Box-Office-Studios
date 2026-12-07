@@ -1029,7 +1029,7 @@ export function releaseCompetition(st: GameState, year: number, week: number, ex
  */
 export function projectOpening(st: GameState, p: Production, year: number, week: number, samplesN = 40) {
   const reviews = p.reviews || makeReviews(p, st);
-  const productionValue = p.acquiredReady ? Math.max(5e6, p.acquisitionProdCost || p.acquisitionCost || 8e6) : Math.max(8e6, (p.producao || productionBudget(p)) / productionCostFactor(st, p));
+  const productionValue = p.acquiredReady ? Math.max(5e6, p.acquisitionProdCost || p.acquisitionCost || 8e6) : Math.max(8e6, effectiveProduction(st, p));
   const tier = budgetTier(productionValue);
   const quality = clamp(p.quality || (reviews.critics + reviews.audience) / 2, 0, 100);
   const zone = zoneOf(week);
@@ -1256,9 +1256,9 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   // Uma sequência de sucesso NÃO repete automaticamente o original: na vida
   // real a maioria fica entre 70% e 110% do anterior, e só os amados passam.
   let hi = !p.sequel ? 0.78 + 0.18 * love // spin-off / derivado
-    : chapter <= 2 ? 0.88 + 0.22 * love
-    : chapter === 3 ? 0.95 + 0.15 * love
-    : (0.9 + 0.12 * love) * Math.pow(0.96, Math.max(0, chapter - 4));
+    : chapter <= 2 ? 0.9 + 0.35 * love
+    : chapter === 3 ? 0.95 + 0.3 * love
+    : (0.92 + 0.22 * love) * Math.pow(0.96, Math.max(0, chapter - 4));
   const qPrev = (pAud + pCrit) / 2;
   const qNew = reviews ? (reviews.critics + reviews.audience) / 2 : qPrev;
   // Filme pior derruba bastante; filme melhor ajuda, mas com moderação.
@@ -1271,13 +1271,13 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   const mRef = Math.max(mPrev, prevOpening * 0.4);
   const mRatioRef = mRef > 0 ? mNew / mRef : 1;
   // Campanha menor derruba o teto; campanha maior ajuda só um pouco.
-  if (mRef > 0) hi *= Math.pow(clamp(mRatioRef, 0.08, 1.5), mRatioRef < 1 ? 0.45 : 0.12);
+  if (mRef > 0) hi *= Math.pow(clamp(mRatioRef, 0.08, 1.6), mRatioRef < 1 ? 0.45 : 0.2);
   // Escala do filme: sequência mais barata que o anterior não sustenta a
   // mesma demanda; mais cara ganha um teto um pouco maior.
   const bPrev = Number(source.productionBudget || source.filmBudget || 0);
-  const bNew = Number(p.producao || 0) / Math.max(0.01, productionCostFactor(st, p));
+  const bNew = effectiveProduction(st, p);
   if (bPrev > 0 && bNew > 0) hi *= Math.pow(clamp(bNew / bPrev, 0.4, 1.8), bNew < bPrev ? 0.3 : 0.15);
-  hi = clamp(hi, 0.3, 1.35);
+  hi = clamp(hi, 0.3, 1.6);
   const cap = refOpening * hi;
   // Piso de fãs: mesmo um capítulo ruim é visto pelos fãs no 1º fim de semana
   // (desde que haja campanha). O estrago vem depois, no boca a boca.
@@ -1286,6 +1286,13 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   // Acima do teto passa só um resto pequeno, e nunca mais que 8% além dele.
   let soft = openingUS > cap ? Math.min(cap * 1.08, cap + (openingUS - cap) * 0.06) : openingUS;
   if (soft < floor) soft = floor;
+  // Fãs que amaram o anterior puxam a estreia: com campanha à altura e um
+  // filme pelo menos tão bom, a sequência se aproxima do teto da franquia
+  // (como as franquias dos rivais, que crescem filme a filme).
+  if (p.sequel && love >= 0.35 && mRatioRef >= 0.8 && qNew >= qPrev - 3) {
+    const target = cap * 0.92;
+    if (soft < target) soft += (target - soft) * clamp(0.35 + love * 0.4, 0, 0.75);
+  }
   const fatigue = !p.sequel ? 1 : chapter <= 2 ? 1 : chapter === 3 ? 0.93 : 0.9 * Math.pow(0.96, Math.max(0, chapter - 4));
   return {
     k: openingUS > 0 ? soft / openingUS : 1, cap, floor, prevOpening, prevTitle: String(source.titulo || source.title || ""),
@@ -1381,7 +1388,7 @@ function activateScheduledReleases(st: GameState) {
       xpForCareerEnd(st, licensing * 3, result.status);
       return;
     }
-    const productionValue = p.acquiredReady ? Math.max(5e6, p.acquisitionProdCost || p.acquisitionCost || 8e6) : Math.max(8e6, (p.producao || productionBudget(p)) / productionCostFactor(st, p));
+    const productionValue = p.acquiredReady ? Math.max(5e6, p.acquisitionProdCost || p.acquisitionCost || 8e6) : Math.max(8e6, effectiveProduction(st, p));
     const tier = budgetTier(productionValue);
     const info = TIERS[tier];
     const quality = clamp(p.quality || (reviews.critics + reviews.audience) / 2, 0, 100);
@@ -1900,6 +1907,17 @@ export function productionChapter(st: GameState, p: Production) {
     .filter((x: any) => x.id !== p.id && ((x.franchise === "Nova franquia" ? x.customFranchise : x.franchise) || "") === fr)
     .map((x: any) => String(x.titulo || x.title || x.id).trim().toLocaleLowerCase()));
   return titles.size + 1;
+}
+
+/**
+ * Valor de produção "equivalente" para o potencial de bilheteria. Gêneros
+ * baratos (terror etc.) pagam menos pelo mesmo talento, mas o desconto não
+ * pode transformar um terror de US$ 60M num blockbuster de US$ 150M: usamos
+ * a raiz do fator (0,4 → ~1,6x em vez de 2,5x).
+ */
+export function effectiveProduction(st: GameState, p: Production) {
+  const f = Math.max(0.01, productionCostFactor(st, p));
+  return Number(p.producao || productionBudget(p) || 0) / Math.sqrt(f);
 }
 
 /** Fator de custo (cachês e produção) da produção — terror sai mais barato. */

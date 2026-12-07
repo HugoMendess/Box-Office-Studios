@@ -686,39 +686,36 @@ export function NoProductionScreen({ st, dispatch }: { st: GameState; dispatch: 
   );
 }
 
+/** Seus filmes lançados: nos cinemas em destaque; VOD, Blu-ray e streaming numa divisão à parte. */
 export function ActiveReleasesBox({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
-  const pg = usePaged(st.activeReleases, 5, "", false);
+  const inCinema = st.activeReleases.filter((r) => r.stage === "cinema");
+  const after = st.activeReleases.filter((r) => r.stage !== "cinema");
+  const [tab, setTab] = useState<"cinema" | "after">("cinema");
+  const current = tab === "cinema" || !after.length ? (inCinema.length ? "cinema" : "after") : "after";
+  const list = current === "cinema" ? inCinema : after;
+  const pg = usePaged(list, 5, current, false);
   if (!st.activeReleases.length) return null;
+  const stageLabel = (r: any) => r.stage === "cinema" ? `🎬 ${r.weeklyUS.length}º de ${r.cinemaWeeksTotal} fins de semana`
+    : r.stage === "vod" ? "💳 VOD" : r.stage === "bluray" ? "📀 Blu-ray / DVD" : r.stage === "negotiate" ? "🤝 Negociando streaming" : `📺 ${r.currentDeal?.platform || "Streaming"}`;
   return (
-    <div className="card">
-      <h3>🎞️ Filmes em Circulação</h3>
-      {pg.slice.map((r) => (
-        <div
-          key={r.id}
-          className="picked clickable"
-          style={{ justifyContent: "space-between", flexWrap: "wrap" }}
-          onClick={() => dispatch({ type: "VIEW_FILM", id: r.id })}
-        >
-          <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-            <b>{r.titulo}</b>
-            <small style={{ color: "var(--sub)" }}>
-              {r.genreNome} · {r.stage === "negotiate" ? "🤝 Ofertas de streaming — precisa de decisão" : r.stage === "cinema" ? `🎬 Em cartaz · ${r.weeklyUS.length}º fim de semana` : r.stage === "vod" ? "💳 Em VOD" : r.stage === "bluray" ? "📀 Blu-ray / DVD" : `📺 Streaming · ${r.currentDeal?.platform || ""}`}
-              {" · "}Global {fmt(r.theatricalGlobal)}
-            </small>
-          </span>
-          <button
-            className="ghost"
-            onClick={(e) => {
-              e.stopPropagation();
-              dispatch({ type: "VIEW_FILM", id: r.id });
-            }}
-          >
-            Ver Filme
-          </button>
+    <section className="card rel-box">
+      <div className="rel-box-head">
+        <h3>🎞️ Seus lançamentos</h3>
+        <div className="rel-tabs" role="tablist">
+          <button className={current === "cinema" ? "on" : ""} disabled={!inCinema.length} onClick={() => setTab("cinema")}>{`🎬 Nos cinemas · ${inCinema.length}`}</button>
+          <button className={current === "after" ? "on" : ""} disabled={!after.length} onClick={() => setTab("after")}>{`📀 Pós-cinema · ${after.length}`}</button>
         </div>
-      ))}
+      </div>
+      <div className="rel-list">
+        {pg.slice.map((r) => (
+          <button key={r.id} className={"rel-row " + r.stage} onClick={() => dispatch({ type: "VIEW_FILM", id: r.id })}>
+            <span className="rel-copy"><b>{r.titulo}</b><small>{stageLabel(r)}</small></span>
+            <span className="rel-gross"><small>Global</small><b>{fmt(r.theatricalGlobal)}</b></span>
+          </button>
+        ))}
+      </div>
       <Pager page={pg.page} pages={pg.pages} onPage={pg.setPage} />
-    </div>
+    </section>
   );
 }
 
@@ -726,10 +723,7 @@ export function MovieScreen({ st, dispatch }: { st: GameState; dispatch: Dispatc
   const managed = st.productions.find((x) => x.id === st.managingProduction);
   if (managed) {
     return (
-      <>
-        <ActiveReleasesBox st={st} dispatch={dispatch} />
-        <ProductionScreen st={st} dispatch={dispatch} p={managed} />
-      </>
+      <ProductionScreen st={st} dispatch={dispatch} p={managed} />
     );
   }
   return (

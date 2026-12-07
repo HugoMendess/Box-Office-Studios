@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { hashStr, seededRand } from "@/game/helpers";
+import { GENRE_MOTIF, HEAD_PROFILE, motifArt, pickTitleType, titleMotif } from "./posterKit";
 
 /* ------------------------------------------------------------------ */
 /* Pôsteres procedurais — estilo "blockbuster"                         */
@@ -755,10 +756,9 @@ function wrap(title: string, maxChars: number) {
 }
 
 /** Ajusta tamanho da fonte para o título caber em até 3 linhas. */
-function fitTitle(title: string, upper: boolean, maxFs = 36) {
-  const widthFactor = upper ? 0.74 : 0.55;
+function fitTitle(title: string, widthFactor: number, maxFs = 36) {
   for (let fs = maxFs; fs >= 13; fs -= 1) {
-    const maxChars = Math.max(4, Math.floor(184 / (fs * widthFactor)));
+    const maxChars = Math.max(4, Math.floor(180 / (fs * widthFactor)));
     const lines = wrap(title, maxChars);
     if (lines.length <= 3 && lines.every((l) => l.length <= maxChars)) return { fs, lines };
   }
@@ -795,17 +795,34 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
     .slice(0, 4);
   const art = illustration(family, genreId, rng, pal, uid, Math.max(cast.length, 2 + Math.floor(rng() * 3)));
   const style = TITLE_STYLE[family] || "serif";
-  const upper = style !== "serif";
   const layout = TITLE_LAYOUT[family] ?? Math.floor(rng() * 2);
   const tags = TAGLINES[genreId] || TAGLINES[family] || TAGLINES.drama;
   const tagline = tags[Math.floor(rng() * tags.length)];
-  const { fs, lines } = fitTitle(upper ? title.toUpperCase() : title, upper, style === "epic" ? 38 : 34);
-  const scaleY = style === "epic" ? 1.18 : 1;
-  const lineH = fs * (upper ? 0.96 : 1.04) * scaleY;
-  const blockH = lines.length * lineH;
+  // Tipografia do título conforme gênero e palavras do título.
+  const tt = pickTitleType(genreId, family, rng, title);
+  const cw = tt.wf + tt.ls;
+  const colon = title.indexOf(": ");
+  const mainT = colon > 0 && colon < title.length - 3 ? title.slice(0, colon) : title;
+  const subT = mainT !== title ? title.slice(colon + 2) : "";
+  const disp = (s: string) => (tt.upper ? s.toUpperCase() : s);
+  const { fs, lines } = fitTitle(disp(mainT), cw, subT ? Math.min(tt.maxFs, 42) : tt.maxFs);
+  const subFs = subT ? Math.max(7.5, Math.min(12, fs * 0.36)) : 0;
+  const subLines = subT ? fitTitle(subT.toUpperCase(), 0.68, subFs).lines.slice(0, 2) : [];
+  const subFsFit = subT ? fitTitle(subT.toUpperCase(), 0.68, subFs).fs : 0;
+  const scaleY = tt.sy;
+  const lineH = fs * (tt.fx === "script" ? 0.98 : tt.upper ? 0.98 : 1.08) * scaleY;
+  const subH = subLines.length ? subLines.length * subFsFit * 1.18 + 4 : 0;
+  const blockH = lines.length * lineH + subH;
+  // Composição: clássica, símbolo central (minimalista) ou dupla exposição.
+  const kwMotif = titleMotif(title);
+  const cartoon = family === "comedia" || family === "holiday" || family === "animacao";
+  const exposureOk = ["drama", "terror", "noir", "romance", "ficcao", "biografico", "musical"].includes(family);
+  const roll = rng();
+  const comp: "classic" | "symbol" | "exposure" = cartoon || detail === "art" ? "classic" : roll < 0.24 ? "symbol" : roll < 0.46 && exposureOk ? "exposure" : "classic";
+  const symMotif = kwMotif || GENRE_MOTIF[genreId] || GENRE_MOTIF[family] || "star";
+  const headFlip = rng() < 0.5;
   const full = detail === "full";
   const titleTop = layout === 0 ? (full ? 250 : 270) - blockH : full ? 34 : 18;
-  const titleFont = style === "serif" ? "var(--font-display), Georgia, 'Times New Roman', serif" : "var(--font-ui), 'Arial Black', Impact, sans-serif";
   const castLine = cast.map((n) => n.toUpperCase()).join("   ");
   const castFit = castLine.length * 6.2 * 0.62 + castLine.length * 1.6 > 184;
   const billing = [
@@ -816,9 +833,28 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
   const lightBg = ["comedia", "animacao", "drama", "biografico"].includes(family);
   const darkInk = parseInt(pal.ink.slice(1, 3), 16) < 128;
   const showText = detail !== "art";
-  const titleFill = style === "epic" ? `url(#${uid}-metal)` : family === "comedia" || family === "holiday" ? pal.accent : family === "animacao" ? "#ffffff" : pal.ink;
-  const titleStroke = style === "epic" ? "rgba(0,0,0,.55)" : family === "comedia" || family === "animacao" ? mix(pal.sil, "#000000", 0.4) : darkInk ? "rgba(255,255,255,.55)" : "rgba(0,0,0,.4)";
-  const titleStrokeW = family === "comedia" || family === "animacao" || family === "holiday" ? fs * 0.16 : fs * 0.06;
+  const inkStroke = darkInk ? "rgba(255,255,255,.5)" : "rgba(0,0,0,.45)";
+  const FX: Record<string, [string, string, number]> = {
+    metal: [`url(#${uid}-metal)`, "rgba(0,0,0,.6)", 0.05],
+    chrome: [`url(#${uid}-chrome)`, "#0b1622", 0.05],
+    gold: [`url(#${uid}-gold)`, "#3a2604", 0.05],
+    blood: [`url(#${uid}-blood)`, "#1a0000", 0.035],
+    neon: ["#fffaf2", pal.glow, 0.07],
+    comic: [mix(pal.accent, "#ffe14d", 0.45), "#111111", 0.14],
+    bubble: ["#ffffff", mix(pal.accent, "#000000", 0.35), 0.17],
+    script: [pal.ink, "none", 0],
+    ink: [pal.ink, inkStroke, 0.035],
+    type: [pal.ink, inkStroke, 0.02],
+    wood: [`url(#${uid}-wood)`, "#2a1606", 0.06],
+  };
+  const [titleFill, titleStroke, sw] = FX[tt.fx];
+  const titleStrokeW = fs * sw;
+  const titleFilter = tt.fx === "neon" ? `url(#${uid}-neon)` : tt.fx === "comic" ? undefined : `url(#${uid}-tshadow)`;
+  const lineY = (i: number) => r1(titleTop + (i + 0.82) * lineH);
+  const lineFit = (l: string) => (l.length * cw * fs > 182 ? { textLength: 182, lengthAdjust: "spacingAndGlyphs" as const } : {});
+  const titleCy = titleTop + blockH / 2;
+  const symCy = layout === 0 ? 108 : 172;
+  const headTf = `${headFlip ? "translate(200 0) scale(-1 1) " : ""}${layout === 0 ? "translate(12 -34) scale(0.88)" : "translate(14 44) scale(0.86)"}`;
   return (
     <svg className="poster-art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={title}>
       <defs>
@@ -869,6 +905,35 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
         <filter id={`${uid}-tshadow`} x="-10%" y="-30%" width="120%" height="160%">
           <feDropShadow dx="0" dy="1.2" stdDeviation="1.4" floodColor="#000" floodOpacity="0.7" />
         </filter>
+        <linearGradient id={`${uid}-chrome`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f4fbff" />
+          <stop offset="0.45" stopColor="#bcd9ee" />
+          <stop offset="0.5" stopColor="#2b4a66" />
+          <stop offset="0.64" stopColor="#9cc7e6" />
+          <stop offset="1" stopColor="#ffffff" />
+        </linearGradient>
+        <linearGradient id={`${uid}-gold`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff6cf" />
+          <stop offset="0.42" stopColor="#f2c75c" />
+          <stop offset="0.52" stopColor="#9a6a12" />
+          <stop offset="0.66" stopColor="#e9b949" />
+          <stop offset="1" stopColor="#fff1b8" />
+        </linearGradient>
+        <linearGradient id={`${uid}-blood`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ff5a4f" />
+          <stop offset="0.5" stopColor="#c1121f" />
+          <stop offset="1" stopColor="#6a040f" />
+        </linearGradient>
+        <linearGradient id={`${uid}-wood`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fbe3b0" />
+          <stop offset="0.55" stopColor="#d79a52" />
+          <stop offset="1" stopColor="#8a4f1e" />
+        </linearGradient>
+        <filter id={`${uid}-neon`} x="-20%" y="-60%" width="140%" height="220%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        <clipPath id={`${uid}-head`}><path d={HEAD_PROFILE} transform={headTf} /></clipPath>
         <filter id={`${uid}-grain`} x="0" y="0" width="100%" height="100%">
           <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed={seed % 97} />
           <feColorMatrix type="saturate" values="0" />
@@ -876,8 +941,33 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
           <feComposite in2="SourceGraphic" operator="in" />
         </filter>
       </defs>
-      <rect width="200" height="300" fill={`url(#${uid}-bg)`} />
-      {art}
+      {comp === "exposure" ? (
+        <g>
+          <rect width="200" height="300" fill={lightBg ? mix(pal.top, "#ffffff", 0.55) : mix(pal.bot, "#000000", 0.45)} />
+          {kwMotif && <g opacity={0.35}>{motifArt(kwMotif, headFlip ? 52 : 148, layout === 0 ? 40 : 262, 0.42, pal.glow, pal.accent, pal.bot, rng, "exm")}</g>}
+          <g clipPath={`url(#${uid}-head)`}>
+            <rect width="200" height="300" fill={`url(#${uid}-bg)`} />
+            {art}
+          </g>
+          <path d={HEAD_PROFILE} transform={headTf} fill="none" stroke={pal.glow} strokeWidth={1.4} opacity={0.75} />
+        </g>
+      ) : comp === "symbol" ? (
+        <g>
+          <rect width="200" height="300" fill={`url(#${uid}-bg)`} />
+          <circle cx={100} cy={symCy} r={130} fill={`url(#${uid}-glow)`} />
+          {[46, 62, 80, 100, 122].map((r) => <circle key={"ring" + r} cx={100} cy={symCy} r={r} fill="none" stroke={pal.glow} strokeWidth={0.6} opacity={0.14} />)}
+          {motifArt(symMotif, 100, symCy - 8, 1.18, pal.accent, pal.glow, pal.bot, rng, "sym")}
+          <rect x={0} y={symCy + 58} width={200} height={300 - symCy - 58} fill={lightBg ? mix(pal.top, "#000000", 0.06) : pal.sil} />
+          <ellipse cx={100} cy={symCy + 58} rx={70} ry={3} fill={pal.glow} opacity={0.5} />
+          {person({ x: 100, base: symCy + 60, h: 52, pose: pickOf(rng, ["stand", "walk", "back"] as const), prop: family === "western" || genreId === "slasher" ? "knife" : "none", flip: rng() < 0.5 }, pal.sil, pal.glow, pal.accent, pal.sil, "symfig")}
+        </g>
+      ) : (
+        <g>
+          <rect width="200" height="300" fill={`url(#${uid}-bg)`} />
+          {kwMotif && <g opacity={0.55}>{motifArt(kwMotif, 100, layout === 0 ? 92 : 140, 0.72, pal.glow, pal.accent, pal.top, rng, "kwm")}</g>}
+          {art}
+        </g>
+      )}
       {(style === "epic" || family === "noir") && <rect width="200" height="300" fill={`url(#${uid}-grade)`} style={{ mixBlendMode: "soft-light" }} />}
       <rect width="200" height="300" fill={`url(#${uid}-shade)`} />
       <rect width="200" height="300" fill={`url(#${uid}-vig)`} />
@@ -895,10 +985,33 @@ export function PosterArt({ info, detail = "full" }: { info: PosterInfo; detail?
             <text x="100" y={layout === 0 ? 27 : titleTop + blockH + 12} textAnchor="middle" fontSize={layout === 0 ? 6.4 : 7} fontStyle={layout === 0 ? "normal" : "italic"} letterSpacing={layout === 0 ? 1.4 : 0} fontWeight={layout === 0 ? 700 : 400}
               fill={pal.ink} opacity="0.85" style={layout === 0 ? { textTransform: "uppercase" } : undefined} fontFamily={layout === 0 ? "var(--font-ui), Arial, sans-serif" : "var(--font-display), Georgia, serif"}>{tagline}</text>
           )}
-          <g fontFamily={titleFont} fontWeight={style === "serif" ? 800 : 900} fill={titleFill} textAnchor="middle" filter={style === "epic" || family === "terror" ? `url(#${uid}-tshadow)` : undefined}
-            letterSpacing={style === "wide" ? fs * 0.14 : style === "epic" ? fs * 0.04 : style === "block" ? -0.3 : -0.4}>
-            {lines.map((l, i) => (
-              <text key={i} transform={`translate(100 ${r1(titleTop + (i + 0.82) * lineH)}) scale(1 ${scaleY})`} x="0" y="0" fontSize={fs} style={{ paintOrder: "stroke" }} stroke={titleStroke} strokeWidth={titleStrokeW} strokeLinejoin="round">{l}</text>
+          <g transform={tt.rot ? `rotate(${tt.rot} 100 ${r1(titleCy)})` : undefined}>
+            <g fontFamily={tt.font} fontWeight={tt.weight} fontStyle={tt.italic ? "italic" : undefined} textAnchor="middle" letterSpacing={r1(fs * tt.ls)}>
+              {tt.fx === "comic" && lines.map((l, i) => (
+                <text key={"sh" + i} transform={`translate(${r1(100 + fs * 0.06)} ${r1(lineY(i) + fs * 0.08)}) scale(1 ${scaleY})`} x="0" y="0" fontSize={fs} fill="#111111" stroke="#111111" strokeWidth={titleStrokeW} strokeLinejoin="round" {...lineFit(l)}>{l}</text>
+              ))}
+              <g fill={titleFill} filter={titleFilter}>
+                {lines.map((l, i) => (
+                  <text key={i} transform={`translate(100 ${lineY(i)}) scale(1 ${scaleY})`} x="0" y="0" fontSize={fs} style={{ paintOrder: "stroke" }} stroke={titleStroke} strokeWidth={titleStrokeW} strokeLinejoin="round" {...lineFit(l)}>{l}</text>
+                ))}
+              </g>
+              {tt.fx === "blood" && lines.length > 0 && (() => {
+                const last = lines[lines.length - 1];
+                const half = Math.min(90, (last.length * cw * fs) / 2);
+                const y0 = lineY(lines.length - 1) - fs * 0.06;
+                return Array.from({ length: 3 + (last.length % 3) }, (_, i) => {
+                  const x = 100 - half + ((i + 0.5) / (3 + (last.length % 3))) * half * 2 + Math.sin(i * 7.3 + fs) * 4;
+                  const h = fs * (0.25 + ((i * 37 + last.length) % 10) / 14);
+                  const w = Math.max(1.2, fs * 0.07);
+                  return <g key={"drip" + i} fill="#9d0208"><rect x={r1(x - w / 2)} y={r1(y0)} width={r1(w)} height={r1(h)} rx={r1(w / 2)} /><circle cx={r1(x)} cy={r1(y0 + h)} r={r1(w * 0.85)} /></g>;
+                });
+              })()}
+            </g>
+            {subLines.map((l, i) => (
+              <text key={"sub" + i} x="100" y={r1(titleTop + lines.length * lineH + 4 + (i + 0.85) * subFsFit * 1.18)} textAnchor="middle" fontSize={subFsFit} fontWeight={800} letterSpacing={r1(subFsFit * 0.14)}
+                fontFamily="var(--font-ui), Arial, sans-serif" fill={tt.fx === "ink" || tt.fx === "type" || tt.fx === "script" ? pal.ink : tt.fx === "blood" ? "#ff6b5e" : tt.fx === "gold" || tt.fx === "wood" ? "#f2c75c" : pal.ink}
+                style={{ paintOrder: "stroke" }} stroke={lightBg && !darkInk ? "none" : "rgba(0,0,0,.55)"} strokeWidth={subFsFit * 0.12}
+                {...(l.length * 0.82 * subFsFit > 180 ? { textLength: 180, lengthAdjust: "spacingAndGlyphs" as const } : {})}>{l}</text>
             ))}
           </g>
           {full && (
@@ -938,6 +1051,7 @@ export async function downloadPosterPng(svg: SVGSVGElement, fileName: string) {
     const f = el.getAttribute("font-family") || "";
     el.setAttribute("font-family", f.replace(/var\(--font-display\),?\s*/g, "").replace(/var\(--font-ui\),?\s*/g, "") || "Georgia, serif");
   });
+  await embedPosterFonts(clone);
   const xml = new XMLSerializer().serializeToString(clone);
   const url = URL.createObjectURL(new Blob([xml], { type: "image/svg+xml;charset=utf-8" }));
   try {
@@ -958,5 +1072,38 @@ export async function downloadPosterPng(svg: SVGSVGElement, fileName: string) {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   } finally {
     URL.revokeObjectURL(url);
+  }
+}
+
+/** Embute as fontes de pôster usadas (como data URL) para o PNG sair igual à tela. */
+async function embedPosterFonts(svg: SVGSVGElement) {
+  try {
+    const used = new Set<string>();
+    svg.querySelectorAll("[font-family]").forEach((el) => {
+      const m = (el.getAttribute("font-family") || "").match(/'(PF [^']+)'/);
+      if (m) used.add(m[1]);
+    });
+    if (!used.size) return;
+    let css = "";
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules: CSSRuleList;
+      try { rules = sheet.cssRules; } catch { continue; }
+      for (const r of Array.from(rules)) {
+        if (!(r instanceof CSSFontFaceRule)) continue;
+        const fam = r.style.getPropertyValue("font-family").replace(/["']/g, "").trim();
+        if (!used.has(fam)) continue;
+        const src = r.style.getPropertyValue("src").match(/url\(["']?([^"')]+)["']?\)/);
+        if (!src) continue;
+        const blob = await (await fetch(new URL(src[1], sheet.href || location.href).href)).blob();
+        const data = await new Promise<string>((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsDataURL(blob); });
+        css += `@font-face{font-family:'${fam}';font-style:${r.style.getPropertyValue("font-style") || "normal"};font-weight:${r.style.getPropertyValue("font-weight") || "400"};src:url(${data}) format('woff2');}`;
+      }
+    }
+    if (!css) return;
+    const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+    style.textContent = css;
+    svg.insertBefore(style, svg.firstChild);
+  } catch {
+    /* sem fontes embutidas: o navegador usa as alternativas */
   }
 }
