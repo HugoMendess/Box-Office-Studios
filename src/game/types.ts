@@ -61,6 +61,23 @@ export interface Offer {
   bid: number;
 }
 
+export interface StreamRun {
+  platform: string;
+  /** Adiantamento pago na estreia. */
+  upfront: number;
+  /** Visualizações (milhões) na 1ª semana; as seguintes decaem. */
+  baseViews: number;
+  decay: number;
+  week: number;
+  weeks: number;
+  /** Visualizações (milhões) e royalties de cada semana já paga. */
+  views: number[];
+  royalties: number[];
+  /** Pagamento por visualização (US$). */
+  rate: number;
+  done?: boolean;
+}
+
 export interface Production {
   id: string;
   title: string;
@@ -87,6 +104,8 @@ export interface Production {
   sequelOfId?: string;
   /** Filme-reunião: franquias do jogador reunidas num só filme. */
   crossover?: string[];
+  /** Filme-reunião de uma franquia sua: nome da franquia reunida. */
+  reunion?: string;
   platform: string;
   releaseYear: number;
   releaseWeek: number;
@@ -404,6 +423,10 @@ export interface HistoryFilm {
   weeklyIntl?: number[];
   weeklyGlobal?: number[];
   streamHistory?: StreamDeal[];
+  /** Filme original de streaming: royalties semanais por visualização (100% do estúdio). */
+  streamRun?: StreamRun;
+  /** Filme-reunião: os protagonistas da franquia num só filme. */
+  reunion?: string;
   boxOfficeRecords?: { category: string; rank: number; year: number }[];
   streamingRecord?: { rank: number; year: number; platform: string };
   rivalNome: string;

@@ -26,7 +26,7 @@ import {
   TrendingUp,
   Trophy,
   Tv,
-  Video,
+  Video, Layers,
   X,
 } from "lucide-react";
 import { G } from "@/game/constants";
@@ -59,6 +59,7 @@ function navGroups(st: GameState): { title: string; items: NavItem[] }[] {
         { view: "hq", label: "Sede", icon: <Building2 size={18} />, badge: decisions || undefined },
         { view: "form", label: "Produzir", icon: <Clapperboard size={18} />, badge: ready || undefined },
         { view: "myfilms", label: "Meus Filmes", icon: <Film size={18} /> },
+        { view: "franchises", label: "Franquias", icon: <Layers size={18} /> },
         { view: "scripts", label: "Roteiros", icon: <ScrollText size={18} /> },
         { view: "facilities", label: "Instalações", icon: <Factory size={18} /> },
         { view: "career", label: "Carreira", icon: <Medal size={18} />, badge: st.career?.pendingLevelUp ? 1 : undefined },

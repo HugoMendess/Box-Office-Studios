@@ -270,6 +270,23 @@ export function defaultIntlLegs(genreId?: string) {
   return 0.97;
 }
 
+/**
+ * Gêneros-evento (super-herói, ação, fantasia...) e produções grandes fazem
+ * mais fora dos EUA do que dentro, na estreia e no total: piso de participação.
+ */
+const WORLD_GENRES = ["super", "acao", "fantasia", "ficcao", "aventura", "animacao", "monstro"];
+export function minIntlShare(genreId?: string, tier?: BudgetTier, production = 0) {
+  const g = String(genreId || "").toLowerCase();
+  if (WORLD_GENRES.includes(g)) return tier === "indie" ? 0.53 : g === "fantasia" ? 0.6 : 0.56;
+  if (tier === "block" || production >= 100e6) return 0.53;
+  return 0;
+}
+/** Menor razão internacional/EUA aceitável na estreia. */
+export function minIntlRatio(genreId?: string, tier?: BudgetTier, production = 0) {
+  const s = minIntlShare(genreId, tier, production);
+  return s > 0 ? s / (1 - s) : 0;
+}
+
 /** Razão internacional/EUA da estreia, a partir da participação por gênero. */
 export function internationalRatio(opts: {
   genreId?: string;
@@ -279,6 +296,7 @@ export function internationalRatio(opts: {
   mktImpact: number;
   distributionLevel?: number;
   intlCampaign?: boolean;
+  production?: number;
 }) {
   const genre = String(opts.genreId || "").toLowerCase();
   let share = INTL_SHARE[genre] ?? 0.50;
@@ -294,6 +312,7 @@ export function internationalRatio(opts: {
   if (genre === "fantasia" && opts.quality >= 75) share += 0.03;
   share += rand(-0.04, 0.04);
   share = clamp(share, 0.22, genre === "fantasia" ? 0.70 : 0.66);
+  share = Math.max(share, minIntlShare(genre, opts.tier, opts.production || 0) + rand(0, 0.03));
   return share / (1 - share);
 }
 
@@ -431,6 +450,7 @@ export function computeOpening(opts: {
     mktImpact: opts.mktImpact,
     distributionLevel: opts.distributionLevel,
     intlCampaign: opts.intlCampaign,
+    production: opts.production,
   });
 
   // Quedas mais naturais: boas recepções têm pernas, mas o primeiro fim de semana

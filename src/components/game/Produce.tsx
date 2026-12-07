@@ -1,3 +1,4 @@
+import { ReunionModal, myFranchises } from "./FranchisesScreen";
 import { useEffect, useRef, useState, type Dispatch } from "react";
 import { CROWD_NAME, FILM_TYPES, G, MARKETING_OPTIONS, RATINGS, STORY_STYLES, TIERS } from "@/game/constants";
 import { PLATFORMS } from "@/game/market";
@@ -267,18 +268,20 @@ function FranchisePicker({ st, p, dispatch }: { st: GameState; p: Production; di
     .filter((f, i, arr) => arr.findIndex((x) => x.id === f.id) === i)
     .sort((a, b) => Number(b.theatricalGlobal || b.theatrical || 0) - Number(a.theatricalGlobal || a.theatrical || 0));
   type Mode = "none" | "fr" | "new" | "orig" | "team";
-  const [mode, setMode] = useState<Mode>(p.crossover?.length ? "team" : "none");
-  const derived: Mode = isNew ? ((p.crossover?.length || mode === "team") ? "team" : "new") : p.sequelOfId ? "orig" : isNone ? "none" : "fr";
+  const [mode, setMode] = useState<Mode>("none");
+  const [reunionOf, setReunionOf] = useState<string | null>(null);
+  const derived: Mode = mode === "team" ? "team" : isNew ? "new" : p.sequelOfId ? "orig" : isNone ? "none" : "fr";
   const [q, setQ] = useState("");
   const shown: Mode = derived !== "none" ? derived : mode;
   const pick = (m: Mode) => {
     setMode(m); setQ("");
     if (m === "none") set("Sem franquia");
     else if (m === "new") { if (p.crossover?.length) dispatch({ type: "SET_PROD_CROSSOVER", names: [] }); set("Nova franquia"); }
-    else if (m === "team") dispatch({ type: "SET_PROD_CROSSOVER", names: [] });
+    else if (m === "team") { if (derived !== "none") set("Sem franquia"); }
     else if (derived !== "none" && derived !== m) set("Sem franquia");
   };
   const qn = q.trim().toLowerCase();
+  const reunions = myFranchises(st).filter((f) => f.films.length >= 2);
   const frList = list.filter((f) => !qn || f.name.toLowerCase().includes(qn) || f.lastTitle.toLowerCase().includes(qn));
   const origList = originals.filter((f) => !qn || filmTitle(f).toLowerCase().includes(qn));
   const tabs: [Mode, string, string, number | null][] = [
@@ -286,10 +289,8 @@ function FranchisePicker({ st, p, dispatch }: { st: GameState; p: Production; di
     ["fr", "🧩", "Sequência", list.length],
     ["new", "＋", "Nova", null],
     ["orig", "↪", "Continuar", originals.length],
-    ["team", "🤝", "Reunião", list.length >= 2 ? list.length : 0],
+    ["team", "🤝", "Reunião", reunions.length],
   ];
-  const team = p.crossover || [];
-  const toggleTeam = (name: string) => dispatch({ type: "SET_PROD_CROSSOVER", names: team.includes(name) ? team.filter((n) => n !== name) : [...team, name].slice(0, 6) });
   const selected = shown === "fr" ? list.find((f) => f.name === p.franchise) : null;
   return (
     <div className="frp frp2">
@@ -310,20 +311,20 @@ function FranchisePicker({ st, p, dispatch }: { st: GameState; p: Production; di
       )}
       {shown === "team" && (
         <div className="frp-newbox">
-          <input type="text" value={p.customFranchise || ""} onChange={(e) => dispatch({ type: "SET_PROD_CUSTOM_FRANCHISE", value: e.target.value })} placeholder="Nome do evento (ex.: Liga Suprema)" />
-          <small>{team.length >= 2 ? `🤝 ${team.length} franquias reunidas: o público de todas soma na expectativa. Campanha à altura do evento faz a estreia explodir.` : "Escolha de 2 a 6 franquias suas para reunir num filme-evento."}</small>
+          <small>🤝 Reúna os protagonistas de todos os filmes de uma franquia sua num grande filme-evento. O roteirista e o diretor mais bem avaliados da série assumem o comando.</small>
           <div className="frp-list" role="group">
-            {list.map((f) => {
-              const on = team.includes(f.name);
+            {reunions.map((f) => {
               const g = f.genreId ? genreById(f.genreId) : null;
               return (
-                <button key={f.name} type="button" aria-pressed={on} className={"frp-row" + (on ? " on" : "")} onClick={() => toggleTeam(f.name)}>
-                  <span className="frp-ico">{on ? "✓" : g?.icone || "🧩"}</span>
-                  <span className="frp-txt"><b>{f.name}</b><small>{[`${f.films} ${f.films === 1 ? "filme" : "filmes"}`, f.gross > 0 ? fmt(f.gross) : ""].filter(Boolean).join(" · ")}</small></span>
+                <button key={f.name} type="button" className="frp-row" disabled={f.reunionBusy} onClick={() => setReunionOf(f.name)}>
+                  <span className="frp-ico">{g?.icone || "🧩"}</span>
+                  <span className="frp-txt"><b>{f.name}</b><small>{[`${f.films.length} filmes`, f.gross > 0 ? fmt(f.gross) : "", f.reunionBusy ? "reunião em produção" : ""].filter(Boolean).join(" · ")}</small></span>
+                  <em className="frp-cap">{f.reunionBusy ? "—" : "Reunir →"}</em>
                 </button>
               );
             })}
           </div>
+          {reunionOf && <ReunionModal st={st} franchise={reunionOf} dispatch={dispatch} onClose={() => setReunionOf(null)} replaceId={p.id} />}
         </div>
       )}
       {(shown === "fr" || shown === "orig") && (

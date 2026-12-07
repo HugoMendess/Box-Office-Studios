@@ -6,6 +6,7 @@ import {
   advanceWeek,
   buyScript,
   sequelTeam,
+  reunionTeam,
   franchiseNameForSource,
   talentLocked,
   upgradeFacility,
@@ -882,6 +883,59 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       pushNews(st, { cat: "producao", studio: st.studio, tone: "up", weight: 3, headline: `${st.studio} confirma "${title}", sequência de "${sourceTitle}"`, body: `${chosen.length} integrantes da equipe original voltam para o novo capítulo de ${franchise}.` });
       const missing = team.members.filter((m) => !m.available).map((m) => `${m.person.nome} (${m.reason?.toLowerCase()})`);
       toast(st, `"${title}" entrou em produção com ${chosen.length} ${chosen.length === 1 ? "integrante" : "integrantes"} da equipe original${missing.length ? `. Fora: ${missing.join(", ")}` : ""}.`, "ok");
+      break;
+    }
+    case "CREATE_REUNION": {
+      const franchise = String(action.franchise || "");
+      const team = reunionTeam(st, franchise);
+      if (!team) { toast(st, "A franquia precisa de pelo menos 2 filmes lançados para uma reunião."); break; }
+      if (team.inProgress) { toast(st, `Já existe uma reunião de ${franchise} em andamento.`); break; }
+      const keep = Array.isArray(action.keep) ? new Set((action.keep as string[]).map(String)) : null;
+      const chosen = team.members.filter((m) => m.available && (!keep || keep.has(m.key)));
+      const estimated = chosen.reduce((a, m) => a + m.fee, 0);
+      if (st.money < estimated) {
+        toast(st, `Caixa insuficiente para reunir esse elenco. Você precisa de ${fmt(estimated)}.`);
+        break;
+      }
+      const writerM = chosen.find((m) => m.kind === "writer");
+      const dirM = chosen.find((m) => m.kind === "dir");
+      const castM = chosen.filter((m) => m.kind === "cast");
+      const cf = team.costFactor ?? 1;
+      const writerCache = writerM ? chooseContract(st, writerM.person, 1, cf) : 0;
+      const dirCache = dirM ? chooseContract(st, dirM.person, 1, cf) : 0;
+      const cast = castM.map((m) => ({ id: m.person.id, cache: chooseContract(st, m.person, 1, cf), role: m.role as "protagonista" | "coadjuvante" | "apoio" }));
+      const rawDuration = Math.round(Number(action.duration) || 150);
+      const duration = String(Math.max(40, Math.min(300, rawDuration)));
+      const title = String(action.title || `${franchise}: Reunião`).trim();
+      const last = team.last;
+      // Uma produção vazia, ainda no conceito, é substituída pela reunião.
+      if (action.replaceId) {
+        const old = st.productions.find((x) => x.id === String(action.replaceId));
+        if (old && old.stage === "setup" && !old.writer && !old.dir && !old.cast.length) st.productions = st.productions.filter((x) => x.id !== old.id);
+      }
+      const prod: any = {
+        id: "p" + Math.random().toString(36).slice(2, 9), title, titulo: title, duration,
+        rating: String(action.rating || last.rating || "PG-13"), franchise, customFranchise: "", genre: team.genre, modo: "cinema",
+        stage: writerM ? "writing" : "writer", weekInStage: 0,
+        writer: writerM ? { id: writerM.person.id, cache: writerCache } : null,
+        dir: dirM ? { id: dirM.person.id, cache: dirCache } : null,
+        cast,
+        filmBudget: 0, marketing: 0, marketingSelections: [], cashSpent: 0, producao: 0, tipoFilme: team.genre,
+        roteiroEstilo: String(action.style || "rags-to-riches"), sequel: true, sequelOfId: last.id, reunion: franchise, platform: PLATFORMS[0].nome,
+        releaseYear: st.ano, releaseWeek: st.week + 1, releaseDateSelected: false, reviews: null,
+      };
+      recostProduction(prod);
+      const autoSpent = writerCache + dirCache + cast.reduce((sum: number, c: any) => sum + c.cache, 0);
+      prod.cashSpent = autoSpent;
+      st.money -= autoSpent;
+      st.productions.push(prod);
+      st.managingProduction = prod.id;
+      st.viewingFilm = null; st.viewingFranchise = null; st.viewingStudio = null; st.viewingPerson = null;
+      st.view = "form";
+      const leads = cast.filter((c) => c.role === "protagonista").length;
+      pushNews(st, { cat: "producao", studio: st.studio, tone: "up", weight: 6, headline: `É oficial: ${st.studio} anuncia "${title}", a grande reunião de ${franchise}`,
+        body: `${leads} protagonistas de ${team.films.length} filmes da franquia voltam juntos num só filme. Os fãs já falam no maior evento da série.` });
+      toast(st, `🤝 "${title}" entrou em produção com ${chosen.length} integrantes de ${team.films.length} filmes de ${franchise}.`, "ok");
       break;
     }
     case "CLOSE_FILM":

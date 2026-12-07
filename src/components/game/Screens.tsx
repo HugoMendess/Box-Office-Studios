@@ -1,3 +1,5 @@
+import { ReunionModal } from "./FranchisesScreen";
+import { reunionTeam } from "@/game/engine";
 import { auctionCost, auctionMinIncrement, auctionTotal, PLAYER_BIDDER } from "@/game/auctions";
 import { useEffect, useRef, useState, type Dispatch } from "react";
 import {
@@ -835,7 +837,7 @@ export function ResultScreen({ st, dispatch }: { st: GameState; dispatch: Dispat
         <div className="result-hero" data-genre={r.genreId}>
           <Poster genreId={r.genreId} title={r.titulo} size="md" />
           <div className="result-copy">
-            <span className="gs-kicker">Carreira encerrada {isStream ? "· streaming" : ""}</span>
+            <span className="gs-kicker">{isStream && r.streamRun && !r.streamRun.done ? `Estreia no streaming · ${r.streamRun.platform} · + royalties por ${r.streamRun.weeks - r.streamRun.week} semanas` : `Carreira encerrada ${isStream ? "· streaming" : ""}`}</span>
             <h3>{r.titulo}</h3>
             <small>{r.genre} · {r.ano} · {r.cinemaScore || "—"} no CinemaTrend · {Math.round(r.critics)}% na crítica</small>
             <div className="result-verdict"><span className={"gs-pill " + verdict.tone}>{verdict.icon} {verdict.label}</span><b className={r.profit >= 0 ? "pos" : "neg"}>{(r.profit >= 0 ? "+" : "") + fmt(r.profit)}</b><em>ROI {(roi * 100).toFixed(0)}%</em></div>
@@ -864,6 +866,7 @@ export function ResultScreen({ st, dispatch }: { st: GameState; dispatch: Dispat
 
 export function FranchiseScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
   const [catalogPage, setCatalogPage] = useState(0);
+  const [reunionOpen, setReunionOpen] = useState(false);
   const name = st.viewingFranchise || "";
   const films = [
     ...(st.history || []),
@@ -908,6 +911,17 @@ export function FranchiseScreen({ st, dispatch }: { st: GameState; dispatch: Dis
           <p>{films.length} filme{films.length === 1 ? "" : "s"} no catálogo · histórico organizado por lançamento</p>
         </div>
       </div>
+      {(() => {
+        const team = reunionTeam(st, name);
+        if (!team) return null;
+        return (
+          <div className="sequel-banner frs-banner">
+            <span>{team.inProgress ? `🤝 A reunião de ${name} já está em produção.` : `🤝 ${team.films.length} filmes seus nesta franquia: reúna todos os protagonistas num filme-evento.`}</span>
+            <button className="launch" disabled={team.inProgress} onClick={() => setReunionOpen(true)}>Criar Reunião</button>
+            {reunionOpen && <ReunionModal st={st} franchise={name} dispatch={dispatch} onClose={() => setReunionOpen(false)} />}
+          </div>
+        );
+      })()}
       {(() => {
         const scored = films.filter((x: any) => typeof x.critics === "number");
         const openingsUS = films.map((x: any) => Number(x.openingUS || x.weeklyUS?.[0] || 0));

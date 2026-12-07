@@ -1,3 +1,4 @@
+import { FranchisesScreen } from "./FranchisesScreen";
 import { TrailersScreen } from "./TrailersScreen";
 import { useEffect, useReducer, useRef, useState, type Dispatch } from "react";
 import { reducer } from "@/game/reducer";
@@ -219,6 +220,7 @@ export function GameApp() {
   else if (st.view === "tomatoes") body = <GoldenTomatoesScreen st={st} dispatch={gameDispatch} />;
   else if (st.view === "crowdgrade") body = <CrowdGradeScreen st={st} dispatch={gameDispatch} />;
   else if (st.view === "trailers") body = <TrailersScreen st={st} dispatch={gameDispatch} />;
+  else if (st.view === "franchises") body = <FranchisesScreen st={st} dispatch={gameDispatch} />;
   else if (st.view === "nowplaying") body = <NowPlayingScreen st={st} dispatch={gameDispatch} />;
   else if (st.view === "boxoffice") body = <BoxOfficeGlobalScreen st={st} dispatch={gameDispatch} />;
   else if (st.view === "studios") body = <StudiosScreen st={st} dispatch={gameDispatch} />;

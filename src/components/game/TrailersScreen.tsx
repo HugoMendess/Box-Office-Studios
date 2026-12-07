@@ -38,18 +38,18 @@ function trailerHistory(st: GameState): TrailerLogEntry[] {
 
 function upcomingTrailers(st: GameState): Upcoming[] {
   const list: Upcoming[] = [];
-  const push = (f: any, player: boolean, studio: string, genre: string, budget: number) => {
+  const push = (f: any, player: boolean, studio: string, genre: string, budget: number, streaming = false) => {
     const left = weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek);
     if (left < 1) return;
     // Filmes que ainda não ganharam plano usam o plano padrão (só para a agenda).
-    const plan = (f.trailerPlan || trailerPlan(isSmallTrailerFilm(genre, budget), left, isBigTrailerFilm(genre, budget), isDuoTrailerFilm(genre))) as { kind: TrailerKind; at: number }[];
+    const plan = (f.trailerPlan || trailerPlan(isSmallTrailerFilm(genre, budget), left, isBigTrailerFilm(genre, budget), isDuoTrailerFilm(genre), streaming)) as { kind: TrailerKind; at: number }[];
     const done: any[] = f.trailers || [];
     for (const step of plan) {
       if (done.some((t) => t.kind === step.kind)) continue;
       list.push({ filmId: String(f.id), titulo: filmTitle(f), studio, kind: step.kind, inWeeks: Math.max(0, left - step.at), release: gameDateLabel(f.releaseYear, f.releaseWeek), player, genre });
     }
   };
-  st.scheduledReleases.forEach((p) => { if (p.modo !== "streaming") push(p, true, st.studio, p.genre, Number(p.producao || 0)); });
+  st.scheduledReleases.forEach((p) => push(p, true, st.studio, p.genre, Number(p.producao || 0), p.modo === "streaming"));
   st.marketFilms.forEach((f) => { if (f.stage === "upcoming") push(f, false, f.studioNome, f.genreId, Number(f.filmBudget || 0)); });
   return list.sort((a, b) => a.inWeeks - b.inWeeks || Number(b.player) - Number(a.player));
 }

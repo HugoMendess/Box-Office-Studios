@@ -15,7 +15,7 @@ function TrailerPanel({ p, weeksLeft }: { p: any; weeksLeft: number }) {
   const drops: TrailerDrop[] = [...(p.trailer ? [{ ...p.trailer, kind: "oficial" }] : []), ...(p.trailers || [])];
   const budget = Number(p.producao || p.filmBudget || 0);
   const genre = String(p.genre || p.genreId || "");
-  const plan: { kind: TrailerKind; at: number }[] = p.trailerPlan || trailerPlan(isSmallTrailerFilm(genre, budget), Math.max(0, weeksLeft), isBigTrailerFilm(genre, budget), isDuoTrailerFilm(genre));
+  const plan: { kind: TrailerKind; at: number }[] = p.trailerPlan || trailerPlan(isSmallTrailerFilm(genre, budget), Math.max(0, weeksLeft), isBigTrailerFilm(genre, budget), isDuoTrailerFilm(genre), p.modo === "streaming");
   const pending = plan.filter((s) => !drops.some((d) => d.kind === s.kind));
   if (!drops.length && !pending.length) return null;
   const total = drops.reduce((a, d) => a + Number(d.boost || 0), 0);
@@ -37,7 +37,7 @@ function TrailerPanel({ p, weeksLeft }: { p: any; weeksLeft: number }) {
         ))}
         {pending.map((s) => (
           <div key={s.kind} className="trailer-item pending">
-            <div className="trailer-item-head"><b>{TRAILER_LABEL[s.kind]}</b><small>{weeksLeft > s.at ? `sai faltando ${s.at} semanas · em ${weeksLeft - s.at} ${weeksLeft - s.at === 1 ? "semana" : "semanas"}` : "sai nesta semana"}</small></div>
+            <div className="trailer-item-head"><b>{TRAILER_LABEL[s.kind]}</b><small>{weeksLeft > s.at ? `sai faltando ${s.at} ${s.at === 1 ? "semana" : "semanas"} · em ${weeksLeft - s.at} ${weeksLeft - s.at === 1 ? "semana" : "semanas"}` : "sai nesta semana"}</small></div>
           </div>
         ))}
       </div>
@@ -537,9 +537,38 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
             </section>
           )}
 
-          {((film.kind === "scheduled" && source?.modo === "cinema") || (!film.isPlayer && film.stage === "upcoming")) && (
+          {(film.kind === "scheduled" || (!film.isPlayer && film.stage === "upcoming")) && (
             <TrailerPanel p={source} weeksLeft={weeksLeft} />
           )}
+
+          {source?.streamRun && (() => {
+            const run = source.streamRun;
+            const roy = run.royalties.reduce((a: number, b: number) => a + b, 0);
+            const views = run.views.reduce((a: number, b: number) => a + b, 0);
+            const maxV = Math.max(1, ...run.views);
+            return (
+              <section className="film-panel">
+                <header><h3>📺 Original de streaming</h3><span className="sub">{run.done ? `janela encerrada · ${run.platform}` : `semana ${run.week} de ${run.weeks} · ${run.platform}`}</span></header>
+                <div className="trailer-stats">
+                  <div><small>Adiantamento</small><b>{fmt(run.upfront)}</b></div>
+                  <div><small>Royalties</small><b className="pos">{fmt(roy)}</b></div>
+                  <div><small>Visualizações</small><b>{`${views >= 10 ? Math.round(views) : views.toFixed(1)} mi`}</b></div>
+                </div>
+                {run.views.length > 0 && (
+                  <div className="wk-chart" role="img" aria-label="Visualizações por semana">
+                    {run.views.map((v: number, i: number) => (
+                      <div key={i} className="wk-col" title={`Semana ${i + 1}: ${v.toFixed(1)} mi de views · ${fmt(run.royalties[i])}`}>
+                        <span className="wk-val">{v >= 10 ? Math.round(v) : v.toFixed(1)}</span>
+                        <span className="wk-bar"><i className="us" style={{ height: (v / maxV) * 100 + "%" }} /></span>
+                        <span className="wk-n">{i + 1}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <p className="footnote">{`O estúdio fica com 100%: adiantamento na estreia e royalties de US$ ${run.rate.toFixed(2).replace(".", ",")} por visualização durante ${run.weeks} semanas.`}</p>
+              </section>
+            );
+          })()}
 
           {rereleaseHistory.length > 0 && (
             <section className="film-panel">

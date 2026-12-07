@@ -1,4 +1,4 @@
-import { CINEMA_WEEKS, blurayFromTheatrical, competitionDrag, secondWeekendBand, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, legsMultiplier, studioCut, vodFromTheatrical, weeklyDrop } from "./boxoffice";
+import { CINEMA_WEEKS, minIntlRatio, blurayFromTheatrical, competitionDrag, secondWeekendBand, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, legsMultiplier, studioCut, vodFromTheatrical, weeklyDrop } from "./boxoffice";
 import {
   BASE_GENRE_TRENDS,
   EVENT_GENRES,
@@ -53,7 +53,7 @@ import { PLATFORMS, VOD_PLATFORMS, mixedScores, processMarket, seedMarket } from
 import { ageUpPeople, initPeople } from "./people";
 import { FACILITY_UNLOCK, RANK_PERKS, STUDIO_RANKS, computedRankIdx, perks, rankIdx } from "./progression";
 import { pushNews, weeklyNews } from "./news";
-import type { TrailerKind } from "./types";
+import type { StreamRun, TrailerKind } from "./types";
 import { criticsVisibleAt } from "./lookup";
 import { careerPerks, checkMilestones, initCareer, trackWeekend, xpForCareerEnd, xpForRelease } from "./career";
 import { pickGenreTitle } from "./titles";
@@ -435,8 +435,14 @@ export function isBigTrailerFilm(genre: string, budget: number) {
  * - terror, comédia, romance, biografia e musical: oficial (6) e final (2); com 4–5 semanas: 4 e 2;
  * - outros gêneros menores (drama, documentário...): um único trailer a 4 semanas.
  */
-export function trailerPlan(small: boolean, lead: number, big = false, duo = false): { kind: TrailerKind; at: number }[] {
+export function trailerPlan(small: boolean, lead: number, big = false, duo = false, streaming = false): { kind: TrailerKind; at: number }[] {
   if (lead < 1) return [];
+  // Direto no streaming: trailer oficial a 5 semanas e o final na semana anterior.
+  if (streaming) {
+    if (lead >= 5) return [{ kind: "oficial", at: 5 }, { kind: "final", at: 1 }];
+    if (lead >= 2) return [{ kind: "oficial", at: lead }, { kind: "final", at: 1 }];
+    return [{ kind: "unico", at: 1 }];
+  }
   if (big && lead >= 10) return [{ kind: "teaser", at: 10 }, { kind: "oficial", at: 6 }, { kind: "final", at: 2 }];
   if (big && lead >= 6) return [{ kind: "oficial", at: 6 }, { kind: "final", at: 2 }];
   if (big && lead >= 4) return [{ kind: "oficial", at: 4 }, { kind: "final", at: 2 }];
@@ -464,13 +470,12 @@ const TRAILER_RECORD_BASE = 160;
 
 /** Lança os trailers do calendário (jogador e rivais). Roda no início de cada semana. */
 function processTrailers(st: GameState) {
-  type Item = { f: any; player: boolean; studio: string; title: string; genre: string; budget: number; mk: number; audience: number; franchise: boolean; sequel: boolean };
+  type Item = { f: any; player: boolean; studio: string; title: string; genre: string; budget: number; mk: number; audience: number; franchise: boolean; sequel: boolean; streaming?: boolean; reunion?: boolean };
   const items: Item[] = [];
   st.scheduledReleases.forEach((p) => {
-    if (p.modo === "streaming") return;
     const reviews = p.reviews || (p.reviews = makeReviews(p, st));
     const fr = franchiseName(p);
-    items.push({ f: p, player: true, studio: st.studio, title: filmTitle(p), genre: p.genre, budget: Number(p.producao || 0), mk: marketingTotal(p), audience: reviews.audience, franchise: !!fr && fr !== "Sem franquia", sequel: !!p.sequel });
+    items.push({ f: p, player: true, studio: st.studio, title: filmTitle(p), genre: p.genre, budget: Number(p.producao || 0), mk: marketingTotal(p), audience: reviews.audience, franchise: !!fr && fr !== "Sem franquia", sequel: !!p.sequel, streaming: p.modo === "streaming", reunion: !!p.reunion });
   });
   st.marketFilms.forEach((f) => {
     if (f.stage !== "upcoming") return;
@@ -483,7 +488,7 @@ function processTrailers(st: GameState) {
     if (left < 1) continue;
     const small = isSmallTrailerFilm(it.genre, it.budget);
     if (!f.trailerPlan) {
-      f.trailerPlan = trailerPlan(small, left, isBigTrailerFilm(it.genre, it.budget), isDuoTrailerFilm(it.genre));
+      f.trailerPlan = trailerPlan(small, left, isBigTrailerFilm(it.genre, it.budget), isDuoTrailerFilm(it.genre), !!it.streaming);
       // Fenômenos de internet: terror é o gênero que mais "estoura" em trailer.
       const viralChance = HORROR_GENRES.includes(it.genre) ? (it.franchise ? 0.25 : 0.14) : 0.04;
       f.trailerViral = Math.random() < viralChance;
@@ -504,10 +509,10 @@ function processTrailers(st: GameState) {
         views = teaser.views * rand(1.15, 1.7);
         likes = Math.round(clamp(teaser.likes + rand(-2, 3), 40, 99));
       } else {
-        const franchiseF = it.sequel ? 1.7 : it.franchise ? 1.3 : 1;
+        const franchiseF = it.reunion ? 2.6 : it.sequel ? 1.7 : it.franchise ? 1.3 : 1;
         const genreF = EVENT_GENRES.includes(it.genre) ? 1.45 : HORROR_GENRES.includes(it.genre) ? 1.15 : 0.85;
         const trend = (st.genreTrends[it.genre] || 50) / 50;
-        const fame = it.player ? 0.6 + Math.min(1.2, st.rep / 100) : 1.1;
+        const fame = (it.player ? 0.6 + Math.min(1.2, st.rep / 100) : 1.1) * (it.streaming ? 0.8 : 1);
         views = Math.max(0.4, (2 + (it.mk / 1e6) * 0.3) * franchiseF * genreF * (0.7 + 0.3 * trend) * fame * rand(0.75, 1.3)) * (step.kind === "teaser" ? rand(0.55, 0.85) : 1)
           * (f.trailerViral ? (HORROR_GENRES.includes(it.genre) ? rand(4, 11) : rand(1.8, 3)) : 1);
         const feel = Number(f.trailerFeel) + rand(-3, 3);
@@ -1072,7 +1077,8 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
     const cap = competitiveOpeningCap(rank, sameWeek.length + 1, maturity);
     const ratio = us > cap ? cap / us : 1;
     us *= ratio;
-    const intl = Math.min(o.openingIntl * sequelLift * reach * perkBonus * kc * drag * ratio, us * anchor.intlRatioCap);
+    const intlCap = Math.max(anchor.intlRatioCap, minIntlRatio(p.genre, tier, productionValue) * 1.05);
+    const intl = Math.max(us * minIntlRatio(p.genre, tier, productionValue), Math.min(o.openingIntl * sequelLift * reach * perkBonus * kc * drag * ratio, us * intlCap));
     samples.push({ us, intl, global: us + intl, drop: o.dropFactor, legs: o.intlLegs, drag });
   }
   samples.sort((a, b) => a.us - b.us);
@@ -1255,7 +1261,58 @@ function franchiseOpeningNews(st: GameState, p: Production, releaseId: string, t
  * A estreia de referência soma o público das séries reunidas, e a expectativa
  * cresce com o carinho dos fãs e com uma campanha à altura do evento.
  */
+/**
+ * Reunião da franquia: o público de todos os capítulos converge num evento.
+ * Com qualidade à altura e campanha grande, a estreia supera o maior filme
+ * da série (como os grandes filmes de equipe de super-heróis).
+ */
+function reunionAnchor(st: GameState, p: Production, openingUS: number, reviews?: { critics: number; audience: number } | null) {
+  const films = playerFranchiseFilms(st, p.reunion || "").filter((f) => f.id !== p.id);
+  const series = films.map((f) => {
+    const aud = Number(f.audience || 60), crit = Number(f.critics || 60);
+    const us = Number(f.theatricalUS || 0), glob = Number(f.theatricalGlobal || f.theatrical || 0);
+    return { best: Number(f.openingUS || f.weeklyUS?.[0] || 0), love: clamp((aud - 70) / 25, 0, 1) * 0.6 + clamp((crit - 60) / 35, 0, 1) * 0.4, q: (aud + crit) / 2, mkt: Number(f.marketing || 0), budget: Number(f.productionBudget || f.filmBudget || 0), intlRatio: us > 0 ? Math.max(0, glob - us) / us : 0 };
+  }).filter((x) => x.best > 0).sort((a, b) => b.best - a.best);
+  if (!series.length) return null;
+  const top = series[0].best;
+  // Público somado: a maior bilheteria da série + uma parte de cada capítulo (há sobreposição).
+  const ref = Math.min(top * 1.4, top + (series[1]?.best || 0) * 0.22 + series.slice(2).reduce((s, x) => s + x.best * 0.08, 0));
+  // Peso dos capítulos recentes no carinho do público.
+  const recent = series.slice(0, 4);
+  const love = recent.reduce((s, x) => s + x.love, 0) / recent.length;
+  const qPrev = recent.reduce((s, x) => s + x.q, 0) / recent.length;
+  const qNew = reviews ? (reviews.critics + reviews.audience) / 2 : qPrev;
+  const leads = p.cast.filter((c) => c.role === "protagonista").length;
+  let hi = 1.06 + 0.3 * love + 0.025 * Math.min(6, Math.max(0, leads - 1));
+  { const dq = clamp((qNew - qPrev) / 100, -0.3, 0.2); hi *= 1 + dq * (dq < 0 ? 1.3 : 0.7); }
+  const mPrev = Math.max(...series.map((x) => x.mkt));
+  const mNew = Number(p.marketing || marketingTotal(p) || 0);
+  const mRef = Math.max(mPrev * 1.15, ref * 0.45);
+  const mRatio = mRef > 0 ? mNew / mRef : 1;
+  hi *= Math.pow(clamp(mRatio, 0.08, 1.6), mRatio < 1 ? 0.5 : 0.3);
+  const bPrev = Math.max(...series.map((x) => x.budget));
+  const bNew = effectiveProduction(st, p);
+  if (bPrev > 0 && bNew > 0) hi *= Math.pow(clamp(bNew / bPrev, 0.4, 1.8), bNew < bPrev ? 0.35 : 0.12);
+  hi = clamp(hi, 0.45, 1.5);
+  const cap = ref * hi;
+  const floor = top * (0.55 + 0.35 * love) * Math.sqrt(clamp(mRatio, 0.1, 1));
+  let soft = openingUS > cap ? Math.min(cap * 1.06, cap + (openingUS - cap) * 0.05) : openingUS;
+  if (soft < floor) soft = floor;
+  // Evento anunciado com campanha à altura e filme bom: os fãs de todos os capítulos comparecem.
+  if (mRatio >= 0.7 && qNew >= qPrev - 6) {
+    const target = cap * 0.96;
+    if (soft < target) soft += (target - soft) * clamp(0.55 + love * 0.35, 0, 0.9);
+  }
+  const maxIntl = Math.max(...series.map((x) => x.intlRatio));
+  return {
+    k: openingUS > 0 ? soft / openingUS : 1, cap, floor, prevOpening: top, prevTitle: `Reunião: ${p.reunion}`,
+    prevGlobal: 0, love, chapter: productionChapter(st, p), fatigue: 1, mPrev, mNew,
+    intlRatioCap: maxIntl > 0 ? maxIntl * 1.15 : Infinity,
+  };
+}
+
 function crossoverAnchor(st: GameState, p: Production, openingUS: number, reviews?: { critics: number; audience: number } | null) {
+  if (p.reunion) return reunionAnchor(st, p, openingUS, reviews);
   const names = (p.crossover || []).filter((n, i, a) => n && a.indexOf(n) === i);
   if (names.length < 2) return null;
   const films = [...(st.history || []), ...(st.activeReleases || [])] as any[];
@@ -1392,6 +1449,49 @@ function sequelCompetitionMultiplier(sameWeekend: any[], sequel: boolean) {
   return 1;
 }
 
+/** Calendário de visualizações de um original de streaming (royalties semanais). */
+export function streamRunFor(st: GameState, p: Production, platform: string, q: number, upfront: number): StreamRun {
+  const pl = PLATFORMS.find((x) => x.nome === platform);
+  const genreF = EVENT_GENRES.includes(p.genre) ? 1.25 : HORROR_GENRES.includes(p.genre) ? 1.1 : 1;
+  const frF = p.reunion ? 1.8 : p.sequel ? 1.3 : franchiseName(p) !== "Sem franquia" ? 1.1 : 1;
+  const qf = 0.4 + clamp(q, 0, 100) / 100;
+  const mk = Number(p.marketing || marketingTotal(p) || 0);
+  const baseViews = (6 + (mk / 1e6) * 0.3 + (Number(p.producao || 0) / 1e6) * 0.07) * qf * genreF * frF
+    * trailerMult(p) * clamp(pl?.mult || 1, 0.85, 1.25) * (0.85 + Math.min(0.4, st.rep / 250)) * rand(0.85, 1.15);
+  return { platform, upfront, baseViews: +baseViews.toFixed(2), decay: +clamp(0.7 + (q / 100) * 0.2, 0.72, 0.9).toFixed(3), week: 0, weeks: 12, views: [], royalties: [], rate: 0.28 };
+}
+
+/** Paga os royalties semanais dos originais de streaming do jogador. */
+function processStreamRoyalties(st: GameState) {
+  for (const f of st.history) {
+    const run = f.streamRun;
+    if (!run || run.done) continue;
+    const views = run.baseViews * Math.pow(run.decay, run.week) * rand(0.9, 1.1);
+    const pay = Math.round(views * 1e6 * run.rate);
+    run.week++;
+    run.views.push(+views.toFixed(2));
+    run.royalties.push(pay);
+    st.money += pay;
+    f.studioRevenue = Number(f.studioRevenue || 0) + pay;
+    f.lifetimeGross = Number(f.lifetimeGross || 0) + pay;
+    f.profit = Number(f.profit || 0) + pay;
+    f.grossWeeks = [...(f.grossWeeks || []), pay];
+    // Destaque no ranking semanal do streaming.
+    st.streamCharts = (st.streamCharts || []).filter((e) => e.filmId !== f.id);
+    st.streamCharts.push({ titulo: f.titulo, plataforma: run.platform, viewScore: Math.round(clamp(views * 2.4, 10, 99)), semanas: run.week, isPlayer: true, filmId: f.id, studioNome: st.studio });
+    if (run.week >= run.weeks) {
+      run.done = true;
+      const total = run.royalties.reduce((a, b) => a + b, 0);
+      const totalViews = run.views.reduce((a, b) => a + b, 0);
+      f.phases = [...(f.phases || []), { n: `Royalties (${run.weeks} semanas)`, v: total }];
+      f.status = f.studioRevenue > f.cost * 1.15 ? "hit" : f.studioRevenue < f.cost ? "flop" : "ok";
+      pushNews(st, { cat: "estudio", studio: st.studio, filmId: f.id, tone: f.status === "flop" ? "down" : "up", weight: 3,
+        headline: `"${f.titulo}" fecha a janela de estreia na ${run.platform} com ${Math.round(totalViews)} milhões de visualizações`,
+        body: `Além do adiantamento de ${fmt(run.upfront)}, a ${st.studio} recebeu ${fmt(total)} em royalties.` });
+    }
+  }
+}
+
 function activateScheduledReleases(st: GameState) {
   const due = st.scheduledReleases.filter(
     (r) => r.releaseYear < st.ano || (r.releaseYear === st.ano && r.releaseWeek <= st.week),
@@ -1402,7 +1502,11 @@ function activateScheduledReleases(st: GameState) {
     if (p.modo === "streaming") {
       markPlayerRelease(st);
       const platform = PLATFORMS.find((pl) => pl.nome === p.platform) || PLATFORMS[0];
-      const licensing = clamp(5e6 + (p.producao * 0.08 + (p.quality || reviews.critics) * 220000) * platform.mult * rand(0.9, 1.1), 5e6, 40e6);
+      // Original de streaming: adiantamento a partir de US$ 50M + royalties semanais
+      // por visualização. O estúdio fica com 100% de tudo.
+      const q = clamp(p.quality || (reviews.critics + reviews.audience) / 2, 0, 100);
+      const licensing = Math.round(clamp(50e6 + (Number(p.producao || 0) * 0.4 + Math.max(0, q - 55) * 0.6e6) * clamp(platform.mult, 0.85, 1.25) * rand(0.95, 1.05), 50e6, 220e6));
+      const run = streamRunFor(st, p, platform.nome, q, licensing);
       const result: HistoryFilm = {
         id: "f" + Math.random().toString(36).slice(2, 9),
         titulo: filmTitle(p),
@@ -1431,9 +1535,14 @@ function activateScheduledReleases(st: GameState) {
         dirNome: p.dirName || "—",
         writerNome: p.writerName || "—",
         castNames: p.castNames || [],
-        phases: [{ n: "Licenciamento (" + platform.nome + ")", v: licensing }],
+        castIds: p.cast.map((c) => ({ id: c.id, role: c.role })),
+        dirId: p.dir?.id,
+        writerId: p.writer?.id,
+        reunion: p.reunion,
+        phases: [{ n: "Adiantamento (" + platform.nome + ")", v: licensing }],
         grossWeeks: [licensing],
-        streamHistory: [{ platform: platform.nome, weeks: 1, bid: licensing }],
+        streamHistory: [{ platform: platform.nome, weeks: run.weeks, bid: licensing }],
+        streamRun: run,
         rereleases: 0,
         week: p.releaseWeek,
         ano: p.releaseYear,
@@ -1451,6 +1560,7 @@ function activateScheduledReleases(st: GameState) {
       st.productions = st.productions.filter((x) => x.id !== p.id);
       st.filme++;
       st.money += licensing;
+      toast(st, `📺 "${result.titulo}" estreou na ${platform.nome}: adiantamento de ${fmt(licensing)}. Os royalties por visualização entram toda semana.`, "ok");
       onPlayerCareerEnd(st, result.titulo, result.profit, result.cost, result.status);
       xpForRelease(st);
       xpForCareerEnd(st, licensing * 3, result.status);
@@ -1505,7 +1615,11 @@ function activateScheduledReleases(st: GameState) {
     {
       const anchor = franchiseAnchor(st, p, opening.openingUS, reviews);
       if (anchor.k !== 1) opening = { ...opening, openingUS: opening.openingUS * anchor.k, openingIntl: opening.openingIntl * anchor.k };
-      if (opening.openingIntl > opening.openingUS * anchor.intlRatioCap) opening = { ...opening, openingIntl: opening.openingUS * anchor.intlRatioCap };
+      // Gêneros-evento e filmes grandes: o exterior sempre supera os EUA.
+      const minR = minIntlRatio(p.genre, tier, productionValue);
+      const intlCap = Math.max(anchor.intlRatioCap, minR * 1.05);
+      if (opening.openingIntl > opening.openingUS * intlCap) opening = { ...opening, openingIntl: opening.openingUS * intlCap };
+      if (opening.openingIntl < opening.openingUS * minR) opening = { ...opening, openingIntl: opening.openingUS * minR };
     }
     // Competição de calendário: vários filmes fortes na mesma data dividem o
     // público. O ajuste é aplicado antes do crédito financeiro, evitando que
@@ -2060,6 +2174,63 @@ export function sequelTeam(st: GameState, sourceId: string) {
   return { source, members, franchise, chapter, demand, costFactor };
 }
 
+/** Filmes lançados do jogador numa franquia, do mais antigo ao mais novo. */
+export function playerFranchiseFilms(st: GameState, franchise: string): any[] {
+  const seen = new Set<string>();
+  return ([...st.history, ...st.activeReleases] as any[])
+    .filter((f) => (f.isPlayer !== false) && (f.franchise || "") === franchise && !seen.has(f.id) && seen.add(f.id))
+    .sort((a, b) => (Number(a.releaseYear || a.ano || 0) * 60 + Number(a.releaseWeek || a.week || 0)) - (Number(b.releaseYear || b.ano || 0) * 60 + Number(b.releaseWeek || b.week || 0)));
+}
+
+/**
+ * Filme-reunião de uma franquia: todos os protagonistas dos filmes anteriores
+ * voltam como protagonistas, até 2 coadjuvantes de cada filme voltam como
+ * coadjuvantes, e o melhor roteirista e o melhor diretor da série comandam.
+ */
+export function reunionTeam(st: GameState, franchise: string) {
+  const films = playerFranchiseFilms(st, franchise);
+  if (films.length < 2) return null;
+  const busy = (id: string) => st.productions.some((p) => p.writer?.id === id || p.dir?.id === id || p.cast.some((c) => c.id === id));
+  type Member = { key: string; kind: "writer" | "dir" | "cast"; role: CastSlot["role"] | "roteiro" | "direcao"; person: Person; fee: number; available: boolean; reason?: string; from: string };
+  const members: Member[] = [];
+  const used = new Set<string>();
+  const add = (kind: Member["kind"], role: Member["role"], person: Person | undefined, from: string) => {
+    if (!person || used.has(person.id)) return;
+    used.add(person.id);
+    const reason = person.status !== "ativo" ? "Aposentado(a)" : busy(person.id) ? "Filmando outro projeto" : undefined;
+    members.push({ key: kind + ":" + person.id, kind, role, person, fee: Math.round(contractCost(st, person, 1) * recentSuccessBonus(st, person)), available: !reason, reason, from });
+  };
+  // Melhor roteirista/diretor: quem assinou o filme mais bem avaliado (com fama de desempate).
+  const score = (f: any, p?: Person) => Number(f.critics || 0) * 0.55 + Number(f.audience || 0) * 0.35 + Number(p?.fama || 0) * 0.1;
+  const bestOf = (key: "writerId" | "dirId", group: "roteiristas" | "diretores") => {
+    const opts = films.map((f) => ({ f, p: f[key] ? getPerson(st, group, f[key]) : undefined }))
+      .filter((o) => o.p) as { f: any; p: Person }[];
+    opts.sort((a, b) => Number(b.p.status === "ativo" && !busy(b.p.id)) - Number(a.p.status === "ativo" && !busy(a.p.id)) || score(b.f, b.p) - score(a.f, a.p));
+    return opts[0];
+  };
+  const w = bestOf("writerId", "roteiristas");
+  const d = bestOf("dirId", "diretores");
+  if (w) add("writer", "roteiro", w.p, filmTitle(w.f));
+  if (d) add("dir", "direcao", d.p, filmTitle(d.f));
+  films.forEach((f) => (f.castIds || []).filter((c: any) => c.role === "protagonista").forEach((c: any) => add("cast", "protagonista", getPerson(st, "elenco", c.id), filmTitle(f))));
+  films.forEach((f) => (f.castIds || []).filter((c: any) => c.role === "coadjuvante").slice(0, 2).forEach((c: any) => add("cast", "coadjuvante", getPerson(st, "elenco", c.id), filmTitle(f))));
+  const titles = new Set([...st.history, ...st.activeReleases, ...st.scheduledReleases, ...st.productions]
+    .filter((x: any) => (x.franchise || "") === franchise)
+    .map((x: any) => String(x.titulo || x.title || x.id).trim().toLocaleLowerCase()));
+  const chapter = titles.size + 1;
+  // Gênero: o mais frequente da franquia (empate: o do filme mais recente).
+  const count = new Map<string, number>();
+  films.forEach((f) => { const g = f.genreId || f.genre; if (g) count.set(g, (count.get(g) || 0) + 1); });
+  const last = films[films.length - 1];
+  let genre = last.genreId || last.genre || "acao";
+  count.forEach((n, g) => { if (n > (count.get(genre) || 0)) genre = g; });
+  const costFactor = genreCostFactor(genre, chapter);
+  members.forEach((m) => { m.fee = Math.round(m.fee * costFactor); });
+  const best = Math.max(...films.map((f) => Number(f.theatricalGlobal || f.theatrical || 0)));
+  const inProgress = [...st.productions, ...st.scheduledReleases].some((p) => p.reunion === franchise);
+  return { franchise, films, members, chapter, genre, last, best, costFactor, inProgress };
+}
+
 export function chooseContract(st: GameState, p: Person, type: number, factor?: number) {
   const f = factor ?? productionCostFactor(st, managedProduction(st));
   const existing = st.contracts[p.id];
@@ -2403,6 +2574,7 @@ export function advanceWeek(st: GameState, n = 1) {
     processPendingRereleases(st);
     notifyRereleaseEligibility(st);
     processReleases(st);
+    processStreamRoyalties(st);
     processMarket(st);
     if (!st.stock) st.stock = initPlayerStock(st);
     if (!st.stockMarket) st.stockMarket = initRivalStocks();
