@@ -1,5 +1,6 @@
 import { FranchisesScreen } from "./FranchisesScreen";
 import { TrailersScreen } from "./TrailersScreen";
+import { PresaleScreen } from "./PresaleScreen";
 import { useEffect, useReducer, useRef, useState, type Dispatch } from "react";
 import { reducer } from "@/game/reducer";
 import { loadSave, persistSave } from "@/game/save";
@@ -87,8 +88,8 @@ export function GameApp() {
       saveTimer.current = null;
       const flush = () => {
         lastSaved.current = latestState.current;
-        persistSave(latestState.current);
-        void persistLocalDb(latestState.current);
+        const txt = persistSave(latestState.current);
+        void persistLocalDb(latestState.current, txt);
         idleSave.current = null;
       };
       const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
@@ -117,8 +118,8 @@ export function GameApp() {
         window.clearTimeout(saveTimer.current);
         saveTimer.current = null;
       }
-      persistSave(latestState.current);
-      void persistLocalDb(latestState.current);
+      const txt = persistSave(latestState.current);
+      void persistLocalDb(latestState.current, txt);
     };
     const onHide = () => {
       if (document.visibilityState === "hidden") flushSave();
@@ -220,6 +221,7 @@ export function GameApp() {
   else if (st.view === "tomatoes") body = <GoldenTomatoesScreen st={st} dispatch={gameDispatch} />;
   else if (st.view === "crowdgrade") body = <CrowdGradeScreen st={st} dispatch={gameDispatch} />;
   else if (st.view === "trailers") body = <TrailersScreen st={st} dispatch={gameDispatch} />;
+  else if (st.view === "presale") body = <PresaleScreen st={st} dispatch={gameDispatch} />;
   else if (st.view === "franchises") body = <FranchisesScreen st={st} dispatch={gameDispatch} />;
   else if (st.view === "nowplaying") body = <NowPlayingScreen st={st} dispatch={gameDispatch} />;
   else if (st.view === "boxoffice") body = <BoxOfficeGlobalScreen st={st} dispatch={gameDispatch} />;

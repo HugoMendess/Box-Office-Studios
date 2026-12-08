@@ -44,13 +44,13 @@ export async function clearLocalDbSave() {
   });
 }
 
-export async function persistLocalDb(state: GameState | null) {
+export async function persistLocalDb(state: GameState | null, txt?: string) {
   const db = await openDb();
   if (!db) return;
   return new Promise<void>((resolve) => {
     const tx = db.transaction(STORE, "readwrite");
     const store = tx.objectStore(STORE);
-    if (state) store.put(stateToTxt(state), KEY);
+    if (state) store.put(txt || stateToTxt(state), KEY);
     else store.delete(KEY);
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); resolve(); };

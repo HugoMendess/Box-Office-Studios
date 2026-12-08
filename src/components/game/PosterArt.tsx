@@ -1,6 +1,6 @@
 import { memo, useId, type ReactNode } from "react";
 import { hashStr, seededRand } from "@/game/helpers";
-import { GENRE_MOTIF, HEAD_PROFILE, bustArt, motifArt, pickTitleType, titleMotif, type BustOpts } from "./posterKit";
+import { CREDIT_FONTS, GENRE_MOTIF, HEAD_PROFILE, bustArt, motifArt, pickTitleType, titleMotif, type BustOpts } from "./posterKit";
 
 /* ------------------------------------------------------------------ */
 /* Pôsteres procedurais — estilo "blockbuster"                         */
@@ -22,6 +22,8 @@ export type PosterInfo = {
   dateLabel?: string;
   /** Quantos protagonistas o filme tem (quando conhecido). */
   leads?: number;
+  /** Formatos de exibição (imax, 3d): viram selos no rodapé. */
+  formats?: string[];
 };
 
 type Rng = () => number;
@@ -175,7 +177,24 @@ const POSES: Record<Pose, Body> = {
   crouch: { head: [9, -57], sh: [[-3, -48], [17, -50]], hip: [[-3, -25], [9, -25]], arms: [[[-16, -40], [-30, -30]], [[21, -28], [25, 0]]], legs: [[[-17, -18], [-19, 0]], [[14, -3], [30, -1]]] },
 };
 
-type Figure = { x: number; base: number; h: number; pose: Pose; prop?: Prop; flip?: boolean; cape?: string; depth?: number; hat?: boolean; mask?: boolean; shirt?: string; pants?: string; skin?: string; face?: boolean; glowEyes?: string; chest?: string };
+/** Uniforme de herói: cor principal, acabamento (luvas, botas, cinto) e emblema. */
+type Suit = { main: string; trim: string; emblem: string; lenses?: boolean; emblemShape?: 0 | 1 | 2 | 3 };
+type Figure = { x: number; base: number; h: number; pose: Pose; prop?: Prop; flip?: boolean; cape?: string; depth?: number; hat?: boolean; mask?: boolean; shirt?: string; pants?: string; skin?: string; face?: boolean; glowEyes?: string; chest?: string; suit?: Suit };
+
+/** Gradiente de volume (definido no <defs> do pôster em renderização). */
+let FIG_SHADE = "";
+
+/** Paleta de uniformes de super-herói (principal, acabamento, emblema). */
+const SUITS: Suit[] = [
+  { main: "#b3202a", trim: "#1d3f8f", emblem: "#ffd23f" },
+  { main: "#1f3f9a", trim: "#b3202a", emblem: "#f4f4f4" },
+  { main: "#1b1d24", trim: "#c9a23a", emblem: "#f2c94c", lenses: true },
+  { main: "#1f7a4d", trim: "#0e2e22", emblem: "#d6ff5c" },
+  { main: "#5b2a86", trim: "#1a0f2a", emblem: "#ffb84d", lenses: true },
+  { main: "#26324a", trim: "#0d1320", emblem: "#4de3ff", lenses: true },
+  { main: "#d4462a", trim: "#2a2a2a", emblem: "#ffe08a" },
+  { main: "#0f6e8c", trim: "#f2b33d", emblem: "#ffffff" },
+];
 
 function torsoPath(b: Body) {
   const [sl, sr] = b.sh, [hl, hr] = b.hip;
@@ -231,19 +250,49 @@ function person(f: Figure, fill: string, rim: string | null, accent: string, pro
   // Cabelo varia por personagem (0 = raspado/capacete, 1 = curto, 2 = comprido, 3 = rabo de cavalo).
   const hair = Math.abs(Math.round(f.x * 7 + f.h * 3)) % 4;
   const hairColor = ["#2a1a10", "#4a2e1a", "#c99a5b", "#111111"][Math.abs(Math.round(f.x + f.h)) % 4];
+  const suit = f.suit;
   const parts = (color: string, isRim: boolean) => {
-    const shirt = !isRim && f.shirt ? f.shirt : color;
-    const pants = !isRim && f.pants ? f.pants : color;
-    const skin = !isRim && f.skin ? f.skin : color;
+    const shirt = !isRim && suit ? suit.main : !isRim && f.shirt ? f.shirt : color;
+    const pants = !isRim && suit ? suit.main : !isRim && f.pants ? f.pants : color;
+    const skin = !isRim && suit ? suit.main : !isRim && f.skin ? f.skin : color;
+    // Botas e luvas: um tom mais escuro (ou o acabamento do uniforme).
+    const boot = isRim || color.startsWith("url") ? color : suit ? suit.trim : mix(pants, "#000000", 0.38);
+    const glove = isRim || color.startsWith("url") ? color : suit ? suit.trim : skin;
     return (
       <>
         {f.cape && <path d={`M${b.sh[0][0]} ${b.sh[0][1]} L${b.sh[1][0]} ${b.sh[1][1]} C${b.sh[1][0] + 12} ${b.sh[1][1] + 30} ${b.sh[1][0] + 22} ${b.sh[1][1] + 62} ${b.sh[1][0] + 16} ${-2} Q${0} ${6} ${b.sh[0][0] - 16} ${-4} C${b.sh[0][0] - 20} ${b.sh[0][1] + 50} ${b.sh[0][0] - 8} ${b.sh[0][1] + 24} ${b.sh[0][0]} ${b.sh[0][1]} Z`} fill={isRim ? color : f.cape} />}
-        {b.legs.map(([j, e], i) => <g key={"lg" + i}>{taper(b.hip[i], j, 13.5, 9.6, pants, "th")}{taper(j, e, 9.6, 6.4, pants, "sh")}<path d={`M${r1(e[0] - (i ? 2.5 : 6.5))} ${r1(e[1] + 0.5)} Q${r1(e[0] + (i ? 7 : 2))} ${r1(e[1] + 1)} ${r1(e[0] + (i ? 6.5 : 2.5))} ${r1(e[1] - 2.5)} L${r1(e[0] + (i ? 1 : -3))} ${r1(e[1] - 4)} Z`} fill={pants} /></g>)}
+        {b.legs.map(([j, e], i) => {
+          const knee: P2 = [j[0] + (e[0] - j[0]) * 0.5, j[1] + (e[1] - j[1]) * 0.5];
+          return <g key={"lg" + i}>{taper(b.hip[i], j, 13.5, 9.6, pants, "th")}{taper(j, e, 9.6, 6.4, pants, "sh")}{taper(knee, e, 8.4, 7, boot, "bt")}<path d={`M${r1(e[0] - (i ? 2.5 : 6.5))} ${r1(e[1] + 0.5)} Q${r1(e[0] + (i ? 7 : 2))} ${r1(e[1] + 1)} ${r1(e[0] + (i ? 6.5 : 2.5))} ${r1(e[1] - 2.5)} L${r1(e[0] + (i ? 1 : -3))} ${r1(e[1] - 4)} Z`} fill={boot} /></g>;
+        })}
         <path d={torsoPath(b)} fill={shirt} />
-        {b.arms.map(([j, e], i) => <g key={"ar" + i}>{taper(b.sh[i], j, 9.6, 7.2, shirt, "ua")}{taper(j, e, 7.2, 5.4, shirt, "fa")}<ellipse cx={e[0]} cy={e[1]} rx={3.4} ry={3.9} fill={skin} /></g>)}
+        {!isRim && !color.startsWith("url") && (
+          <g>
+            {/* Peitoral e abdômen: volume no tronco. */}
+            <path d={`M${r1((b.sh[0][0] + b.sh[1][0]) / 2)} ${r1(b.sh[0][1] + 3)} L${r1((b.hip[0][0] + b.hip[1][0]) / 2)} ${r1(b.hip[0][1] - 2)}`} stroke={mix(shirt, "#000000", 0.35)} strokeWidth={0.7} opacity={0.6} />
+            <path d={`M${r1(b.sh[0][0] + 3)} ${r1(b.sh[0][1] + 10)} Q${r1((b.sh[0][0] + b.sh[1][0]) / 2)} ${r1(b.sh[0][1] + 15)} ${r1(b.sh[1][0] - 3)} ${r1(b.sh[1][1] + 10)}`} stroke={mix(shirt, "#000000", 0.3)} strokeWidth={0.6} fill="none" opacity={0.55} />
+            {/* Cinto. */}
+            <path d={`M${r1(b.hip[0][0] - 2)} ${r1(b.hip[0][1] - 1)} L${r1(b.hip[1][0] + 2)} ${r1(b.hip[1][1] - 1)}`} stroke={suit ? suit.trim : mix(pants, "#000000", 0.5)} strokeWidth={2.6} />
+            {suit && <rect x={r1((b.hip[0][0] + b.hip[1][0]) / 2 - 2)} y={r1(b.hip[0][1] - 2.6)} width={4} height={3.2} rx={0.6} fill={suit.emblem} />}
+          </g>
+        )}
+        {b.arms.map(([j, e], i) => {
+          const fore: P2 = [j[0] + (e[0] - j[0]) * 0.45, j[1] + (e[1] - j[1]) * 0.45];
+          return <g key={"ar" + i}>{taper(b.sh[i], j, 9.6, 7.2, shirt, "ua")}{taper(j, e, 7.2, 5.4, shirt, "fa")}{suit && taper(fore, e, 6.2, 5.6, glove, "gl")}<ellipse cx={e[0]} cy={e[1]} rx={3.4} ry={3.9} fill={suit ? glove : skin} /></g>;
+        })}
+        {!isRim && suit && (() => {
+          const cx = (b.sh[0][0] + b.sh[1][0]) / 2, cy = b.sh[0][1] + 9;
+          const sh = suit.emblemShape ?? 0;
+          return <g key="emb">
+            {sh === 0 && <path d={`M${r1(cx)} ${r1(cy - 5.5)} L${r1(cx + 6)} ${r1(cy)} L${r1(cx)} ${r1(cy + 5.5)} L${r1(cx - 6)} ${r1(cy)} Z`} fill={suit.emblem} stroke={suit.trim} strokeWidth={0.6} />}
+            {sh === 1 && <path d={`M${r1(cx)} ${r1(cy - 6)} L${r1(cx + 1.8)} ${r1(cy - 1.8)} L${r1(cx + 6)} ${r1(cy - 1.5)} L${r1(cx + 2.6)} ${r1(cy + 1.4)} L${r1(cx + 3.8)} ${r1(cy + 5.6)} L${r1(cx)} ${r1(cy + 3.2)} L${r1(cx - 3.8)} ${r1(cy + 5.6)} L${r1(cx - 2.6)} ${r1(cy + 1.4)} L${r1(cx - 6)} ${r1(cy - 1.5)} L${r1(cx - 1.8)} ${r1(cy - 1.8)} Z`} fill={suit.emblem} />}
+            {sh === 2 && <g><circle cx={r1(cx)} cy={r1(cy)} r={4.6} fill={suit.emblem} opacity={0.35} /><circle cx={r1(cx)} cy={r1(cy)} r={2.8} fill={suit.emblem} /></g>}
+            {sh === 3 && <path d={`M${r1(cx - 7)} ${r1(cy - 3)} L${r1(cx + 7)} ${r1(cy - 3)} L${r1(cx)} ${r1(cy + 6)} Z`} fill={suit.emblem} stroke={suit.trim} strokeWidth={0.6} />}
+          </g>;
+        })()}
         <path d={`M${b.head[0] - 3.4} ${b.head[1] + 4} L${(b.sh[0][0] + b.sh[1][0]) / 2 - 5} ${(b.sh[0][1] + b.sh[1][1]) / 2 + 1} L${(b.sh[0][0] + b.sh[1][0]) / 2 + 5} ${(b.sh[0][1] + b.sh[1][1]) / 2 + 1} L${b.head[0] + 3.4} ${b.head[1] + 4} Z`} fill={skin} />
         <path d={`M${b.head[0] - 6} ${b.head[1] - 1} Q${b.head[0] - 6.4} ${b.head[1] - 8.2} ${b.head[0]} ${b.head[1] - 8.2} Q${b.head[0] + 6.4} ${b.head[1] - 8.2} ${b.head[0] + 6} ${b.head[1] - 1} Q${b.head[0] + 5.6} ${b.head[1] + 5.4} ${b.head[0] + 1.2} ${b.head[1] + 7.6} Q${b.head[0]} ${b.head[1] + 8} ${b.head[0] - 1.2} ${b.head[1] + 7.6} Q${b.head[0] - 5.6} ${b.head[1] + 5.4} ${b.head[0] - 6} ${b.head[1] - 1} Z`} fill={skin} />
-        {!f.hat && !f.mask && hair !== 0 && (
+        {!f.hat && !f.mask && !(suit && suit.lenses) && hair !== 0 && (
           <path fill={isRim ? color : f.skin ? hairColor : color} d={
             hair === 1 ? `M${b.head[0] - 6.8} ${b.head[1] - 1} Q${b.head[0] - 7} ${b.head[1] - 9.5} ${b.head[0]} ${b.head[1] - 9} Q${b.head[0] + 7.5} ${b.head[1] - 9} ${b.head[0] + 6.8} ${b.head[1] - 1} Q${b.head[0]} ${b.head[1] - 5} ${b.head[0] - 6.8} ${b.head[1] - 1} Z`
             : hair === 2 ? `M${b.head[0] - 7} ${b.head[1] + 1} Q${b.head[0] - 8} ${b.head[1] - 10} ${b.head[0]} ${b.head[1] - 9.5} Q${b.head[0] + 8} ${b.head[1] - 10} ${b.head[0] + 7} ${b.head[1] + 1} L${b.head[0] + 8.5} ${b.head[1] + 13} L${b.head[0] + 4} ${b.head[1] + 11} L${b.head[0] + 5} ${b.head[1] - 2} L${b.head[0] - 5} ${b.head[1] - 2} L${b.head[0] - 4} ${b.head[1] + 11} L${b.head[0] - 8.5} ${b.head[1] + 13} Z`
@@ -253,6 +302,20 @@ function person(f: Figure, fill: string, rim: string | null, accent: string, pro
         {f.hat && <g fill={isRim ? color : pants}><ellipse cx={b.head[0]} cy={b.head[1] - 5} rx={13} ry={2.4} /><rect x={b.head[0] - 7} y={b.head[1] - 14} width={14} height={9} rx={3} /></g>}
         {!isRim && f.mask && <g><ellipse cx={b.head[0]} cy={b.head[1] + 0.5} rx={6.2} ry={7} fill="#e9e4d8" /><ellipse cx={b.head[0] - 2.4} cy={b.head[1] - 1} rx={1.4} ry={1.9} fill="#000" /><ellipse cx={b.head[0] + 2.4} cy={b.head[1] - 1} rx={1.4} ry={1.9} fill="#000" /></g>}
         {!isRim && f.face && <g><circle cx={b.head[0] - 2.4} cy={b.head[1] - 1} r={1.1} fill="#1b1b2f" /><circle cx={b.head[0] + 2.4} cy={b.head[1] - 1} r={1.1} fill="#1b1b2f" /><path d={`M${b.head[0] - 3} ${b.head[1] + 2.4} Q${b.head[0]} ${b.head[1] + 5.4} ${b.head[0] + 3} ${b.head[1] + 2.4}`} stroke="#1b1b2f" strokeWidth={1} fill="none" strokeLinecap="round" /></g>}
+        {!isRim && suit && (
+          <g>
+            <path d={`M${b.head[0] - 6} ${b.head[1] + 1} Q${b.head[0]} ${b.head[1] + 9} ${b.head[0] + 6} ${b.head[1] + 1} L${b.head[0] + 4} ${b.head[1] + 6} Q${b.head[0]} ${b.head[1] + 8.6} ${b.head[0] - 4} ${b.head[1] + 6} Z`} fill={suit.lenses ? suit.main : (f.skin || "#e0ac7f")} />
+            <path d={`M${b.head[0] - 5} ${b.head[1] - 2.4} L${b.head[0] - 1} ${b.head[1] - 0.8} L${b.head[0] - 1.6} ${b.head[1] + 0.8} L${b.head[0] - 4.6} ${b.head[1]} Z`} fill={suit.lenses ? "#ffffff" : "#f4f4f4"} opacity={0.95} />
+            <path d={`M${b.head[0] + 5} ${b.head[1] - 2.4} L${b.head[0] + 1} ${b.head[1] - 0.8} L${b.head[0] + 1.6} ${b.head[1] + 0.8} L${b.head[0] + 4.6} ${b.head[1]} Z`} fill={suit.lenses ? "#ffffff" : "#f4f4f4"} opacity={0.95} />
+          </g>
+        )}
+        {!isRim && !suit && !f.face && !f.mask && f.skin && (
+          <g stroke="#1a1010" strokeWidth={0.9} strokeLinecap="round" opacity={0.75}>
+            <path d={`M${b.head[0] - 3.6} ${b.head[1] - 1.2} L${b.head[0] - 1.2} ${b.head[1] - 0.8}`} />
+            <path d={`M${b.head[0] + 1.2} ${b.head[1] - 0.8} L${b.head[0] + 3.6} ${b.head[1] - 1.2}`} />
+            <path d={`M${b.head[0] - 1.4} ${b.head[1] + 4} L${b.head[0] + 1.4} ${b.head[1] + 4}`} strokeWidth={0.6} opacity={0.6} />
+          </g>
+        )}
         {!isRim && f.glowEyes && <g fill={f.glowEyes}><rect x={b.head[0] - 4} y={b.head[1] - 2} width={3} height={1.3} rx={0.6} /><rect x={b.head[0] + 1} y={b.head[1] - 2} width={3} height={1.3} rx={0.6} /></g>}
         {!isRim && f.chest && <circle cx={(b.sh[0][0] + b.sh[1][0]) / 2} cy={(b.sh[0][1] + b.hip[0][1]) / 2 - 8} r={2.6} fill={f.chest} />}
         {f.prop && f.prop !== "none" && (isRim ? <g opacity={0.9}>{propShape(f.prop, b, color, color, "rp")}</g> : propShape(f.prop, b, propColor, accent, "p"))}
@@ -262,9 +325,11 @@ function person(f: Figure, fill: string, rim: string | null, accent: string, pro
   const d = 1.1 / u;
   return (
     <g key={k} transform={`translate(${r1(f.x)} ${r1(f.base)}) scale(${r1((f.flip ? -1 : 1) * u * 100) / 100} ${r1(u * 100) / 100})`}>
+      <ellipse cx={0} cy={0.5} rx={24} ry={3.2} fill="#000000" opacity={0.35} />
       {rim && <g opacity={0.85} transform={`translate(${r1(d)} ${r1(-d * 0.4)})`}>{parts(rim, true)}</g>}
       {rim && <g opacity={0.6} transform={`translate(${r1(-d)} ${r1(-d * 0.4)})`}>{parts(rim, true)}</g>}
       {parts(fill, false)}
+      {FIG_SHADE && <g style={{ mixBlendMode: "multiply" }} opacity={0.62}>{parts(`url(#${FIG_SHADE})`, true)}</g>}
     </g>
   );
 }
@@ -549,7 +614,11 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
       const heroCape = rng() < 0.5;
       team.forEach((f, i) => {
         if (i === team.length - 1 && heroCape && f.depth === 0) f.cape = mix(pal.accent, pal.sil, 0.55);
-        if (f.depth === 0 && rng() < 0.5) f.chest = pal.glow;
+        const base = SUITS[(Math.floor(rng() * SUITS.length) + i * 3) % SUITS.length];
+        // Heróis mais ao fundo ficam envoltos na névoa da cena.
+        const fog = (f.depth || 0) * 0.16;
+        f.suit = { ...base, main: mix(base.main, pal.haze, fog), trim: mix(base.trim, pal.haze, fog), emblemShape: Math.floor(rng() * 4) as Suit["emblemShape"] };
+        f.skin = pickOf(rng, ["#f1c7a1", "#d9a77c", "#b87a52", "#8a5634", "#5e3a22"]);
         const fill = mix(pal.sil, pal.haze, (f.depth || 0) * 0.14);
         art.push(person(f, fill, rim, pal.accent, metal, "hero" + i));
       });
@@ -577,9 +646,14 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
       art.push(car(160 + rng() * 20, ground + 6, 1.2, pal.sil, "c2"));
       const hx = 100 + (rng() - 0.5) * 30;
       const n = Math.max(1, Math.min(3, nCast));
-      if (n >= 2) art.push(person({ x: hx - 46, base: 250, h: 118, pose: "aim", prop: "gun", flip: false }, mix(pal.sil, pal.haze, 0.1), rim, pal.accent, metal, "s1"));
-      if (n >= 3) art.push(person({ x: hx + 48, base: 248, h: 114, pose: "stand", prop: "gun", flip: true }, mix(pal.sil, pal.haze, 0.1), rim, pal.accent, metal, "s2"));
-      art.push(person({ x: hx, base: 260, h: 148, pose: rng() < 0.6 ? "walk" : "power", prop: "gun", flip: rng() < 0.5 }, pal.sil, rim, pal.accent, metal, "hero"));
+      const outfit = (k: number) => ({
+        shirt: mix(["#2b2f38", "#3b2a22", "#24313a", "#3a3a3a"][k % 4], pal.bot, 0.18),
+        pants: mix(["#1b1e25", "#22262e", "#2a2018"][k % 3], pal.bot, 0.12),
+        skin: mix(pickOf(rng, ["#e0ac7f", "#c68a5f", "#a56b40", "#f1c7a1"]), pal.bot, 0.2),
+      });
+      if (n >= 2) art.push(person({ x: hx - 46, base: 250, h: 118, pose: "aim", prop: "gun", flip: false, ...outfit(1) }, mix(pal.sil, pal.haze, 0.1), rim, pal.accent, metal, "s1"));
+      if (n >= 3) art.push(person({ x: hx + 48, base: 248, h: 114, pose: "stand", prop: "gun", flip: true, ...outfit(2) }, mix(pal.sil, pal.haze, 0.1), rim, pal.accent, metal, "s2"));
+      art.push(person({ x: hx, base: 260, h: 148, pose: rng() < 0.6 ? "walk" : "power", prop: "gun", flip: rng() < 0.5, ...outfit(Math.floor(rng() * 4)) }, pal.sil, rim, pal.accent, metal, "hero"));
       art.push(embers(rng, 60, pal.glow, "emb", [40, 300]));
       break;
     }
@@ -626,7 +700,8 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
       const n = Math.max(1, Math.min(3, nCast));
       if (n >= 2) art.push(person({ x: 46, base: 262, h: 100, pose: "stand", prop: "staff", flip: false, cape: mix(pal.sil, pal.haze, 0.2) }, mix(pal.sil, pal.haze, 0.08), rim, pal.glow, metal, "wiz"));
       if (n >= 3) art.push(person({ x: 156, base: 264, h: 96, pose: "aim", prop: "bow", flip: true }, mix(pal.sil, pal.haze, 0.08), rim, pal.glow, metal, "arch"));
-      art.push(person({ x: 100, base: 256, h: 140, pose: "raise", prop: "sword", flip: rng() < 0.5, cape: mix(pal.accent, pal.sil, 0.7) }, pal.sil, rim, pal.glow, mix(pal.ink, pal.glow, 0.3), "hero"));
+      art.push(person({ x: 100, base: 256, h: 140, pose: "raise", prop: "sword", flip: rng() < 0.5, cape: mix(pickOf(rng, ["#7a1f2c", "#1f3f6b", "#2f5a3a", "#4a2a6b"]), pal.sil, 0.35),
+        shirt: mix("#6b6f78", pal.bot, 0.3), pants: mix("#3a2e24", pal.bot, 0.25), skin: mix("#d9a77c", pal.bot, 0.25) }, pal.sil, rim, pal.glow, mix(pal.ink, pal.glow, 0.3), "hero"));
       art.push(embers(rng, 30, pal.glow, "sp", [140, 300]));
       break;
     }
@@ -829,6 +904,96 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
   return art;
 }
 
+/* --------------------------- acabamento --------------------------- */
+
+/** Acabamento por gênero: molduras, reflexos e selos que dão identidade ao pôster. */
+function genreDecor(family: string, pal: Pal, rng: Rng, uid: string, titleY: number): ReactNode {
+  const gold = "#e9c46a";
+  switch (family) {
+    case "fantasia":
+    case "aventura": {
+      const c = (x: number, y: number, sx: number, sy: number, k: string) => (
+        <path key={k} transform={`translate(${x} ${y}) scale(${sx} ${sy})`} d="M0 22 L0 4 Q0 0 4 0 L22 0 M6 6 L14 6 M6 6 L6 14 M3 3 m-1.4 0 a1.4 1.4 0 1 0 2.8 0 a1.4 1.4 0 1 0 -2.8 0" fill="none" stroke={gold} strokeWidth={0.9} opacity={0.85} />
+      );
+      return <g key="decor">
+        <rect x={5} y={5} width={190} height={290} fill="none" stroke={gold} strokeWidth={0.4} opacity={0.45} />
+        {c(7, 7, 1, 1, "c1")}{c(193, 7, -1, 1, "c2")}{c(7, 293, 1, -1, "c3")}{c(193, 293, -1, -1, "c4")}
+      </g>;
+    }
+    case "terror": {
+      return <g key="decor" opacity={0.5}>
+        {Array.from({ length: 9 }, (_, i) => { const x = rng() * 200, y = rng() * 300, l = 10 + rng() * 40; return <path key={i} d={`M${r1(x)} ${r1(y)} l${r1((rng() - 0.5) * 6)} ${r1(l)}`} stroke="#ffffff" strokeWidth={0.25} opacity={0.5} />; })}
+        <rect x={3} y={3} width={194} height={294} fill="none" stroke={pal.accent} strokeWidth={0.5} opacity={0.6} />
+      </g>;
+    }
+    case "ficcao": {
+      const tick = (x: number, y: number, dx: number, dy: number, k: string) => <path key={k} d={`M${x} ${y + dy * 10} L${x} ${y} L${x + dx * 10} ${y}`} stroke={pal.glow} strokeWidth={0.7} fill="none" opacity={0.8} />;
+      return <g key="decor">
+        {tick(8, 8, 1, 1, "t1")}{tick(192, 8, -1, 1, "t2")}{tick(8, 292, 1, -1, "t3")}{tick(192, 292, -1, -1, "t4")}
+        <g opacity={0.06}>{Array.from({ length: 75 }, (_, i) => <rect key={i} x={0} y={i * 4} width={200} height={1} fill={pal.glow} />)}</g>
+        <path d={`M14 ${r1(titleY - 6)} L60 ${r1(titleY - 6)} M140 ${r1(titleY - 6)} L186 ${r1(titleY - 6)}`} stroke={pal.glow} strokeWidth={0.4} opacity={0.6} />
+      </g>;
+    }
+    case "super":
+    case "acao": {
+      // Reflexo anamórfico de lente atravessando o pôster.
+      const y = 120 + rng() * 60;
+      return <g key="decor" style={{ mixBlendMode: "screen" }}>
+        <rect x={-10} y={r1(y - 1.2)} width={220} height={2.4} fill={`url(#${uid}-flare)`} opacity={0.75} />
+        <ellipse cx={r1(60 + rng() * 80)} cy={r1(y)} rx={9} ry={9} fill={pal.glow} opacity={0.25} />
+        <ellipse cx={r1(30 + rng() * 140)} cy={r1(y + 8)} rx={3} ry={3} fill="#9fd8ff" opacity={0.3} />
+      </g>;
+    }
+    case "drama":
+    case "biografico": {
+      if (rng() < 0.45) return null;
+      const ink = parseInt(pal.ink.slice(1, 3), 16) < 128 ? pal.ink : "#ffffff";
+      const leaf = (sx: number) => <g transform={`translate(36 52) scale(${sx} 1)`} fill={ink} opacity={0.75}>
+        {Array.from({ length: 6 }, (_, i) => <ellipse key={i} cx={-14 + i * 0.6} cy={-12 + i * 4.6} rx={1.4} ry={3.2} transform={`rotate(${-35 + i * 9} ${-14 + i * 0.6} ${-12 + i * 4.6})`} />)}
+      </g>;
+      return <g key="decor">
+        {leaf(1)}{leaf(-1)}
+        <text x={36} y={48} textAnchor="middle" fontSize={3.4} fontWeight={700} letterSpacing={0.5} fill={ink} opacity={0.8} fontFamily={CREDIT_FONTS.names}>SELEÇÃO</text>
+        <text x={36} y={52.5} textAnchor="middle" fontSize={3.4} fontWeight={700} letterSpacing={0.5} fill={ink} opacity={0.8} fontFamily={CREDIT_FONTS.names}>OFICIAL</text>
+        <text x={36} y={57} textAnchor="middle" fontSize={2.6} letterSpacing={0.4} fill={ink} opacity={0.7} fontFamily={CREDIT_FONTS.names}>FESTIVAL</text>
+      </g>;
+    }
+    case "romance": {
+      return <g key="decor" fill={pal.glow} filter={`url(#${uid}-soft)`}>
+        {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={r1(rng() * 200)} cy={r1(rng() * 200)} r={r1(3 + rng() * 9)} opacity={r1((0.08 + rng() * 0.18) * 100) / 100} />)}
+      </g>;
+    }
+    case "animacao":
+      return <rect key="decor" x={0} y={232} width={200} height={68} fill={`url(#${uid}-fadew)`} />;
+    case "western":
+      return <rect key="decor" x={2} y={2} width={196} height={296} fill="none" stroke="#3a1c0b" strokeWidth={4} opacity={0.35} />;
+    case "noir":
+      return <g key="decor"><rect x={4} y={4} width={192} height={292} fill="none" stroke={pal.ink} strokeWidth={0.4} opacity={0.4} /><rect x={6} y={6} width={188} height={288} fill="none" stroke={pal.ink} strokeWidth={0.25} opacity={0.3} /></g>;
+    default:
+      return null;
+  }
+}
+
+/** Selos de formato (IMAX, 3D) no rodapé do pôster. */
+function formatBadges(formats: string[], x0: number, y: number, ink: string): ReactNode {
+  let x = x0;
+  return formats.map((f) => {
+    if (f === "imax") {
+      const n = <g key="imax"><rect x={x} y={y} width={24} height={10} rx={1.2} fill="#0a5bd8" /><text x={x + 12} y={y + 7.6} textAnchor="middle" fontSize={7} fontWeight={700} letterSpacing={0.6} fill="#ffffff" fontFamily={CREDIT_FONTS.names}>IMAX</text></g>;
+      x += 27;
+      return n;
+    }
+    if (f === "3d") {
+      const n = <g key="3d"><rect x={x} y={y} width={17} height={10} rx={1.2} fill="none" stroke={ink} strokeWidth={0.8} opacity={0.85} />
+        <text x={x + 8.1} y={y + 7.8} textAnchor="middle" fontSize={7.4} fontWeight={700} fill="#ff2a3d" opacity={0.85} fontFamily={CREDIT_FONTS.names}>3D</text>
+        <text x={x + 9.1} y={y + 7.8} textAnchor="middle" fontSize={7.4} fontWeight={700} fill="#21d4ff" opacity={0.85} style={{ mixBlendMode: "screen" }} fontFamily={CREDIT_FONTS.names}>3D</text></g>;
+      x += 20;
+      return n;
+    }
+    return null;
+  });
+}
+
 /* ------------------------------ texto ------------------------------ */
 
 function wrap(title: string, maxChars: number) {
@@ -883,6 +1048,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
     .filter((n) => n && n !== "—")
     .slice(0, 4);
   const plan = posterCastPlan(title, family, info.leads, rng());
+  FIG_SHADE = uid + "-fshade";
   const art = illustration(family, genreId, rng, pal, uid, plan.n, plan.giants);
   const style = TITLE_STYLE[family] || "serif";
   const layout = TITLE_LAYOUT[family] ?? Math.floor(rng() * 2);
@@ -913,8 +1079,6 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
   const headFlip = rng() < 0.5;
   const full = detail === "full";
   const titleTop = layout === 0 ? (full ? 250 : 270) - blockH : full ? 34 : 18;
-  const castLine = cast.map((n) => n.toUpperCase()).join("   ");
-  const castFit = castLine.length * 6.2 * 0.62 + castLine.length * 1.6 > 184;
   const billing = [
     info.studio ? `${info.studio.toUpperCase()} APRESENTA` : "",
     ...cast.map((c) => c.toUpperCase()),
@@ -986,6 +1150,23 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
           <stop offset="0.62" stopColor={mix(pal.ink, pal.accent, 0.2)} />
           <stop offset="1" stopColor="#ffffff" />
         </linearGradient>
+        <linearGradient id={`${uid}-fadew`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="0.45" stopColor="#ffffff" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0.92" />
+        </linearGradient>
+        <linearGradient id={`${uid}-flare`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#2f8cff" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#bfe3ff" stopOpacity="1" />
+          <stop offset="1" stopColor="#2f8cff" stopOpacity="0" />
+        </linearGradient>
+        {/* Volume dos personagens: luz pela esquerda, sombra à direita (por peça). */}
+        <linearGradient id={`${uid}-fshade`} gradientUnits="userSpaceOnUse" x1="-14" y1="-96" x2="22" y2="-20">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.38" stopColor="#ffffff" />
+          <stop offset="0.7" stopColor="#9a96a6" />
+          <stop offset="1" stopColor="#3e3a4c" />
+        </linearGradient>
         <filter id={`${uid}-blur`} x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="5" />
         </filter>
@@ -1040,6 +1221,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
             {art}
           </g>
           <path d={HEAD_PROFILE} transform={headTf} fill="none" stroke={pal.glow} strokeWidth={1.4} opacity={0.75} />
+          {lightBg && full && <rect x={0} y={228} width={200} height={72} fill={`url(#${uid}-fadew)`} />}
         </g>
       ) : comp === "symbol" ? (
         <g>
@@ -1064,17 +1246,28 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
       <rect width="200" height="300" fill={`url(#${uid}-vig)`} />
       {style === "epic" && full && <ellipse cx="100" cy={titleTop + 2} rx="70" ry="10" fill={pal.glow} opacity="0.12" />}
       {full && <rect width="200" height="300" filter={`url(#${uid}-grain)`} fill="#fff" />}
+      {detail !== "art" && genreDecor(family, pal, seededRand(seed + 7), uid, titleTop)}
       {showText && (
         <g>
-          {full && cast.length > 0 && (
-            <text x="100" y={layout === 0 ? 16 : 13} textAnchor="middle" fontSize="6" letterSpacing={castFit ? 0 : 1.8} fontWeight="800" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.92" fontFamily="var(--font-ui), Arial, sans-serif"
-              {...(castFit ? { textLength: 176, lengthAdjust: "spacingAndGlyphs" } : {})}>
-              {castLine}
-            </text>
-          )}
+          {full && cast.length > 0 && (() => {
+            // Elenco em colunas, como nos pôsteres de cinema: nome de cada astro
+            // centralizado sobre a sua "faixa" do pôster.
+            const colW = 164 / cast.length;
+            const fsN = cast.length >= 4 ? 5.2 : cast.length === 3 ? 5.8 : 6.6;
+            return (
+              <g fontFamily={CREDIT_FONTS.names} fontWeight={500} fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity={0.95} textAnchor="middle">
+                {cast.map((n, i) => {
+                  const up = n.toUpperCase();
+                  const w = up.length * fsN * 0.5 + up.length * 0.9;
+                  return <text key={n + i} x={r1(18 + colW * (i + 0.5))} y={layout === 0 ? 16 : 13} fontSize={fsN} letterSpacing={0.9}
+                    {...(w > colW - 4 ? { textLength: r1(colW - 4), lengthAdjust: "spacingAndGlyphs" as const } : {})}>{up}</text>;
+                })}
+              </g>
+            );
+          })()}
           {full && (
             <text x="100" y={layout === 0 ? 27 : titleTop + blockH + 12} textAnchor="middle" fontSize={layout === 0 ? 6.4 : 7} fontStyle={layout === 0 ? "normal" : "italic"} letterSpacing={layout === 0 ? 1.4 : 0} fontWeight={layout === 0 ? 700 : 400}
-              fill={pal.ink} opacity="0.85" style={layout === 0 ? { textTransform: "uppercase" } : undefined} fontFamily={layout === 0 ? "var(--font-ui), Arial, sans-serif" : "var(--font-display), Georgia, serif"}>{tagline}</text>
+              fill={pal.ink} opacity="0.85" style={layout === 0 ? { textTransform: "uppercase" } : undefined} fontFamily={layout === 0 ? CREDIT_FONTS.names : CREDIT_FONTS.serif}>{tagline}</text>
           )}
           <g transform={tt.rot ? `rotate(${tt.rot} 100 ${r1(titleCy)})` : undefined}>
             <g fontFamily={tt.font} fontWeight={tt.weight} fontStyle={tt.italic ? "italic" : undefined} textAnchor="middle" letterSpacing={r1(fs * tt.ls)}>
@@ -1106,13 +1299,13 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
             ))}
           </g>
           {full && (
-            <g fontFamily="var(--font-ui), Arial Narrow, Arial, sans-serif" fill={lightBg && !darkInk ? pal.sil : pal.ink} textAnchor="middle">
-              {info.director && layout === 1 && <text x="100" y={252} fontSize="5.2" letterSpacing="1.2" opacity="0.8">{`UM FILME DE ${info.director.toUpperCase()}`}</text>}
+            <g fontFamily={CREDIT_FONTS.billing} fill={lightBg && !darkInk ? pal.sil : pal.ink} textAnchor="middle">
+              {info.director && layout === 1 && <text x="100" y={252} fontSize="5.4" fontWeight={600} letterSpacing="1.4" opacity="0.85">{`UM FILME DE ${info.director.toUpperCase()}`}</text>}
               {billing && (
-                <text transform={`translate(100 ${layout === 0 ? 266 : 264}) scale(1 1.9)`} x="0" y="0" fontSize="3" letterSpacing="0.1" opacity="0.6"
+                <text transform={`translate(100 ${layout === 0 ? 266 : 264}) scale(1 2.1)`} x="0" y="0" fontSize="3.1" fontWeight={300} letterSpacing="0.15" opacity="0.7"
                   {...(billing.length > 60 ? { textLength: 176, lengthAdjust: "spacingAndGlyphs" } : {})}>{billing.slice(0, 160)}</text>
               )}
-              <text x="100" y={layout === 0 ? 281 : 279} fontSize="7.6" fontWeight="900" letterSpacing="2.4" fill={lightBg ? pal.accent : pal.accent}>{(info.dateLabel || (info.year ? String(info.year) : "EM BREVE")).toUpperCase()}</text>
+              <text x="100" y={layout === 0 ? 281 : 279} fontSize="8" fontWeight={800} letterSpacing="2.6" fill={pal.accent} fontFamily={style === "epic" && (family === "fantasia" || family === "aventura") ? CREDIT_FONTS.epic : CREDIT_FONTS.names}>{(info.dateLabel || (info.year ? String(info.year) : "EM BREVE")).toUpperCase()}</text>
             </g>
           )}
           {full && info.rating && (
@@ -1121,6 +1314,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
               <text x="18" y="292.6" textAnchor="middle" fontSize="5.6" fontWeight="900" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.85" fontFamily="var(--font-ui), Arial, sans-serif">{info.rating}</text>
             </g>
           )}
+          {full && (info.formats || []).length > 0 && formatBadges(info.formats || [], info.rating ? 32 : 8, 285, lightBg && !darkInk ? pal.sil : pal.ink)}
           {full && info.studio && (
             <text x="192" y="292.6" textAnchor="end" fontSize="5.4" fontWeight="900" letterSpacing="0.8" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.75" fontFamily="var(--font-display), Georgia, serif">{info.studio}</text>
           )}
@@ -1133,7 +1327,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
 /** Pôsteres são SVGs pesados: só redesenha quando os dados do pôster mudam. */
 const sameInfo = (a: PosterInfo, b: PosterInfo) =>
   a.title === b.title && a.genreId === b.genreId && a.studio === b.studio && a.director === b.director && a.rating === b.rating &&
-  a.year === b.year && a.dateLabel === b.dateLabel && a.leads === b.leads && (a.cast || []).join("|") === (b.cast || []).join("|");
+  a.year === b.year && a.dateLabel === b.dateLabel && a.leads === b.leads && (a.formats || []).join() === (b.formats || []).join() && (a.cast || []).join("|") === (b.cast || []).join("|");
 export const PosterArt = memo(PosterArtImpl, (p, n) => p.detail === n.detail && sameInfo(p.info, n.info));
 
 /* ---------------------------- download PNG ---------------------------- */

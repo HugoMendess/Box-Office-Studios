@@ -1,9 +1,10 @@
 import { recordsNeedReseed, seedRecords } from "./news";
 import { SAVE_KEY, SAVE_VERSION } from "./constants";
 import { industryBaseline, initStudioBooks } from "./studios";
-import { CINEMA_WEEKS, competitiveOpeningCap, rescaleOpeningSeries } from "./boxoffice";
+import { CINEMA_WEEKS, competitiveOpeningCap, rescaleOpeningSeries, runWeeks } from "./boxoffice";
 import { genPerson } from "./people";
 import { refreshScriptMarket } from "./engine";
+import { compactArchivedFilm } from "./market";
 import { computedRankIdx } from "./progression";
 import { initPlayerStock, initRivalStocks } from "./stocks";
 import { checkMilestones, initCareer } from "./career";
@@ -186,7 +187,7 @@ export function hydrateState(s: GameState): GameState {
   s.scheduledReleases = s.scheduledReleases || [];
   s.history = (s.history || []).map((f) => ({ ...normalizeFilm(f, "f"), releaseYear: normalizeHistoricalYear(f.releaseYear) || s.ano, previewUS: f.previewUS || 0, previewIntl: f.previewIntl || 0, previewGlobal: f.previewGlobal || 0 }));
   s.activeReleases = (s.activeReleases || []).map((f) => {
-    const clean: any = { ...normalizeFilm(f, "r"), releaseYear: normalizeHistoricalYear(f.releaseYear) || s.ano, previewUS: f.previewUS || 0, previewIntl: f.previewIntl || 0, previewGlobal: f.previewGlobal || 0, cinemaWeeksTotal: CINEMA_WEEKS };
+    const clean: any = { ...normalizeFilm(f, "r"), releaseYear: normalizeHistoricalYear(f.releaseYear) || s.ano, previewUS: f.previewUS || 0, previewIntl: f.previewIntl || 0, previewGlobal: f.previewGlobal || 0, cinemaWeeksTotal: f.runAdjust ? runWeeks(f.cinemaWeeksTotal) : CINEMA_WEEKS };
     const oldDone = Number(f.streamingWeeksDone || 0);
     clean.streamingWeeksNeeded = 16;
     clean.streamingWeeksDone = Math.min(16, oldDone);
@@ -218,8 +219,8 @@ export function hydrateState(s: GameState): GameState {
     // Filmes comprados prontos em saves antigos: a compra já saiu do caixa.
     cashSpent: p.acquiredReady && !Number(p.cashSpent) ? Number(p.acquisitionProdCost || 0) + Number(p.acquisitionCost || 0) + Number(p.marketing || 0) : Math.max(0, Number(p.cashSpent) || 0),
   }));
-  s.marketFilms = (s.marketFilms || []).map((f) => ({ ...f, cinemaWeeksTotal: CINEMA_WEEKS, releaseYear: f.releaseYear && f.releaseYear >= s.startYear ? Math.min(f.releaseYear, s.ano) : s.startYear, releaseWeek: f.releaseYear && f.releaseYear > s.ano ? 1 : (f.releaseWeek || 1) }));
-  s.releasedFilms = (s.releasedFilms || []).map((f) => ({ ...normalizeFilm(f, "rf"), releaseYear: normalizeHistoricalYear(f.releaseYear) || s.startYear, ano: normalizeHistoricalYear(f.ano) || s.startYear }));
+  s.marketFilms = (s.marketFilms || []).map((f) => ({ ...f, cinemaWeeksTotal: (f as { runAdjust?: string }).runAdjust ? runWeeks(f.cinemaWeeksTotal) : CINEMA_WEEKS, releaseYear: f.releaseYear && f.releaseYear >= s.startYear ? Math.min(f.releaseYear, s.ano) : s.startYear, releaseWeek: f.releaseYear && f.releaseYear > s.ano ? 1 : (f.releaseWeek || 1) }));
+  s.releasedFilms = (s.releasedFilms || []).map((f) => compactArchivedFilm({ ...normalizeFilm(f, "rf"), releaseYear: normalizeHistoricalYear(f.releaseYear) || s.startYear, ano: normalizeHistoricalYear(f.ano) || s.startYear }));
   repairDuplicateFilmTitles(s);
   renameLegacySagas(s);
   rebalanceSavedRivalOpenings(s);
@@ -303,10 +304,11 @@ export function loadSave(): GameState | null {
   }
 }
 
-export function persistSave(state: GameState | null) {
+/** Grava o save e devolve o texto serializado (para reaproveitar no IndexedDB). */
+export function persistSave(state: GameState | null): string | undefined {
   try {
     if (typeof localStorage === "undefined") return;
-    if (state) localStorage.setItem(SAVE_KEY, stateToTxt(state));
+    if (state) { const txt = stateToTxt(state); localStorage.setItem(SAVE_KEY, txt); return txt; }
     else {
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem("bos_save_react_v2");

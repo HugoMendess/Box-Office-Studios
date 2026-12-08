@@ -155,9 +155,14 @@ function bareTitle(t: string) {
 }
 
 const SECRETS = ["um segredo que pode mudar tudo", "uma pista que ninguém esperava", "uma arma esquecida há décadas", "uma testemunha que sabe demais", "uma verdade enterrada há anos"];
+/** Gancho pelo título, casando só no começo das palavras ("Maravilha" não é "mar"). */
+function titleHookOf(title: string) {
+  const words = title.toLowerCase().split(/[\s:,.!?-]+/).filter(Boolean);
+  return TITLE_HOOKS.find(([re]) => { const head = new RegExp("^(?:" + re.source + ")", "iu"); return words.some((w) => head.test(w)); })?.[1];
+}
 function hookFor(title: string, r: Rng) {
-  const found = TITLE_HOOKS.find(([re]) => re.test(title));
-  return found ? found[1] : pick(r, SECRETS);
+  const found = titleHookOf(title);
+  return found || pick(r, SECRETS);
 }
 
 const CLOSERS: Record<Group, string[]> = {
@@ -182,7 +187,7 @@ function polish(t: string) {
     .replace(/\s+/g, " ").trim();
 }
 
-type FilmLike = { id: string; titulo?: string; title?: string; genre?: string; genreId?: string; franchise?: string; customFranchise?: string; releaseYear?: number; releaseWeek?: number; ano?: number; week?: number; reunion?: string; sequel?: boolean };
+type FilmLike = { id: string; titulo?: string; title?: string; genre?: string; genreId?: string; franchise?: string; customFranchise?: string; releaseYear?: number; releaseWeek?: number; ano?: number; week?: number; reunion?: string; crossover?: string[]; sequel?: boolean };
 
 /** Filmes da mesma franquia (todos os estúdios), em ordem de lançamento. */
 function franchiseChain(st: GameState, name: string): FilmLike[] {
@@ -201,12 +206,75 @@ function franchiseChain(st: GameState, name: string): FilmLike[] {
 }
 
 /** Herói de uma "linha" da franquia (cada título-base tem seu protagonista). */
-function heroOf(seedKey: string, g: Group) {
+function heroOf(seedKey: string, g: Group, forceF?: boolean) {
   const r = seededRand(hashStr("hero|" + seedKey));
-  const h = pick(r, HEROES);
+  const pool = forceF == null ? HEROES : HEROES.filter((h) => h.f === forceF);
+  const h = pick(r, pool);
   const roleIdx = Math.floor(r() * VOCAB[g].role.length);
   const code = pick(r, CODENAMES);
   return { name: h.n, f: h.f, role: VOCAB[g].role[roleIdx][h.f ? 1 : 0], code };
+}
+
+const ARTICLE_RE = /^(o|a|os|as|um|uma|the|el|la|los|las|le|les)\s/i;
+const CONNECTORS = new Set(["de", "da", "do", "das", "dos", "e", "&", "of", "the", "von", "van"]);
+const FEM_START = /^(mulher|garota|menina|moça|lady|miss|rainha|princesa|capitã|dona|senhora|irmã|madame|bruxa|deusa)/i;
+/** Palavras que indicam lugar, objeto ou evento (não um personagem). */
+const THING_WORDS = new Set(("selva floresta ilha cidade mundo mundos terra planeta noite dia dias casa reino império guerra batalha missão jogo jogos "
+  + "coroa espada cristal sangue verão inverno gelo fogo sombra sombras lua sol estrela estrelas galáxia mar oceano abismo código protocolo "
+  + "amor coração retorno volta legado origem despertar fim final último última dragão robôs máquina máquinas viagem expedição fuga "
+  + "mágica mágico perdida perdido proibida proibido sagrado sagrada secreto secreta eterno eterna escuro escura vermelho vermelha "
+  + "operação projeto zona base nave estação vale montanha deserto rio torre castelo templo portal labirinto escola festa férias "
+  + "night day world city war kingdom house home land island jungle quest game legend legends rise return fall dawn").split(" "));
+const PLURAL_END = /(ões|ães|ãos|[rdtnlz]es|eiros|eiras|[^aeiouús]s)$/i;
+
+/**
+ * Personagem que dá nome ao filme ("Superman", "John Wick", "Mulher-Aranha").
+ * Títulos com artigo, no plural ou que descrevem um lugar/evento não contam.
+ */
+function characterOf(line: string): { name: string; f: boolean } | null {
+  const t = line.trim();
+  const w = t.split(/\s+/);
+  if (!t || w.length > 3 || ARTICLE_RE.test(t)) return null;
+  if (t.toLowerCase().split(/[\s-]+/).some((x) => THING_WORDS.has(x))) return null;
+  if (!w.every((x) => CONNECTORS.has(x.toLowerCase()) || /^[\p{Lu}\d]/u.test(x))) return null;
+  if (w.length === 1 && PLURAL_END.test(t)) return null;
+  if (w.some((x) => /^(e|&)$/i.test(x))) return null;
+  const last = w[w.length - 1].split("-").pop() || "";
+  const f = FEM_START.test(t) || (/a$/i.test(last) && !/(ista|ma)$/i.test(last));
+  return { name: t, f };
+}
+
+/** Protagonista de uma linha da franquia, respeitando o nome do personagem do título. */
+function protagonist(fr: string, line: string, g: Group) {
+  const ch = characterOf(line);
+  const base = heroOf(fr + "|" + line, g, ch?.f);
+  if (!ch) return { ...base, display: g === "super" ? base.code : base.name, titled: false };
+  if (g === "super") return { ...base, code: ch.name, display: ch.name, titled: true };
+  return { ...base, name: ch.name, display: ch.name, titled: true };
+}
+
+function joinNames(xs: string[]) {
+  return xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : xs[0] || "";
+}
+
+/** Heróis de cada linha da franquia até um filme (reuniões e crossovers não criam heróis novos). */
+function sagaHeroes(chain: FilmLike[], upto: number, fr: string, g: Group, self?: FilmLike) {
+  const lines: string[] = [];
+  chain.slice(0, upto).forEach((x) => {
+    const isSelf = !!self && x.id === self.id;
+    if (x.reunion || x.crossover?.length) return;
+    if (isSelf && !characterOf(bareTitle(String(x.titulo || x.title || "")))) return;
+    const l = bareTitle(String(x.titulo || x.title || ""));
+    if (l && !lines.includes(l)) lines.push(l);
+  });
+  return Array.from(new Set(lines.map((l) => protagonist(fr, l, groupOf(String(chain.find((x) => bareTitle(String(x.titulo || x.title || "")) === l)?.genreId || chain.find((x) => bareTitle(String(x.titulo || x.title || "")) === l)?.genre || g))).display)));
+}
+
+/** Concorda os incidentes com o gênero do protagonista. */
+function fem(text: string, f: boolean) {
+  if (!f) return text;
+  return text.replace("acorda mudado", "acorda mudada").replace("ser herdeiro", "ser herdeira").replace("é acusado", "é acusada")
+    .replace("é obrigado", "é obrigada").replace("onde mora sozinho", "onde mora sozinha").replace("criar sozinho", "criar sozinha");
 }
 
 function firstName(full: string) { return full.split(" ")[0]; }
@@ -236,27 +304,41 @@ function rawSynopsis(st: GameState, film: FilmLike): string {
   let idx = chain.findIndex((x) => x.id === film.id);
   if (idx < 0) { chain.push(film); idx = chain.length - 1; }
   const chapter = idx + 1;
-  const lines = Array.from(new Set(chain.slice(0, idx + 1).map((x) => bareTitle(String(x.titulo || x.title || "")))));
   const line = bareTitle(title);
-  const hero = heroOf(inFranchise ? fr + "|" + line : sagaKey, g);
+  const hero = protagonist(inFranchise ? fr! : sagaKey, line, g);
   const r = seededRand(hashStr("ch|" + sagaKey + "|" + chapter + "|" + title));
   const hook = hookFor(title, r);
-  const titleHook = TITLE_HOOKS.find(([re]) => re.test(title))?.[1];
+  const titleHook = titleHookOf(title);
   const closer = pick(r, CLOSERS[g]);
   const lineChapter = chain.slice(0, idx + 1).filter((x) => bareTitle(String(x.titulo || x.title || "")) === line).length;
   const prev = idx > 0 ? chain[idx - 1] : null;
   const prevTitle = prev ? String(prev.titulo || prev.title || "") : "";
   const villainNow = chapter === 1 ? pick(r, V.villain.filter((v) => v !== mainVillain)) : pick(r, V.villain);
-  const code = line !== fr && !/s$/i.test(line) && line.split(" ").length <= 2 ? line : hero.code;
+  const code = hero.code;
   // Sujeito com aposto (super-herói ganha o codinome entre vírgulas).
   const heroLabel = g === "super" ? `${hero.name}, ${hero.f ? "conhecida" : "conhecido"} como ${code},` : hero.name;
   const heroRole = g === "super" ? `${hero.name}, ${hero.role} que o mundo conhece como ${code},` : `${hero.name}, ${hero.role},`;
   const isFinale = !!film.reunion || (inFranchise && chapter >= 3 && FINAL_RE.test(title));
 
+  // Crossover: os heróis de cada franquia, cada um com o nome do seu filme.
+  const cross = (film.crossover || []).filter(Boolean);
+  if (cross.length >= 2) {
+    const teams = cross.map((n) => {
+      const ch = franchiseChain(st, n).filter((x) => x.id !== film.id);
+      return { n, heroes: sagaHeroes(ch, ch.length, n, g) };
+    });
+    const all = teams.flatMap((t) => t.heroes);
+    const worlds = joinNames(cross);
+    const groupsTxt = teams.filter((t) => t.heroes.length).map((t) => `${joinNames(t.heroes)}, de ${t.n}`);
+    return `Pela primeira vez, os mundos de ${worlds} colidem. ${mainVillain.charAt(0).toUpperCase() + mainVillain.slice(1)} rompe a fronteira entre eles e ameaça ${threat}. `
+      + `${groupsTxt.length ? `${groupsTxt.join("; ")}: ` : ""}${all.length > 1 ? "heróis que nunca deveriam se encontrar" : "um herói fora do seu mundo"} precisam aprender a lutar lado a lado em ${pick(r, V.setting)}. `
+      + `${titleHook ? `No centro de tudo está ${titleHook}. ` : ""}${pick(r, ["Dois mundos. Uma única chance.", "Nada será como antes — em nenhum dos lados.", "Algumas alianças mudam a história para sempre."])}`;
+  }
+
   // Reunião / capítulo final: todos os protagonistas da saga.
   if (isFinale) {
-    const heroes = Array.from(new Set(lines.map((l) => heroOf(fr + "|" + l, g).name)));
-    const who = heroes.length > 1 ? `${heroes.slice(0, -1).join(", ")} e ${heroes[heroes.length - 1]}` : heroLabel;
+    const heroes = inFranchise ? sagaHeroes(chain, idx + 1, fr!, g, film) : [];
+    const who = heroes.length > 1 ? joinNames(heroes) : heroLabel;
     const first = chain[0] ? String(chain[0].titulo || chain[0].title || "") : title;
     return `${who} ${heroes.length > 1 ? "se unem pela primeira vez" : "volta uma última vez"} para enfrentar ${mainVillain}, a mente por trás de ${threat}. `
       + `Depois de tudo o que aconteceu desde "${first}", começa ${pick(r, V.finale)}${titleHook ? `, e no centro de tudo está ${titleHook}` : ""}. `
@@ -264,7 +346,7 @@ function rawSynopsis(st: GameState, film: FilmLike): string {
   }
 
   if (!inFranchise || chapter === 1) {
-    const s1 = `${heroRole} vê a vida virar do avesso quando ${pick(r, V.incident)}.`;
+    const s1 = `${heroRole} vê a vida virar do avesso quando ${fem(pick(r, V.incident), hero.f)}.`;
     const s2 = g === "comedia" || g === "romance" || g === "drama" || g === "animacao"
       ? ` Ao lado de ${ally.n}, ${firstName(hero.name)} parte para ${firstSetting}, onde precisa lidar com ${villainNow} e com ${hook}.`
       : ` Com a ajuda de ${ally.n}, ${firstName(hero.name)} enfrenta ${villainNow} em ${firstSetting} e encontra pistas de ${hook}.`;
@@ -275,7 +357,7 @@ function rawSynopsis(st: GameState, film: FilmLike): string {
   const setting = pick(r, V.setting);
   // Novo protagonista entrando na saga (título-base diferente).
   if (lineChapter === 1) {
-    return `Enquanto os acontecimentos de "${prevTitle}" ainda ecoam, ${heroRole} ${pick(r, V.incident).replace(/^descobre/, "descobre")}. `
+    return `Enquanto os acontecimentos de "${prevTitle}" ainda ecoam, ${heroRole} ${fem(pick(r, V.incident), hero.f)}. `
       + `Em ${setting}, ${firstName(hero.name)} cruza o caminho de ${villainNow} e encontra ${hook} — mais uma peça de ${threat}. `
       + `Os destinos dos heróis da saga começam a se cruzar.`;
   }

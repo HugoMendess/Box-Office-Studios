@@ -624,6 +624,14 @@ input.search {
 }
 
 /* ---------- Franquias ---------- */
+.frs-cross { display: flex; align-items: center; gap: 14px; padding: 14px 16px !important; margin-bottom: 14px; border-color: rgba(233,195,124,.35) !important; background: linear-gradient(110deg, rgba(233,195,124,.12), transparent 60%), var(--panel) !important; }
+.frs-cross > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.frs-cross small { color: var(--sub); font-size: .78rem; line-height: 1.4; }
+.frs-cross .launch { margin: 0 !important; width: auto !important; white-space: nowrap; }
+.frs-cross-ico { flex: 0 0 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; font-size: 1.4rem; background: rgba(233,195,124,.14); border: 1px solid rgba(233,195,124,.35); }
+@media (max-width: 640px) { .frs-cross { flex-wrap: wrap; } .frs-cross .launch { width: 100% !important; } }
+.cross-chips button.on { color: #1a1206; background: var(--gold); border-color: var(--gold); }
+.cross-problems { margin: 8px 0 4px; padding: 10px 12px 10px 28px; border-radius: 12px; background: rgba(255,95,95,.08); border: 1px solid rgba(255,95,95,.3); color: #ffb4b4; font-size: .8rem; line-height: 1.45; }
 .frs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
 .frs-card { display: flex; flex-direction: column; gap: 12px; padding: 16px !important; }
 .frs-head { display: flex; align-items: center; gap: 12px; }

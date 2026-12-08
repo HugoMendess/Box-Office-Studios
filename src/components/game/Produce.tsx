@@ -87,7 +87,7 @@ function CastStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Game
         <small>O valor sai do caixa conforme você contrata profissionais e adiciona marketing. Ao iniciar a filmagem, o restante da produção é reservado.</small>
       </div>
       <button className="launch" disabled={!hasProt || !hasCoad} onClick={() => dispatch({ type: "FINISH_CAST" })}>
-        {!hasProt && !hasCoad ? "Falta escolher protagonista e coadjuvante" : !hasProt ? "Falta escolher o protagonista" : !hasCoad ? "Falta escolher o coadjuvante" : "🎥 Fechar Elenco e Iniciar Filmagem (10 semanas)"}
+        {!hasProt && !hasCoad ? "Falta escolher protagonista e coadjuvante" : !hasProt ? "Falta escolher o protagonista" : !hasCoad ? "Falta escolher o coadjuvante" : "🎥 Fechar Elenco e Iniciar Filmagem (6 semanas)"}
       </button>
     </>
   );
@@ -484,10 +484,10 @@ export function ProductionScreen({ st, dispatch, p }: { st: GameState; dispatch:
       <div className="tierbox">
         🎥 Filmagem em andamento.
         <div className="progressbg">
-          <div className="progressfg" style={{ width: Math.min(100, ((p.weekInStage || 0) / 10) * 100) + "%" }} />
+          <div className="progressfg" style={{ width: Math.min(100, ((p.weekInStage || 0) / 6) * 100) + "%" }} />
         </div>
         <div style={{ fontSize: ".72rem", color: "var(--sub)", marginTop: 4 }}>
-          Semana {p.weekInStage || 0} de 10 — {weeksLeftLabel(st, p)}
+          Semana {p.weekInStage || 0} de 6 — {weeksLeftLabel(st, p)}
         </div>
       </div>
     );
@@ -543,23 +543,23 @@ function prodStageInfo(p: Production) {
   if (p.stage === "writing") return { label: "✍️ Roteiro em andamento — semana " + (p.weekInStage || 0) + "/4", pct: Math.min(100, ((p.weekInStage || 0) / 4) * 100) };
   if (p.stage === "director") return { label: "🎬 Aguardando escolha de diretor(a)", pct: null };
   if (p.stage === "cast") return { label: "🌟 Montando elenco (" + p.cast.length + "/10)", pct: null };
-  if (p.stage === "filming") return { label: "🎥 Filmagem em andamento — semana " + (p.weekInStage || 0) + "/10", pct: Math.min(100, ((p.weekInStage || 0) / 10) * 100) };
+  if (p.stage === "filming") return { label: "🎥 Filmagem em andamento — semana " + (p.weekInStage || 0) + "/6", pct: Math.min(100, ((p.weekInStage || 0) / 6) * 100) };
   if (p.stage === "scheduled") return { label: "📅 Lançamento agendado", pct: null };
   return { label: "✅ Pronto para lançar!", pct: null };
 }
 
 /**
  * Semanas até o lançamento. Agendados: conta exata. Sem data: estimativa de
- * quanto falta para o filme ficar pronto (roteiro 4 sem. + filmagem 10 sem.).
+ * quanto falta para o filme ficar pronto (roteiro 4 sem. + filmagem 6 sem.).
  */
 function releaseEta(st: GameState, p: Production): { weeks: number; exact: boolean } {
   if (p.stage === "scheduled") return { weeks: Math.max(0, weeksUntilRelease(st, p.releaseYear, p.releaseWeek)), exact: true };
   const w = p.weekInStage || 0;
   if (p.stage === "ready") return { weeks: 0, exact: false };
-  if (p.stage === "filming") return { weeks: Math.max(0, 10 - w), exact: false };
-  if (p.stage === "cast" || p.stage === "director") return { weeks: 10, exact: false };
-  if (p.stage === "writing") return { weeks: Math.max(0, 4 - w) + 10, exact: false };
-  return { weeks: 14, exact: false };
+  if (p.stage === "filming") return { weeks: Math.max(0, 6 - w), exact: false };
+  if (p.stage === "cast" || p.stage === "director") return { weeks: 6, exact: false };
+  if (p.stage === "writing") return { weeks: Math.max(0, 4 - w) + 6, exact: false };
+  return { weeks: 10, exact: false };
 }
 
 /** Ordem: agendados (o mais próximo primeiro), prontos sem data, depois os mais adiantados. */

@@ -200,7 +200,7 @@ export function MarketingOptions({ selections, rank, dispatch, custom = 0 }: { s
         return (
           <button type="button" key={m.id} className={"marketing-option " + (active ? "selected" : "") + (locked ? " locked" : "")} onClick={() => dispatch({ type: "TOGGLE_MARKETING", id: m.id })}>
             <span className="marketing-option-icon">{locked ? "🔒" : m.icone}</span>
-            <span className="marketing-option-main"><b>{m.nome}</b><small>{active ? "✓ Contratado" : locked ? `Libera em ${STUDIO_RANKS[need].nome}` : "Adicionar"}</small></span>
+            <span className="marketing-option-main"><b>{m.nome}</b><small>{active ? "✓ Contratado" : locked ? `Libera em ${STUDIO_RANKS[need].nome}` : (m as { nota?: string }).nota || "Adicionar"}</small></span>
             <span className="marketing-option-impact"><b>+{m.impacto}</b><small>alcance</small></span>
             <span className="marketing-option-price">{fmt(m.valor)}</span>
           </button>
@@ -288,6 +288,7 @@ export function posterInfoOf(f: any, fallback: PosterInfo = {}): PosterInfo {
     director: f.dirNome || f.dirName || undefined,
     rating: f.rating,
     year: f.releaseYear,
+    formats: Array.isArray(f.formats) ? f.formats : Array.isArray(f.marketingSelections) ? f.marketingSelections.filter((x: string) => x === "imax" || x === "3d") : undefined,
     leads: ((Array.isArray(f.castIds) && f.castIds.length ? f.castIds : Array.isArray(f.cast) ? f.cast : []) as any[]).filter((c) => c && c.role === "protagonista").length || undefined,
   };
 }

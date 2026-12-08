@@ -159,7 +159,8 @@ export const MARKETING_OPTIONS = [
   { id: "international", nome: "International Campaign", icone: "◉", valor: 15_000_000, impacto: 9 },
   { id: "brand", nome: "Brand Partnerships", icone: "◆", valor: 11_000_000, impacto: 7 },
   { id: "viral", nome: "Viral Stunt", icone: "✹", valor: 13_000_000, impacto: 9 },
-  { id: "imax", nome: "IMAX / Premium Format", icone: "▣", valor: 22_000_000, impacto: 10 },
+  { id: "imax", nome: "IMAX / Premium Format", icone: "▣", valor: 22_000_000, impacto: 10, nota: "Telas gigantes: ingresso mais caro (melhor em filmes-evento)" },
+  { id: "3d", nome: "Lançamento em 3D", icone: "👓", valor: 15_000_000, impacto: 6, nota: "Conversão 3D: ingresso 3D mais caro em ação, fantasia, animação e sci-fi" },
 ];
 
 export const SKIN_TONES = ["#f4c9a5", "#e0ac7f", "#c68a5f", "#a56b40", "#7d4e2c", "#5a3620"];

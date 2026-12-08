@@ -298,6 +298,19 @@ export interface WeekendChart {
   cashDelta: number;
 }
 
+export interface PresaleEntry {
+  filmId: string;
+  titulo: string;
+  studio: string;
+  genre: string;
+  value: number;
+  open?: number;
+  projected: number;
+  year: number;
+  week: number;
+  player: boolean;
+}
+
 export interface ActiveRelease {
   id: string;
   titulo: string;
@@ -322,9 +335,16 @@ export interface ActiveRelease {
   stage: ReleaseStage;
   trailers?: TrailerDrop[];
   reunion?: string;
+  crossover?: string[];
   weekInStage: number;
   extWeeks: number;
   cinemaWeeksTotal: number;
+  /** Janela ajustada automaticamente: encurtada (fracasso) ou estendida (sucesso). */
+  runAdjust?: "short" | "long";
+  /** Custo extra pago para manter o filme mais semanas em cartaz. */
+  runCost?: number;
+  /** Formatos de exibição (IMAX, 3D). */
+  formats?: string[];
   vodWeeksTotal: number;
   blurayWeeksTotal: number;
   streamingWeeksNeeded: number;
@@ -429,6 +449,8 @@ export interface HistoryFilm {
   streamRun?: StreamRun;
   /** Filme-reunião: os protagonistas da franquia num só filme. */
   reunion?: string;
+  crossover?: string[];
+  formats?: string[];
   /** Trailers lançados antes da estreia. */
   trailers?: TrailerDrop[];
   boxOfficeRecords?: { category: string; rank: number; year: number }[];
@@ -751,6 +773,8 @@ export interface GameState {
   trailerLog?: TrailerLogEntry[];
   /** Maior pré-venda de ingressos do ano (US$). */
   presaleBest?: { year: number; value: number; titulo: string; studio: string };
+  /** Histórico de pré-vendas (balanço final), para o ranking de todos os tempos. */
+  presaleLog?: PresaleEntry[];
   newsFlags?: string[];
   records?: BoxOfficeRecords;
   /** Estado dos universos compartilhados de heróis dos rivais (calendário, fase, hype). */

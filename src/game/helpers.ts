@@ -178,9 +178,23 @@ export function marketEra(st: { ano: number; week?: number; startYear: number })
   return Math.min(1, 0.62 + 0.38 * (1 - Math.exp(-years / 6)));
 }
 
+/**
+ * Maturidade de longo prazo do mercado (0 → 1): os recordes de bilheteria
+ * sobem devagar, ao longo de 15–20 anos de jogo, e não em 2 ou 3.
+ */
+export function recordEra(st: { ano: number; week?: number; startYear: number }) {
+  const years = Math.max(0, (st.ano - st.startYear) + (Number(st.week) || 1) / 52);
+  return 1 - Math.exp(-years / 9);
+}
+
 /** Escala do ponto de saturação (bilheteria acumulada) conforme a era. */
 export function saturationScale(st: { ano: number; week?: number; startYear: number }) {
-  return 0.6 + 0.4 * marketEra(st);
+  return 0.62 + 0.48 * recordEra(st);
+}
+
+/** Teto da razão exterior/EUA no acumulado: o mundo cresce com o tempo. */
+export function maxIntlRatioFor(st: { ano: number; week?: number; startYear: number }) {
+  return 1.9 + 0.7 * recordEra(st);
 }
 
 export function customMarketingImpact(value: number) {

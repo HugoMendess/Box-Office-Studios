@@ -782,7 +782,7 @@ function WeekendChart({ rows }: { rows: { number: number; us: number; intl: numb
 
 export function weeksLeftLabel(st: GameState, p: { stage: string; weekInStage?: number; releaseYear?: number; releaseWeek?: number }) {
   if (p.stage === "writing") return `${Math.max(0, 4 - (p.weekInStage || 0))} semana(s) de roteiro`;
-  if (p.stage === "filming") return `${Math.max(0, 10 - (p.weekInStage || 0))} semana(s) de filmagem`;
+  if (p.stage === "filming") return `${Math.max(0, 6 - (p.weekInStage || 0))} semana(s) de filmagem`;
   if (p.stage === "scheduled") {
     const w = weeksBetween(st.ano, st.week, p.releaseYear || st.ano, p.releaseWeek || st.week);
     return w <= 0 ? "Lança esta semana" : `${w} semana(s) para o lançamento`;

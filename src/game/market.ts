@@ -13,11 +13,11 @@ import {
   seededRand,
   tomatoLabel,
   zoneOf,
-  releaseDate, marketEra, saturationScale, genreCostFactor } from "./helpers";
+  releaseDate, marketEra, saturationScale, maxIntlRatioFor, genreCostFactor } from "./helpers";
 import { creditBoxOffice, marketAsHistory } from "./studios";
 import { openingSurprise, rivalStockShock } from "./stocks";
 import { pushNews } from "./news";
-import { pickGenreTitle } from "./titles";
+import { pickGenreTitle, studioSignatureTitle } from "./titles";
 import type { Auction, GameState, MarketFilm, RivalUniverseState } from "./types";
 
 export type CatalogFilm = {
@@ -55,7 +55,12 @@ function titleTaken(st: GameState, title: string) {
     .some((f: any) => String(f.titulo || f.title || "").trim().toLocaleLowerCase() === key);
 }
 
-export function uniqueMarketTitle(st: GameState, rnd: () => number, genreId: string, _studioName?: string) {
+export function uniqueMarketTitle(st: GameState, rnd: () => number, genreId: string, studioName?: string) {
+  // Metade dos filmes sai com a "assinatura" do estúdio (estilo da casa).
+  if (rnd() < 0.55) {
+    const sig = studioSignatureTitle(studioName, genreId, rnd, (t) => titleTaken(st, t));
+    if (sig) return sig;
+  }
   return pickGenreTitle(genreId, rnd, (t) => titleTaken(st, t));
 }
 
@@ -648,6 +653,20 @@ function pushChart(
   });
 }
 
+/**
+ * Filme arquivado (fora de cartaz) ocupa menos espaço: valores semanais
+ * arredondados em dólares inteiros e sem as séries diárias. O save fica
+ * menor e cada semana do jogo serializa/clona bem menos dados.
+ */
+export function compactArchivedFilm<T extends Record<string, any>>(f: T): T {
+  const out: Record<string, any> = { ...f };
+  for (const k of ["weeklyUS", "weeklyIntl", "weeklyGlobal", "grossWeeks", "weeklyCinemaGross"]) {
+    if (Array.isArray(out[k])) out[k] = out[k].map((v: number) => Math.round(Number(v) || 0));
+  }
+  delete out.weekdayUS; delete out.weekdayIntl; delete out.weekdayGlobal;
+  return out as T;
+}
+
 export function processMarket(st: GameState) {
   st.marketFilms.forEach((f) => {
     if (f.stage === "upcoming") {
@@ -698,6 +717,11 @@ export function processMarket(st: GameState) {
           pushNews(st, { id: `sleeper-${f.id}`, cat: "estreias", studio: f.studioNome, filmId: f.id, tone: "up", weight: 8,
             headline: `Fenômeno: "${f.titulo}" sobe ${Math.round((us / prevU - 1) * 100)}% no terceiro fim de semana`,
             body: `Com nota ${f.cinemaScore} no CinemaTrend e crítica de ${f.critics}%, o filme da ${f.studioNome} ganha público a cada semana em vez de perder. Analistas já falam em um dos maiores sucessos do ano e em meses de cartaz.` });
+        }
+        {
+          const maxR = maxIntlRatioFor(st);
+          const room = (Number(f.theatricalUS || 0) + us) * maxR - Number(f.theatricalIntl || 0);
+          if (intl > room) intl = Math.max(room, 0) + (intl - Math.max(room, 0)) * 0.25;
         }
         const remainingGlobal = Math.max(0, 3.5e9 - (f.theatrical || 0));
         const remainingUS = Math.max(0, 1.5e9 - (f.theatricalUS || 0));
@@ -791,7 +815,7 @@ export function processMarket(st: GameState) {
         } else {
           f.stage = "catalog";
         st.releasedFilms = st.releasedFilms || [];
-        st.releasedFilms.push(marketAsHistory(f));
+        st.releasedFilms.push(compactArchivedFilm(marketAsHistory(f)));
         if (st.releasedFilms.length > 400) st.releasedFilms = st.releasedFilms.slice(-400);
         }
       }

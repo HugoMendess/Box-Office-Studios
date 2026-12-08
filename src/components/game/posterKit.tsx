@@ -41,28 +41,39 @@ const F = {
   fredoka: "'PF Fredoka', 'Arial Rounded MT Bold', sans-serif",
   playfair: "'PF Playfair', Georgia, serif",
   abril: "'PF Abril', Georgia, serif",
+  cinzelPro: "'PF Cinzel Pro', 'Trajan Pro', Georgia, serif",
+  cormorant: "'PF Cormorant', Garamond, Georgia, serif",
+  oswald: "'PF Oswald', 'Arial Narrow', Impact, sans-serif",
+};
+
+/** Fontes dos créditos (elenco, frase, billing block). */
+export const CREDIT_FONTS = {
+  names: "'PF Oswald', 'Arial Narrow', Arial, sans-serif",
+  billing: "'PF Barlow', 'Arial Narrow', Arial, sans-serif",
+  serif: "'PF Cormorant', Garamond, Georgia, serif",
+  epic: "'PF Cinzel Pro', 'Trajan Pro', Georgia, serif",
 };
 
 const t = (font: string, weight: number, upper: boolean, wf: number, ls: number, sy: number, fx: TitleFx, maxFs: number, extra: Partial<TitleType> = {}): TitleType =>
   ({ font, weight, upper, wf, ls, sy, fx, maxFs, ...extra });
 
 const TYPE_BY_GENRE: Record<string, TitleType[]> = {
-  acao: [t(F.anton, 400, true, 0.52, 0.02, 1.12, "metal", 44), t(F.bebas, 400, true, 0.42, 0.06, 1.05, "chrome", 52)],
-  super: [t(F.anton, 400, true, 0.52, 0.03, 1.15, "metal", 46), t(F.orbitron, 700, true, 0.86, 0.04, 1.08, "chrome", 34)],
+  acao: [t(F.anton, 400, true, 0.52, 0.02, 1.12, "metal", 44), t(F.oswald, 700, true, 0.5, 0.1, 1.1, "metal", 44), t(F.bebas, 400, true, 0.42, 0.06, 1.05, "chrome", 52)],
+  super: [t(F.anton, 400, true, 0.52, 0.03, 1.15, "metal", 46), t(F.oswald, 700, true, 0.5, 0.08, 1.12, "chrome", 46), t(F.orbitron, 700, true, 0.86, 0.04, 1.08, "chrome", 34)],
   ficcao: [t(F.orbitron, 700, true, 0.86, 0.08, 1, "chrome", 32), t(F.orbitron, 700, true, 0.86, 0.1, 1, "neon", 30), t(F.bebas, 400, true, 0.42, 0.2, 1, "neon", 46)],
-  fantasia: [t(F.cinzel, 700, true, 0.8, 0.02, 1.05, "gold", 32), t(F.cinzel, 700, true, 0.8, 0.04, 1, "metal", 30)],
-  aventura: [t(F.cinzel, 700, true, 0.8, 0.02, 1.05, "gold", 32), t(F.anton, 400, true, 0.52, 0.04, 1.1, "gold", 42)],
+  fantasia: [t(F.cinzelPro, 900, true, 0.78, 0.05, 1.04, "gold", 34), t(F.cinzel, 700, true, 0.8, 0.02, 1.05, "gold", 32), t(F.cinzelPro, 700, true, 0.76, 0.08, 1, "metal", 32)],
+  aventura: [t(F.cinzelPro, 900, true, 0.78, 0.04, 1.05, "gold", 34), t(F.anton, 400, true, 0.52, 0.04, 1.1, "gold", 42)],
   terror: [t(F.creep, 400, true, 0.62, 0.02, 1.08, "blood", 40), t(F.elite, 400, true, 0.68, 0.14, 1, "type", 26), t(F.bebas, 400, true, 0.42, 0.24, 1, "blood", 44)],
   horror: [t(F.creep, 400, true, 0.62, 0.02, 1.08, "blood", 40), t(F.cinzel, 700, true, 0.8, 0.08, 1, "ink", 28), t(F.elite, 400, true, 0.68, 0.12, 1, "type", 26)],
   slasher: [t(F.creep, 400, true, 0.62, 0.02, 1.1, "blood", 42), t(F.bebas, 400, true, 0.42, 0.1, 1.08, "blood", 50)],
   monstro: [t(F.anton, 400, true, 0.52, 0.04, 1.18, "metal", 46), t(F.creep, 400, true, 0.62, 0.02, 1.08, "blood", 40)],
-  thriller: [t(F.bebas, 400, true, 0.42, 0.22, 1, "ink", 46), t(F.anton, 400, true, 0.52, 0.06, 1.05, "chrome", 40), t(F.elite, 400, true, 0.68, 0.1, 1, "type", 26)],
+  thriller: [t(F.oswald, 700, true, 0.5, 0.16, 1.04, "ink", 42), t(F.bebas, 400, true, 0.42, 0.22, 1, "ink", 46), t(F.anton, 400, true, 0.52, 0.06, 1.05, "chrome", 40), t(F.elite, 400, true, 0.68, 0.1, 1, "type", 26)],
   suspense: [t(F.bebas, 400, true, 0.42, 0.2, 1, "ink", 46), t(F.elite, 400, false, 0.58, 0.02, 1, "type", 30), t(F.playfair, 700, true, 0.72, 0.08, 1, "ink", 28)],
   crime: [t(F.elite, 400, true, 0.68, 0.08, 1, "type", 28), t(F.abril, 400, false, 0.56, 0, 1, "ink", 36), t(F.bebas, 400, true, 0.42, 0.14, 1.05, "gold", 48)],
-  drama: [t(F.playfair, 700, false, 0.54, -0.01, 1, "ink", 34, { italic: true }), t(F.abril, 400, false, 0.56, 0, 1, "ink", 36), t(F.playfair, 700, true, 0.72, 0.1, 1, "ink", 26)],
-  biografico: [t(F.playfair, 700, true, 0.72, 0.08, 1, "gold", 28), t(F.abril, 400, false, 0.56, 0, 1, "ink", 36), t(F.playfair, 700, false, 0.54, 0, 1, "ink", 34, { italic: true })],
+  drama: [t(F.cormorant, 600, false, 0.5, 0, 1, "ink", 40), t(F.cinzelPro, 700, true, 0.76, 0.1, 1, "ink", 28), t(F.playfair, 700, false, 0.54, -0.01, 1, "ink", 34, { italic: true }), t(F.abril, 400, false, 0.56, 0, 1, "ink", 36), t(F.playfair, 700, true, 0.72, 0.1, 1, "ink", 26)],
+  biografico: [t(F.cinzelPro, 700, true, 0.76, 0.1, 1, "gold", 28), t(F.playfair, 700, true, 0.72, 0.08, 1, "gold", 28), t(F.abril, 400, false, 0.56, 0, 1, "ink", 36), t(F.playfair, 700, false, 0.54, 0, 1, "ink", 34, { italic: true })],
   documentario: [t(F.bebas, 400, true, 0.42, 0.16, 1, "ink", 46), t(F.playfair, 700, false, 0.54, 0, 1, "ink", 34)],
-  romance: [t(F.vibes, 400, false, 0.4, 0, 1, "script", 50), t(F.playfair, 700, false, 0.54, 0, 1, "ink", 34, { italic: true })],
+  romance: [t(F.vibes, 400, false, 0.4, 0, 1, "script", 50), t(F.cormorant, 600, false, 0.5, 0, 1, "ink", 40), t(F.playfair, 700, false, 0.54, 0, 1, "ink", 34, { italic: true })],
   musical: [t(F.monoton, 400, true, 0.96, 0.02, 1, "neon", 30), t(F.vibes, 400, false, 0.4, 0, 1, "neon", 48), t(F.abril, 400, false, 0.56, 0, 1, "gold", 36)],
   comedia: [t(F.bangers, 400, true, 0.54, 0.03, 1.05, "comic", 42, { rot: -4 }), t(F.fredoka, 700, true, 0.66, 0, 1, "bubble", 34, { rot: -3 })],
   holiday: [t(F.fredoka, 700, true, 0.66, 0, 1, "bubble", 34, { rot: -3 }), t(F.vibes, 400, false, 0.4, 0, 1, "script", 48)],

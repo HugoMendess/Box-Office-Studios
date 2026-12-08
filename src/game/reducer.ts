@@ -7,6 +7,7 @@ import {
   buyScript,
   sequelTeam,
   reunionTeam,
+  crossoverTeam,
   franchiseNameForSource,
   talentLocked,
   upgradeFacility,
@@ -99,6 +100,26 @@ const SHALLOW_ACTIONS = new Set<string>([
   "OPEN_PICKER", "CLOSE_PICKER", "PICKER_PAGE", "AWARDS_NEXT", "END_CONTINUE", "ASK_CONFIRM", "CANCEL_CONFIRM",
   "MANAGE_PRODUCTION", "CLOSE_PRODUCTION_MANAGE",
 ]);
+
+/**
+ * Arquivos que só crescem (filmes fora de cartaz, notícias, prêmios): a lista
+ * é copiada, mas os itens antigos são compartilhados. Depois de alguns anos
+ * eles somam a maior parte do save, e clonar tudo a cada ação deixava o jogo
+ * cada vez mais lento.
+ */
+const ARCHIVE_KEYS = ["releasedFilms", "newsFeed", "awardsHistory"] as const;
+function cloneGame(state: GameState): GameState {
+  const rest: Record<string, unknown> = { ...state };
+  ARCHIVE_KEYS.forEach((k) => { delete rest[k]; });
+  const copy = structuredClone(rest) as unknown as GameState;
+  const src = state as unknown as Record<string, unknown>;
+  const dst = copy as unknown as Record<string, unknown>;
+  ARCHIVE_KEYS.forEach((k) => {
+    const v = src[k];
+    if (v !== undefined) dst[k] = Array.isArray(v) ? [...v] : v;
+  });
+  return copy;
+}
 
 export function reducer(state: GameState | null, action: GameAction): GameState | null {
   if (action.type === "START") {
@@ -348,7 +369,7 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
         picker: state.picker ? { ...state.picker } : state.picker,
         career: state.career ? { ...state.career } : state.career,
       }
-    : structuredClone(state)) as GameState;
+    : cloneGame(state)) as GameState;
   st.toast = null;
   switch (action.type) {
     case "CLEAR_TOAST":
@@ -936,6 +957,50 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       pushNews(st, { cat: "producao", studio: st.studio, tone: "up", weight: 6, headline: `É oficial: ${st.studio} anuncia "${title}", a grande reunião de ${franchise}`,
         body: `${leads} protagonistas de ${team.films.length} filmes da franquia voltam juntos num só filme. Os fãs já falam no maior evento da série.` });
       toast(st, `🤝 "${title}" entrou em produção com ${chosen.length} integrantes de ${team.films.length} filmes de ${franchise}.`, "ok");
+      break;
+    }
+    case "CREATE_CROSSOVER": {
+      const names = (Array.isArray(action.names) ? action.names : []).map(String);
+      const team = crossoverTeam(st, names);
+      if (!team) { toast(st, "Escolha pelo menos 2 franquias para o crossover."); break; }
+      if (!team.check.ok) { toast(st, team.check.problems[0]); break; }
+      const keep = Array.isArray(action.keep) ? new Set((action.keep as string[]).map(String)) : null;
+      const chosen = team.members.filter((m) => m.available && (!keep || keep.has(m.key)));
+      const estimated = chosen.reduce((a, m) => a + m.fee, 0);
+      if (st.money < estimated) { toast(st, `Caixa insuficiente para juntar esses elencos. Você precisa de ${fmt(estimated)}.`); break; }
+      const writerM = chosen.find((m) => m.kind === "writer");
+      const dirM = chosen.find((m) => m.kind === "dir");
+      const castM = chosen.filter((m) => m.kind === "cast");
+      const cf = team.costFactor ?? 1;
+      const writerCache = writerM ? chooseContract(st, writerM.person, 1, cf) : 0;
+      const dirCache = dirM ? chooseContract(st, dirM.person, 1, cf) : 0;
+      const cast = castM.map((m) => ({ id: m.person.id, cache: chooseContract(st, m.person, 1, cf), role: m.role as "protagonista" | "coadjuvante" | "apoio" }));
+      const duration = String(Math.max(40, Math.min(300, Math.round(Number(action.duration) || 150))));
+      const series = team.check.series.map((x) => x.name);
+      const title = String(action.title || series.join(" × ")).trim();
+      const franchiseName = String(action.franchise || series.join(" × ")).trim();
+      const prod: any = {
+        id: "p" + Math.random().toString(36).slice(2, 9), title, titulo: title, duration,
+        rating: String(action.rating || team.last.rating || "PG-13"), franchise: "Nova franquia", customFranchise: franchiseName, genre: team.genre, modo: "cinema",
+        stage: writerM ? "writing" : "writer", weekInStage: 0,
+        writer: writerM ? { id: writerM.person.id, cache: writerCache } : null,
+        dir: dirM ? { id: dirM.person.id, cache: dirCache } : null,
+        cast,
+        filmBudget: 0, marketing: 0, marketingSelections: [], cashSpent: 0, producao: 0, tipoFilme: team.genre,
+        roteiroEstilo: String(action.style || "rags-to-riches"), sequel: false, crossover: series, platform: PLATFORMS[0].nome,
+        releaseYear: st.ano, releaseWeek: st.week + 1, releaseDateSelected: false, reviews: null,
+      };
+      recostProduction(prod);
+      const autoSpent = writerCache + dirCache + cast.reduce((sum: number, c: any) => sum + c.cache, 0);
+      prod.cashSpent = autoSpent;
+      st.money -= autoSpent;
+      st.productions.push(prod);
+      st.managingProduction = prod.id;
+      st.viewingFilm = null; st.viewingFranchise = null; st.viewingStudio = null; st.viewingPerson = null;
+      st.view = "form";
+      pushNews(st, { cat: "producao", studio: st.studio, tone: "up", weight: 6, headline: `${st.studio} confirma "${title}": ${series.join(" e ")} no mesmo filme`,
+        body: `O crossover junta os heróis de ${team.films.length} filmes de ${series.length} franquias. Fãs das duas séries já contam os dias.` });
+      toast(st, `⚡ Crossover "${title}" entrou em produção.`, "ok");
       break;
     }
     case "CLOSE_FILM":

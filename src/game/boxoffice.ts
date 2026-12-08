@@ -207,6 +207,13 @@ export function competitionDrag(ourUS: number, sameWeekUS: number[], holdoverUS:
 
 /** Janela fixa de cinema (fins de semana) para todos os filmes. */
 export const CINEMA_WEEKS = 15;
+/** Sucessos que seguem fortes podem ficar até 20 fins de semana em cartaz. */
+export const MAX_CINEMA_WEEKS = 20;
+/** Clamp da janela de cinema salva (fracassos podem sair antes). */
+export function runWeeks(v: unknown) {
+  const n = Math.round(Number(v) || CINEMA_WEEKS);
+  return Math.max(3, Math.min(MAX_CINEMA_WEEKS, n));
+}
 
 /** Quantas vezes a estreia o filme deve fazer nos 15 fins de semana (sem saturação). */
 export function legsMultiplier(secondWeekendDrop: number, region: "us" | "intl" = "us", intlLegs?: number, sleeper = false) {
@@ -226,7 +233,9 @@ export function legsMultiplier(secondWeekendDrop: number, region: "us" | "intl" 
 export function saturationDrop(cumGlobal: number) {
   // Depois de US$ 1B o público potencial vai se esgotando: cada bilhão extra
   // acelera a queda semanal. Passar de US$ 2B exige um fenômeno de verdade.
-  return clamp((cumGlobal - 1.0e9) / 1e9 * 0.26, 0, 0.4);
+  // Curva mais íngreme: 1,5B já é raro, 2B exige um fenômeno e 3B+ só
+  // aparece depois de muitos anos de mercado crescendo (saturationScale).
+  return clamp((cumGlobal - 0.85e9) / 1e9 * 0.34, 0, 0.55);
 }
 
 /**
@@ -392,7 +401,7 @@ export function computeOpening(opts: {
   // Cobertura: a campanha precisa ser proporcional ao tamanho do filme. Um
   // blockbuster de US$ 200M com só US$ 12M de TV quase não é notado; ele
   // precisa de algo como 45% da produção em mídia para alcançar todo o público.
-  const neededMkt = Math.max(20e6, production * 0.45);
+  const neededMkt = Math.max(8e6, production * 0.45);
   const coverage = mkt / neededMkt;
   const coverageMult = clamp(0.12 + 0.88 * Math.pow(Math.min(1, coverage), 0.85), 0.12, 1);
   const mktBoost = clamp(campaignBase * marketingGate * coverageMult, 0.08, 1.34);

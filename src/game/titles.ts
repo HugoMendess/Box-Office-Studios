@@ -329,3 +329,79 @@ export function pickGenreTitle(genreId: string, rnd: () => number, taken: (t: st
   }
   return base;
 }
+
+/* ------------------------------------------------------------------ */
+/* Assinatura de cada estúdio rival: cada um tem um "jeito" de batizar  */
+/* filmes, inspirado no estilo dos grandes estúdios reais (sem copiar   */
+/* títulos reais). Padrões com {A}/{B} são combinados a cada sorteio.  */
+/* ------------------------------------------------------------------ */
+
+type Signature = { genres: string[]; t: string[]; A: string[]; B: string[] };
+
+const SIGNATURES: Record<string, Signature[]> = {
+  // Épicos sombrios de herói e ação, títulos curtos e graves.
+  "Titan Crown Pictures": [
+    { genres: ["super", "acao"], t: ["{A} das {B}", "{A}: Ano Um", "A Noite do {A}", "{A} Contra {B}", "O Silêncio do {A}"], A: ["Cavaleiro", "Vigia", "Corvo", "Guardião", "Carrasco", "Lobo Cinzento"], B: ["Sombras", "Cinzas", "Tempestades", "Ruínas", "Profundezas", "Máscaras"] },
+  ],
+  "Meridian Paramount Films": [
+    { genres: ["acao", "ficcao"], t: ["Esquadrão {A}: {B}", "Ases do {A}", "Protocolo {B}", "Gigantes de {A}", "Rota {B}", "Operação {B}"], A: ["Céu", "Horizonte", "Trovão", "Deserto", "Ártico", "Cromo"], B: ["Contra-Ataque", "Nação Sombra", "Ponto Zero", "Último Voo", "Cerco Final", "Ômega", "Vértice"] },
+  ],
+  "Universal Crest Studios": [
+    { genres: ["fantasia", "acao", "monstro", "aventura", "ficcao", "super"], t: ["Ilha dos {A}", "O Retorno dos {A}", "{B} em Alta Velocidade", "Reserva {B}", "A Era dos {A}", "Rugido: {B}"], A: ["Raptores", "Titãs", "Colossos", "Dragões", "Gigantes", "Mamutes"], B: ["Cretáceo", "Família Acima de Tudo", "Fúria Selvagem", "Instinto", "Contra-Relógio", "Turbo"] },
+  ],
+  "Zenith Entertainment Group": [
+    { genres: ["animacao", "musical", "fantasia"], t: ["{A}", "A Pequena {B}", "O Reino de {A}", "{A} e o Segredo do {B}", "{A}: Uma Aventura Mágica", "Os Guardiões do {B}"], A: ["Lumina", "Coralina", "Tikki", "Kalani", "Nimbo", "Pipo", "Aurelina", "Mabelê"], B: ["Vulcão", "Recife", "Cometa", "Floresta", "Lanterna", "Arco-Íris"] },
+  ],
+  "Continental Crown Pictures": [
+    { genres: ["comedia", "acao", "aventura"], t: ["Parceiros do {A}", "{A} em Dobro", "Jogo {B}", "Meu Parceiro é um {A}", "Bem-Vindos à {B}"], A: ["Caos", "Perigo", "Problema", "Furacão", "Desastre"], B: ["Selvagem", "Proibido", "Sem Regras", "Zona Vermelha", "Ilha do Tabuleiro"] },
+  ],
+  "Silverline Pictures": [
+    { genres: ["suspense", "drama", "thriller", "crime"], t: ["A Ilusão {A}", "O Jogo do {B}", "{A} Perfeito", "Quem Enganou o {B}?", "A Última {A}"], A: ["Dupla", "Mortal", "Final", "Aposta", "Cartada"], B: ["Silêncio", "Espelho", "Herdeiro", "Juiz", "Mágico"] },
+  ],
+  "Northbridge Motion Pictures": [
+    { genres: ["terror", "horror", "suspense", "slasher"], t: ["Os Casos de {B}", "Arquivos {A}", "O Sussurro de {B}", "{A}: O Despertar", "A Abadessa de {B}"], A: ["Proibidos", "Malditos", "Ocultos", "Selados"], B: ["Harrow", "Santa Inês", "Blackwood", "Vale Sombrio", "Rosário", "Ashgrove"] },
+  ],
+  "Cobalt Meridian Media": [
+    { genres: ["romance", "comedia"], t: ["Só Mais um {A}", "{A} e Outras {B}", "O Caderno de {C}", "Amor à {B}", "Como Desmarcar um {A}"], A: ["Encontro", "Noivado", "Casamento", "Destino"], B: ["Catástrofes", "Mentiras", "Segunda Vista", "Moda Antiga", "Desventuras"] },
+  ],
+  "Ashcroft Prestige Pictures": [
+    { genres: ["biografico", "drama"], t: ["A Equação de {A}", "O Maestro de {B}", "{A}: Uma Vida", "As Cartas de {A}", "A Voz do {B}"], A: ["Helena", "Valentina", "Amadeu", "Florence", "Rosalind", "Teodoro"], B: ["Varsóvia", "Porto", "Exílio", "Império", "Front"] },
+  ],
+  "Blue Harbor Studios": [
+    { genres: ["ficcao", "fantasia", "monstro", "acao"], t: ["Muralha de {A}", "{B}: Rei do Abismo", "Areias de {A}", "Titãs de {B}", "A Fenda do {A}"], A: ["Fogo", "Arrakai", "Pacífico", "Trovão", "Cristal"], B: ["Leviatã", "Behemoth", "Aço", "Ferro", "Coral"] },
+  ],
+  "Lumen Independent": [
+    { genres: ["drama", "terror", "horror", "suspense"], t: ["{A}", "{A}.", "{B}"], A: ["Solstício", "Fiandeira", "Cinzento", "Vigília", "Herança", "Ranço"], B: ["O Faroleiro", "A Benzedeira", "Sob a Neblina", "Depois do Sol", "Luz de Março"] },
+  ],
+  "Ember Independent Pictures": [
+    { genres: ["suspense", "drama", "crime"], t: ["{A} em {B}", "Os {A}", "{B}"], A: ["Segredos", "Inocentes", "Lamentos", "Fantasmas"], B: ["Inishmara", "Porto Velho", "Twin Falls", "Vidas Paralelas", "Vila Esquecida"] },
+  ],
+  "Driftwood Art House": [
+    { genres: ["romance", "musical", "drama"], t: ["Me Chame Quando {A}", "{B} em Dó Menor", "Antes do {A}", "{B}"], A: ["Chover", "Amanhecer", "Último Trem", "Inverno"], B: ["Canção", "Valsa", "Retrato de Verão", "Carmela", "Duas Estações"] },
+  ],
+  "Paper Moon Pictures": [
+    { genres: ["fantasia", "biografico", "drama"], t: ["O Labirinto das {A}", "A Forma da {B}", "{A}: Uma Fábula", "O Grande Hotel {C}"], A: ["Mariposas", "Corujas", "Marionetes", "Sereias"], B: ["Neblina", "Saudade", "Memória", "Chuva"] },
+  ],
+  "Nightjar Independent Studios": [
+    { genres: ["terror", "suspense", "horror"], t: ["Fuja, {A}!", "Não {B}", "{A} no Porão", "Eles {B}"], A: ["Clara", "Jordan", "Abigail", "Logan"], B: ["Pisque", "Respire", "Sabem", "Dormem"] },
+  ],
+  "Dreadhouse Productions": [
+    { genres: ["terror", "horror", "slasher", "suspense"], t: ["Atividade {A}", "Noite {A}: Sem Lei", "O Rádio {C}", "Além do Véu: {B}", "A Entidade {A}"], A: ["Noturna", "Sinistra", "Profana", "Oculta"], B: ["A Origem", "O Último Capítulo", "A Porta Azul", "Ecos"] },
+  ],
+  "Hollow Oak Films": [
+    { genres: ["horror", "drama", "suspense", "terror"], t: ["{A}", "Santa {B}", "A {A}"], A: ["Solstício de Verão", "Feiticeira", "Maré Alta", "Ovelha", "Comunhão"], B: ["Maud", "Agnes", "Clara", "Cinza"] },
+  ],
+};
+
+/** Título no "estilo da casa" do estúdio rival (ou null se não combinar com o gênero). */
+export function studioSignatureTitle(studio: string | undefined, genreId: string, rnd: () => number, taken: (t: string) => boolean): string | null {
+  const sigs = (studio && SIGNATURES[studio]) || [];
+  const sig = sigs.find((s) => s.genres.includes(genreId));
+  if (!sig) return null;
+  const pick = (a: string[]) => a[Math.floor(rnd() * a.length) % a.length];
+  for (let n = 0; n < 24; n++) {
+    const t = pick(sig.t).replace("{A}", pick(sig.A)).replace("{B}", pick(sig.B)).replace("{C}", pick(sig.A)).replace(/\s+/g, " ").trim();
+    if (t && !taken(t)) return t;
+  }
+  return null;
+}
