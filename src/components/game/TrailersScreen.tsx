@@ -2,7 +2,9 @@ import { useState, type Dispatch } from "react";
 import type { GameAction, GameState, TrailerKind, TrailerLogEntry } from "@/game/types";
 import { filmTitle, gameDateLabel, weeksBetween } from "@/game/helpers";
 import { TRAILER_LABEL, isBigTrailerFilm, isDuoTrailerFilm, isSmallTrailerFilm, trailerPlan } from "@/game/engine";
-import { PageHead, Pager, Segmented, usePaged } from "./bits";
+import { PageHead, Pager, Segmented, posterInfoOf, usePaged } from "./bits";
+import { TrailerViewer, type TrailerVideo } from "./TrailerViewer";
+import { findAnyFilm } from "@/game/lookup";
 
 /* ------------------------------------------------------------------ */
 /* Trailers: agenda dos próximos lançamentos, recordes e rankings.     */
@@ -69,9 +71,14 @@ export function TrailersScreen({ st, dispatch }: { st: GameState; dispatch: Disp
   const listFor = tab === "recent" ? recent : mine;
   const pg = usePaged<Upcoming | TrailerLogEntry>(tab === "next" ? next : listFor, 12, tab + scope);
   const open = (id: string) => dispatch({ type: "VIEW_FILM", id });
+  const [video, setVideo] = useState<TrailerVideo | null>(null);
+  const play = (e: TrailerLogEntry) => {
+    const f: any = findAnyFilm(st, e.filmId);
+    setVideo({ filmId: e.filmId, titulo: e.titulo, studio: e.studio, genreId: e.genre, kind: e.kind, views: e.views, likes: e.likes, reception: e.reception, year: e.year, week: e.week, viral: e.viral, poster: f ? posterInfoOf({ ...(f.source || {}), ...f }) : undefined });
+  };
 
   const row = (e: TrailerLogEntry, rank?: number) => (
-    <button key={e.filmId + e.kind + e.year + e.week} type="button" className={"trl-row" + (e.player ? " mine" : "")} onClick={() => open(e.filmId)}>
+    <button key={e.filmId + e.kind + e.year + e.week} type="button" className={"trl-row" + (e.player ? " mine" : "")} onClick={() => play(e)}>
       {rank != null ? <span className={"trl-rank" + (rank <= 3 ? " podium" : "")}>{rank}</span> : <span className="trl-ico">{KIND_ICON[e.kind]}</span>}
       <span className="trl-copy">
         <b>{e.titulo}</b>
@@ -136,6 +143,7 @@ export function TrailersScreen({ st, dispatch }: { st: GameState; dispatch: Disp
           <Pager page={pg.page} pages={pg.pages} onPage={pg.setPage} />
         </section>
       )}
+      {video && <TrailerViewer video={video} nowYear={st.ano} nowWeek={st.week} onClose={() => setVideo(null)} onOpenFilm={findAnyFilm(st, video.filmId) ? () => { const id = video.filmId; setVideo(null); open(id); } : undefined} />}
     </div>
   );
 }

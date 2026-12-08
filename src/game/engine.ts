@@ -1449,6 +1449,11 @@ function sequelCompetitionMultiplier(sameWeekend: any[], sequel: boolean) {
   return 1;
 }
 
+/** O registro de trailers passa a apontar para o filme lançado (id novo). */
+function relinkTrailerLog(st: GameState, fromId: string, toId: string) {
+  (st.trailerLog || []).forEach((e) => { if (e.filmId === fromId) e.filmId = toId; });
+}
+
 /** Calendário de visualizações de um original de streaming (royalties semanais). */
 export function streamRunFor(st: GameState, p: Production, platform: string, q: number, upfront: number): StreamRun {
   const pl = PLATFORMS.find((x) => x.nome === platform);
@@ -1539,6 +1544,7 @@ function activateScheduledReleases(st: GameState) {
         dirId: p.dir?.id,
         writerId: p.writer?.id,
         reunion: p.reunion,
+        trailers: p.trailers,
         phases: [{ n: "Adiantamento (" + platform.nome + ")", v: licensing }],
         grossWeeks: [licensing],
         streamHistory: [{ platform: platform.nome, weeks: run.weeks, bid: licensing }],
@@ -1556,6 +1562,7 @@ function activateScheduledReleases(st: GameState) {
         isPlayer: true,
       };
       st.history.push(result);
+      relinkTrailerLog(st, p.id, result.id);
       st.lastResult = result;
       st.productions = st.productions.filter((x) => x.id !== p.id);
       st.filme++;
@@ -1718,7 +1725,10 @@ function activateScheduledReleases(st: GameState) {
       isPlayer: true,
       sequelOfId: p.sequelOfId,
       studioNome: st.studio,
+      trailers: p.trailers,
+      reunion: p.reunion,
     };
+    relinkTrailerLog(st, p.id, release.id);
     st.money += cut;
     creditBoxOffice(st, st.studio, opening.openingUS, opening.openingIntl, false);
     st.activeReleases.push(release);
@@ -2010,6 +2020,8 @@ export function finalizeRelease(st: GameState, r: ActiveRelease) {
     studioNome: st.studio,
     isPlayer: true,
     sequelOfId: r.sequelOfId,
+    trailers: r.trailers,
+    reunion: r.reunion,
   };
   st.history.push(result);
   st.releasedFilms = st.releasedFilms || [];

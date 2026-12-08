@@ -288,6 +288,7 @@ export function posterInfoOf(f: any, fallback: PosterInfo = {}): PosterInfo {
     director: f.dirNome || f.dirName || undefined,
     rating: f.rating,
     year: f.releaseYear,
+    leads: ((Array.isArray(f.castIds) && f.castIds.length ? f.castIds : Array.isArray(f.cast) ? f.cast : []) as any[]).filter((c) => c && c.role === "protagonista").length || undefined,
   };
 }
 

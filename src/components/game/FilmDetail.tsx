@@ -5,29 +5,39 @@ import { contractCost, isBigTrailerFilm, isDuoTrailerFilm, isSmallTrailerFilm, p
 import { cinemaLetter, durationLabel, fmt, gameDateLabel, genreById, weeksBetween, futureReleaseOptions, getPerson, isPersonBusy } from "@/game/helpers";
 import { criticsVisibleAt, findAnyFilm, weeksUntilRelease, type AnyFilm } from "@/game/lookup";
 import type { ActiveRelease, GameAction, GameState, Production, TrailerDrop, TrailerKind } from "@/game/types";
-import { Avatar, MarketingOptions, Poster, Segmented, Stat, gradeTone } from "./bits";
+import { Avatar, MarketingOptions, Poster, Segmented, Stat, gradeTone, posterInfoOf } from "./bits";
+import { TrailerViewer, type TrailerVideo } from "./TrailerViewer";
+import { synopsisOf } from "@/game/synopsis";
 import { TrackingPanel } from "./Tracking";
 import { STUDIO_RANKS, famousRankNeeded, rankIdx } from "@/game/progression";
 
-/** Trailers do filme: calendário previsto e resultado de cada um. */
-function TrailerPanel({ p, weeksLeft }: { p: any; weeksLeft: number }) {
-  if (!p) return null;
-  const drops: TrailerDrop[] = [...(p.trailer ? [{ ...p.trailer, kind: "oficial" }] : []), ...(p.trailers || [])];
-  const budget = Number(p.producao || p.filmBudget || 0);
-  const genre = String(p.genre || p.genreId || "");
-  const plan: { kind: TrailerKind; at: number }[] = p.trailerPlan || trailerPlan(isSmallTrailerFilm(genre, budget), Math.max(0, weeksLeft), isBigTrailerFilm(genre, budget), isDuoTrailerFilm(genre), p.modo === "streaming");
+/** Trailers do filme: calendário previsto e resultado de cada um (continuam na página depois da estreia). */
+function TrailerPanel({ st, p, film, weeksLeft, released }: { st: GameState; p: any; film: AnyFilm; weeksLeft: number; released: boolean }) {
+  const [open, setOpen] = useState<TrailerVideo | null>(null);
+  if (!p && !film) return null;
+  const src: any = p || {};
+  let drops: TrailerDrop[] = [...(src.trailer ? [{ ...src.trailer, kind: "oficial" }] : []), ...(src.trailers || [])];
+  // Saves antigos: recupera do histórico de trailers (pelo id ou pelo título do seu filme).
+  if (!drops.length) {
+    const log = (st.trailerLog || []).filter((e) => e.filmId === film.id || (film.isPlayer && e.player && e.titulo === film.title));
+    drops = log.map((e) => ({ kind: e.kind, views: e.views, likes: e.likes, reception: e.reception, boost: 0, weeksLeft: Math.max(0, weeksBetween(e.year, e.week, film.releaseYear, film.releaseWeek)), year: e.year, week: e.week } as TrailerDrop));
+  }
+  const budget = Number(src.producao || src.filmBudget || 0);
+  const genre = String(src.genre || src.genreId || film.genreId || "");
+  const plan: { kind: TrailerKind; at: number }[] = released ? [] : src.trailerPlan || trailerPlan(isSmallTrailerFilm(genre, budget), Math.max(0, weeksLeft), isBigTrailerFilm(genre, budget), isDuoTrailerFilm(genre), src.modo === "streaming");
   const pending = plan.filter((s) => !drops.some((d) => d.kind === s.kind));
   if (!drops.length && !pending.length) return null;
   const total = drops.reduce((a, d) => a + Number(d.boost || 0), 0);
   const fmtViews = (v: number) => `${v >= 10 ? Math.round(v) : v.toFixed(1)}M`;
   const verdict = (r: string) => (r === "love" ? "🔥 Os fãs amaram" : r === "ok" ? "🙂 Recepção morna" : "💀 A internet detonou");
+  const video = (d: TrailerDrop): TrailerVideo => ({ filmId: film.id, titulo: film.title, studio: film.studioNome, genreId: film.genreId, kind: d.kind, views: d.views, likes: d.likes, reception: d.reception, year: d.year, week: d.week, viral: !!src.trailerViral, poster: posterInfoOf({ ...src, ...film }) });
   return (
     <section className="film-panel trailer-panel">
-      <header><h3>🎬 Trailers</h3><span className="sub">{drops.length ? `efeito na estreia: ${total >= 0 ? "+" : ""}${(total * 100).toFixed(1)}%` : "lançados automaticamente"}</span></header>
+      <header><h3>🎬 Trailers</h3><span className="sub">{drops.length ? (total ? `efeito na estreia: ${total >= 0 ? "+" : ""}${(total * 100).toFixed(1)}% · toque para assistir` : "toque para assistir") : "lançados automaticamente"}</span></header>
       <div className="trailer-list">
         {drops.map((d, i) => (
-          <div key={i} className={`trailer-item ${d.reception}`}>
-            <div className="trailer-item-head"><b>{TRAILER_LABEL[d.kind] || "Trailer"}</b><small>{`${d.weeksLeft} ${d.weeksLeft === 1 ? "semana" : "semanas"} antes · ${verdict(d.reception)}`}</small></div>
+          <div key={i} className={`trailer-item clickable ${d.reception}`} role="button" tabIndex={0} onClick={() => setOpen(video(d))} onKeyDown={(e) => { if (e.key === "Enter") setOpen(video(d)); }}>
+            <div className="trailer-item-head"><b><span className="tw-play">▶</span>{TRAILER_LABEL[d.kind] || "Trailer"}</b><small>{`${d.weeksLeft} ${d.weeksLeft === 1 ? "semana" : "semanas"} antes · ${verdict(d.reception)}`}</small></div>
             <div className="trailer-stats">
               <div><small>Views 24h</small><b>{fmtViews(d.views)}</b></div>
               <div><small>Curtidas</small><b>{d.likes}%</b></div>
@@ -41,6 +51,7 @@ function TrailerPanel({ p, weeksLeft }: { p: any; weeksLeft: number }) {
           </div>
         ))}
       </div>
+      {open && <TrailerViewer video={open} nowYear={st.ano} nowWeek={st.week} onClose={() => setOpen(null)} />}
     </section>
   );
 }
@@ -439,6 +450,7 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
             <div><small>Roteiro</small><b>{film.writerNome}</b></div>
             <div><small>Estúdio</small><button className="link" onClick={() => dispatch({ type: "VIEW_STUDIO", name: film.studioNome })}>{film.studioNome}</button></div>
           </div>
+          <p className="film-synopsis"><b>Sinopse</b>{synopsisOf(st, { ...(source || {}), id: film.id, titulo: film.title, genreId: film.genreId, franchise: film.franchise, releaseYear: film.releaseYear, releaseWeek: film.releaseWeek })}</p>
           {film.castNames.length > 0 && (
             <div className="film-cast">
               {film.castNames.map((name, i) => {
@@ -537,9 +549,7 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
             </section>
           )}
 
-          {(film.kind === "scheduled" || (!film.isPlayer && film.stage === "upcoming")) && (
-            <TrailerPanel p={source} weeksLeft={weeksLeft} />
-          )}
+          <TrailerPanel st={st} p={source} film={film} weeksLeft={weeksLeft} released={released} />
 
           {source?.streamRun && (() => {
             const run = source.streamRun;

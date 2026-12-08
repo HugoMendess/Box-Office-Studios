@@ -320,6 +320,8 @@ export interface ActiveRelease {
   dirId: string;
   writerId: string;
   stage: ReleaseStage;
+  trailers?: TrailerDrop[];
+  reunion?: string;
   weekInStage: number;
   extWeeks: number;
   cinemaWeeksTotal: number;
@@ -427,6 +429,8 @@ export interface HistoryFilm {
   streamRun?: StreamRun;
   /** Filme-reunião: os protagonistas da franquia num só filme. */
   reunion?: string;
+  /** Trailers lançados antes da estreia. */
+  trailers?: TrailerDrop[];
   boxOfficeRecords?: { category: string; rank: number; year: number }[];
   streamingRecord?: { rank: number; year: number; platform: string };
   rivalNome: string;

@@ -20,6 +20,8 @@ export type PosterInfo = {
   year?: number | string;
   /** Texto do rodapé (ex.: "Em breve", "18 de março"). */
   dateLabel?: string;
+  /** Quantos protagonistas o filme tem (quando conhecido). */
+  leads?: number;
 };
 
 type Rng = () => number;
@@ -457,7 +459,66 @@ const SKIN = ["#f1c7a5", "#d9a27a", "#a8704a", "#7a4a2e", "#f5d6bf"];
 
 /* ----------------------------- ilustração ----------------------------- */
 
-function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: string, nCast: number): ReactNode[] {
+/** Títulos com máquinas/criaturas gigantes no plural: um herói na frente e os gigantes ao fundo. */
+const GIANTS_RE = /\b(transformers?|robôs|robos|robots|máquinas|maquinas|mechas?|titãs|titas|titans|gigantes|giants|colossos|colossi|jaegers?|autobots|decepticons|androides|androids|ciborgues|cyborgs|sentinelas|sentinels|megazords?|gundams?)\b/i;
+/** Nome de grupo/equipe no plural: vários protagonistas. */
+const TEAM_RE = /^(os|as)\s+\S+|\b(guardiões|guardioes|vingadores|defensores|heróis|herois|liga|esquadrão|esquadrao|equipe|legião|legiao|tropa|irmãos|irmaos|amigos|aliados|rebeldes|mercenários|mercenarios|caçadores|cacadores|cavaleiros|guerreiros|agentes|espiões|espioes|justiceiros|avengers|guardians|squad|league|team|legion|brothers|friends|heroes|warriors|knights|hunters|agents|expendables)\b/i;
+
+/** Quantos protagonistas desenhar e se há gigantes ao fundo, a partir do elenco ou do título. */
+export function posterCastPlan(title: string, family: string, leads: number | undefined, r0: number): { n: number; giants: boolean } {
+  const main = title.split(":")[0];
+  const giants = GIANTS_RE.test(main);
+  if (leads && leads > 0) return { n: leads, giants };
+  if (giants) return { n: 1, giants };
+  if (TEAM_RE.test(main)) return { n: 3 + Math.floor(r0 * 3), giants };
+  if (["comedia", "holiday", "animacao", "romance"].includes(family)) return { n: 2 + Math.floor(r0 * 2), giants };
+  return { n: 1, giants };
+}
+
+/** Robô/mecha gigante (silhueta com placas, visor aceso e núcleo no peito). */
+function giantRobot(cx: number, base: number, s: number, fill: string, edge: string, glow: string, flip: boolean, k: string): ReactNode {
+  const f = flip ? -1 : 1;
+  const P = (pts: [number, number][]) => pts.map(([x, y]) => `${r1(cx + x * s * f)},${r1(base - y * s)}`).join(" ");
+  const parts: [number, number][][] = [];
+  for (const m of [1, -1]) {
+    const M = (pts: [number, number][]) => pts.map(([x, y]) => [x * m, y] as [number, number]);
+    parts.push(M([[6, 0], [30, 0], [28, 9], [8, 9]]), M([[8, 9], [26, 9], [24, 52], [10, 50]]), M([[9, 50], [27, 50], [30, 90], [6, 88]]),
+      M([[44, 148], [72, 150], [78, 174], [44, 178]]), M([[50, 150], [64, 150], [66, 110], [52, 110]]), M([[50, 112], [68, 112], [71, 72], [52, 70]]), M([[51, 72], [69, 72], [67, 58], [53, 58]]));
+  }
+  parts.push([[-28, 86], [28, 86], [20, 106], [-20, 106]], [[-22, 102], [22, 102], [46, 160], [-46, 160]], [[-6, 158], [6, 158], [6, 168], [-6, 168]],
+    [[-15, 166], [15, 166], [13, 192], [-13, 192]], [[-15, 180], [-23, 197], [-13, 190]], [[15, 180], [23, 197], [13, 190]]);
+  const shapes = (extra: Record<string, unknown>) => parts.map((pts, i) => <polygon key={i} points={P(pts)} {...extra} />);
+  return (
+    <g key={k}>
+      {/* Contorno (luz de recorte) por baixo e o corpo sólido por cima: nada "vaza" entre as peças. */}
+      <g fill="none" stroke={edge} strokeWidth={2.2} strokeOpacity={0.55} strokeLinejoin="round">{shapes({})}</g>
+      <g fill={fill}>{shapes({})}</g>
+      <g fill="none" stroke={mix(fill, "#000000", 0.35)} strokeWidth={0.8}>
+        <polyline points={P([[-40, 156], [-6, 132], [-30, 126]])} />
+        <polyline points={P([[40, 156], [6, 132], [30, 126]])} />
+        <polyline points={P([[-17, 52], [-17, 30]])} /><polyline points={P([[17, 52], [17, 30]])} />
+      </g>
+      <rect x={r1(cx - 10 * s)} y={r1(base - 182 * s)} width={r1(20 * s)} height={r1(4 * s)} fill={glow} />
+      <rect x={r1(cx - 14 * s)} y={r1(base - 184 * s)} width={r1(28 * s)} height={r1(8 * s)} fill={glow} opacity={0.22} />
+      <circle cx={r1(cx)} cy={r1(base - 138 * s)} r={r1(5 * s)} fill={glow} />
+      <circle cx={r1(cx)} cy={r1(base - 138 * s)} r={r1(13 * s)} fill={glow} opacity={0.22} />
+    </g>
+  );
+}
+
+/** Dois gigantes ao fundo, um de cada lado. */
+function giantsBack(rng: Rng, pal: Pal, uid: string, base: number): ReactNode {
+  const fill = mix(pal.sil, pal.haze, 0.42);
+  return (
+    <g key="giants">
+      {giantRobot(44 + rng() * 10, base, 1.02 + rng() * 0.1, fill, pal.glow, pal.glow, false, "gr1")}
+      {giantRobot(158 + rng() * 10, base - 6, 0.86 + rng() * 0.08, mix(pal.sil, pal.haze, 0.55), pal.glow, pal.accent, true, "gr2")}
+      <g filter={`url(#${uid}-blur)`}>{blobs(rng, 7, [-20, 220], [base - 30, base + 10], [26, 46], pal.haze, "gfog", [0.35, 0.6])}</g>
+    </g>
+  );
+}
+
+function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: string, nCast: number, giants = false): ReactNode[] {
   const art: ReactNode[] = [];
   const rim = pal.glow;
   const metal = mix(pal.sil, pal.ink, 0.45);
@@ -482,8 +543,9 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
       art.push(smoke(8, [150, 250], mix(pal.sil, pal.haze, 0.4), [0.3, 0.6]));
       art.push(car(28, 276, 1.3, pal.sil, "car1", true));
       art.push(car(178, 280, 1.1, pal.sil, "car2"));
+      if (giants) art.push(giantsBack(rng, pal, uid, 250));
       art.push(<circle key="backlight" cx={100} cy={170} r={95} fill={`url(#${uid}-glow)`} opacity={0.8} />);
-      const team = teamLayout(rng, Math.max(3, Math.min(6, nCast + 1)), 246, 150);
+      const team = teamLayout(rng, Math.max(1, Math.min(6, nCast)), 246, nCast <= 1 ? 168 : 150);
       const heroCape = rng() < 0.5;
       team.forEach((f, i) => {
         if (i === team.length - 1 && heroCape && f.depth === 0) f.cape = mix(pal.accent, pal.sil, 0.55);
@@ -509,6 +571,7 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
       </g>);
       art.push(<ellipse key="shock" cx={fx} cy={ground} rx={120} ry={10} fill={pal.glow} opacity={0.35} />);
       for (let i = 0; i < 16; i++) { const a = rng() * Math.PI * 2, d = 50 + rng() * 80; art.push(<polygon key={"chunk" + i} points={`${r1(fx + Math.cos(a) * d)},${r1(fy + Math.sin(a) * d * 0.8)} ${r1(fx + Math.cos(a) * d + 3)},${r1(fy + Math.sin(a) * d * 0.8 + 1)} ${r1(fx + Math.cos(a) * d + 1)},${r1(fy + Math.sin(a) * d * 0.8 + 4)}`} fill={pal.sil} />); }
+      if (giants) art.push(giantsBack(rng, pal, uid, ground + 4));
       art.push(<rect key="ground" x={0} y={ground} width={200} height={70} fill={pal.sil} />);
       art.push(car(30 + rng() * 20, ground + 8, 1.4, pal.sil, "c1", rng() < 0.5));
       art.push(car(160 + rng() * 20, ground + 6, 1.2, pal.sil, "c2"));
@@ -536,6 +599,7 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
         {Array.from({ length: 16 }, (_, i) => <rect key={i} x={i * 13} y={r1(sy + 20 - i * 2.05)} width={4} height={1.2} fill={pal.accent} opacity={0.8} />)}
       </g>);
       art.push(<polygon key="beam" points={`${100 - 6},${sy + 10} ${100 + 6},${sy + 10} ${100 + 40},250 ${100 - 40},250`} fill={pal.glow} opacity={0.22} />);
+      if (giants) art.push(giantsBack(rng, pal, uid, 246));
       art.push(mountains(rng, 300, pal.sil, "ridge", 64, 90));
       const n = Math.max(1, Math.min(4, nCast));
       for (let i = 0; i < n; i++) art.push(person({ x: 100 + (i - (n - 1) / 2) * 22, base: 228 + Math.abs(i - (n - 1) / 2) * 3, h: 64 - Math.abs(i - (n - 1) / 2) * 6, pose: "back" }, pal.sil, rim, pal.accent, metal, "astro" + i));
@@ -715,7 +779,7 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
         // Fundo branco com um leve cinza atrás do elenco (como estúdio fotográfico).
         art.push(<ellipse key="studio" cx={100} cy={205} rx={120} ry={70} fill={pal.haze} opacity={0.55} />);
       }
-      const n = Math.max(2, Math.min(4, nCast));
+      const n = Math.max(1, Math.min(4, nCast));
       const shirts = holiday ? ["#c1121f", "#2a9d5c", "#f4f1de", "#1d3557"] : ["#f4a261", "#2a9d8f", "#e9c46a", "#457b9d", "#e76f51", "#8d99ae", "#ffffff"];
       const jackets = ["#264653", "#3d405b", "#6d597a", "#1d3557", "#5e503f"];
       const hairs = ["#2a1a10", "#4a2e1a", "#c99a5b", "#111111", "#8a4b2a", "#9a9a9a"];
@@ -818,7 +882,8 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
     .map((n) => String(n || "").replace(/\s*\([^)]*\)\s*/g, " ").trim())
     .filter((n) => n && n !== "—")
     .slice(0, 4);
-  const art = illustration(family, genreId, rng, pal, uid, Math.max(cast.length, 2 + Math.floor(rng() * 3)));
+  const plan = posterCastPlan(title, family, info.leads, rng());
+  const art = illustration(family, genreId, rng, pal, uid, plan.n, plan.giants);
   const style = TITLE_STYLE[family] || "serif";
   const layout = TITLE_LAYOUT[family] ?? Math.floor(rng() * 2);
   const tags = TAGLINES[genreId] || TAGLINES[family] || TAGLINES.drama;
@@ -843,7 +908,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
   const cartoon = family === "comedia" || family === "holiday" || family === "animacao";
   const exposureOk = ["drama", "terror", "noir", "romance", "ficcao", "biografico", "musical"].includes(family);
   const roll = rng();
-  const comp: "classic" | "symbol" | "exposure" = cartoon || detail === "art" ? "classic" : roll < 0.24 ? "symbol" : roll < 0.46 && exposureOk ? "exposure" : "classic";
+  const comp: "classic" | "symbol" | "exposure" = cartoon || detail === "art" || plan.giants || plan.n >= 3 ? "classic" : roll < 0.24 ? "symbol" : roll < 0.46 && exposureOk ? "exposure" : "classic";
   const symMotif = kwMotif || GENRE_MOTIF[genreId] || GENRE_MOTIF[family] || "star";
   const headFlip = rng() < 0.5;
   const full = detail === "full";
@@ -1068,7 +1133,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
 /** Pôsteres são SVGs pesados: só redesenha quando os dados do pôster mudam. */
 const sameInfo = (a: PosterInfo, b: PosterInfo) =>
   a.title === b.title && a.genreId === b.genreId && a.studio === b.studio && a.director === b.director && a.rating === b.rating &&
-  a.year === b.year && a.dateLabel === b.dateLabel && (a.cast || []).join("|") === (b.cast || []).join("|");
+  a.year === b.year && a.dateLabel === b.dateLabel && a.leads === b.leads && (a.cast || []).join("|") === (b.cast || []).join("|");
 export const PosterArt = memo(PosterArtImpl, (p, n) => p.detail === n.detail && sameInfo(p.info, n.info));
 
 /* ---------------------------- download PNG ---------------------------- */

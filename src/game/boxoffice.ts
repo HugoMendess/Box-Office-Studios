@@ -30,6 +30,8 @@ export function gradeIndex(grade: string) {
 }
 
 function legsTable(rating?: string, genreId?: string): keyof typeof LEGS {
+  // Fantasia familiar se comporta como saga de evento (régua PG-13), não como infantil.
+  if ((rating === "G" || rating === "PG") && genreId === "fantasia") return "pg13";
   if (rating === "G" || rating === "PG") return "family";
   if (rating === "R" || rating === "NC-17") return HORROR_GENRES.has(genreId || "") ? "horror" : "r";
   return "pg13";
@@ -387,7 +389,13 @@ export function computeOpening(opts: {
   const channelReach = Math.sqrt(Math.min(Math.max(0, impact), 90) / 55);
   const campaignBase = clamp(0.38 + spendReach * 0.34 + channelReach * 0.42, 0.38, 1.34);
   const marketingGate = mkt < 500_000 ? 0.10 : mkt < 2_000_000 ? 0.30 : mkt < 5_000_000 ? 0.62 : 1;
-  const mktBoost = clamp(campaignBase * marketingGate, 0.08, 1.34);
+  // Cobertura: a campanha precisa ser proporcional ao tamanho do filme. Um
+  // blockbuster de US$ 200M com só US$ 12M de TV quase não é notado; ele
+  // precisa de algo como 45% da produção em mídia para alcançar todo o público.
+  const neededMkt = Math.max(20e6, production * 0.45);
+  const coverage = mkt / neededMkt;
+  const coverageMult = clamp(0.12 + 0.88 * Math.pow(Math.min(1, coverage), 0.85), 0.12, 1);
+  const mktBoost = clamp(campaignBase * marketingGate * coverageMult, 0.08, 1.34);
   const trendBoost = 0.94 + (opts.trendPct / 100) * 0.12;
   const seasonBoost = opts.inSeason ? 1.07 : 0.96;
   const decemberBoost = opts.decemberSeason ? 1.06 : 1;
@@ -489,7 +497,10 @@ export function computeOpening(opts: {
   // Sequências são mais "front-loaded": os fãs correm na estreia.
   const sequelFront = opts.sequel ? 0.06 : 0;
   const pressure = opts.rivalsSameWeek || opts.rivalsNextWeek ? secondWeekendPressure(openingUS, opts.rivalsSameWeek, opts.rivalsNextWeek) : undefined;
-  const finalDrop = adjustSecondWeekend(dropFactor + frontload + sequelFront, { cinemaScore: grade, rating: opts.rating, genreId: opts.genreId, critics: opts.critics, openingUS, pressure });
+  let finalDrop = adjustSecondWeekend(dropFactor + frontload + sequelFront, { cinemaScore: grade, rating: opts.rating, genreId: opts.genreId, critics: opts.critics, openingUS, pressure });
+  // Sagas de fantasia têm pernas longas: o público volta e o boca a boca segura
+  // por meses (o 2º FDS e o platô das semanas seguintes caem menos).
+  if (genre === "fantasia") finalDrop = clamp(finalDrop - (gradeIndex(grade) <= 3 ? 0.07 : 0.04), 0.08, 0.95);
   const sleeper = isSleeperHit({ genreId: opts.genreId, cinemaScore: grade, critics: opts.critics, production, openingUS, sequel: opts.sequel, decemberSeason: opts.decemberSeason, pressure });
   return { openingUS, openingIntl: openingUS * intlRatio, dropFactor: finalDrop, intlRatio, intlLegs: defaultIntlLegs(genre), sleeper };
 }
