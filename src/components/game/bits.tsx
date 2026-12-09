@@ -275,17 +275,49 @@ const GENRE_ICON: Record<string, string> = {
   biografico: "📖", fantasia: "🧙", thriller: "🕶️", slasher: "🩸", crime: "🕵️", horror: "🕯️", monstro: "👹", western: "🤠", holiday: "🎄", aventura: "🗺️",
 };
 
-/** "Pôster" gerado: gradiente por gênero + ícone + título. */
+/**
+ * Diretores consagrados: quem acumula sucessos ganha o "UM FILME DE ..." nos
+ * pôsteres. Recalculado a partir do estado do jogo (ver GameApp).
+ */
+let AUTEURS = new Set<string>();
+let AUTEUR_KEY = "";
+const GENERIC_NAME = /^(Elenco|Equipe|Roteiro)\s|^—$/;
+export function syncAuteurs(st: GameState | null) {
+  if (!st) return;
+  const films: any[] = [...(st.history || []), ...(st.releasedFilms || []), ...(st.activeReleases || []), ...(st.marketFilms || [])];
+  const key = films.length + "|" + st.ano + "|" + st.week;
+  if (key === AUTEUR_KEY) return;
+  AUTEUR_KEY = key;
+  const by = new Map<string, { hits: number; total: number; best: number; n: number }>();
+  const seen = new Set<string>();
+  films.forEach((f) => {
+    const d = String(f.dirNome || f.dirName || "");
+    if (!d || GENERIC_NAME.test(d) || seen.has(f.id)) return;
+    seen.add(f.id);
+    const g = Number(f.theatricalGlobal || f.theatrical || 0);
+    const cur = by.get(d) || { hits: 0, total: 0, best: 0, n: 0 };
+    cur.n += 1; cur.total += g; cur.best = Math.max(cur.best, g);
+    if (g >= 400e6) cur.hits += 1;
+    by.set(d, cur);
+  });
+  const fame = new Map((st.people?.diretores || []).map((p) => [p.nome, p.fama]));
+  AUTEURS = new Set([...by.entries()].filter(([name, x]) =>
+    (x.hits >= 2 && x.total >= 1.2e9) || x.best >= 1.5e9 || ((fame.get(name) || 0) >= 90 && x.n >= 2 && x.hits >= 1)).map(([n]) => n));
+}
+
 /** Extrai os dados de pôster de qualquer formato de filme do jogo. */
 export function posterInfoOf(f: any, fallback: PosterInfo = {}): PosterInfo {
   if (!f) return fallback;
-  const cast: string[] = (f.castNames?.length ? f.castNames : f.actorNome ? [f.actorNome] : []).filter((n: any) => typeof n === "string");
+  const cast: string[] = (f.castNames?.length ? f.castNames : f.actorNome ? [f.actorNome] : []).filter((n: any) => typeof n === "string" && !GENERIC_NAME.test(n));
+  const dir = f.dirNome || f.dirName || "";
+  const director = dir && !GENERIC_NAME.test(dir) ? dir : undefined;
   return {
     title: fallback.title || f.titulo || f.title,
     genreId: fallback.genreId || f.genreId || f.genre,
     studio: fallback.studio || f.studioNome || f.studio,
     cast,
-    director: f.dirNome || f.dirName || undefined,
+    director,
+    auteur: !!director && AUTEURS.has(director),
     rating: f.rating,
     year: f.releaseYear,
     // Dia e mês da estreia no pôster ("18 de março"), quando a data já existe.

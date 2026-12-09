@@ -9,20 +9,22 @@ import { PageHead, Segmented } from "./bits";
 /* ranking das maiores pré-vendas da história.                          */
 /* ------------------------------------------------------------------ */
 
-type Live = { id: string; titulo: string; studio: string; open?: number; final?: number; left: number; release: string; player: boolean };
+type Live = { id: string; titulo: string; studio: string; open?: number; final?: number; acc: number; weeks: number; window: number; left: number; release: string; player: boolean };
 
 /** Filmes com pré-venda aberta (ou fechada) que ainda não estrearam. */
 function livePresales(st: GameState): Live[] {
   const out: Live[] = [];
   const add = (f: any, player: boolean, studio: string) => {
-    if (!f.presale || (!f.presale.open && !f.presale.final)) return;
+    const ps = f.presale;
+    if (!ps || (!ps.acc && !ps.open && !ps.final)) return;
     const left = weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek);
     if (left < 0) return;
-    out.push({ id: String(f.id), titulo: filmTitle(f), studio, open: f.presale.open, final: f.presale.final, left, release: gameDateLabel(f.releaseYear, f.releaseWeek), player });
+    const acc = Number(ps.final || ps.acc || ps.open || 0);
+    out.push({ id: String(f.id), titulo: filmTitle(f), studio, open: ps.open, final: ps.final, acc, weeks: Math.max(1, Number(ps.weeks || 1)), window: Number(ps.window || ps.weeks || 1), left, release: gameDateLabel(f.releaseYear, f.releaseWeek), player });
   };
   st.scheduledReleases.forEach((p) => add(p, true, st.studio));
   st.marketFilms.forEach((f) => { if (f.stage === "upcoming") add(f, false, f.studioNome); });
-  return out.sort((a, b) => (b.final || b.open || 0) - (a.final || a.open || 0));
+  return out.sort((a, b) => b.acc - a.acc);
 }
 
 /** Histórico: o registro salvo + pré-vendas ainda presentes nos filmes (saves antigos). */
@@ -64,15 +66,15 @@ export function PresaleScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
       </div>
       <section className="card trl-card">
         <h3 className="trl-h">🎫 Pré-vendas abertas</h3>
-        {live.length === 0 && <p className="trl-empty">Nenhuma pré-venda aberta agora. Filmes grandes abrem a venda 4 semanas antes da estreia; os demais fecham o balanço na semana anterior.</p>}
+        {live.length === 0 && <p className="trl-empty">Nenhuma pré-venda aberta agora. A venda abre antes da estreia conforme o orçamento: até US$ 49M, 1 semana · US$ 50–99M, 2 · US$ 100–149M, 3 · US$ 150–199M, 4 · US$ 200–250M, 6 · acima de US$ 250M, 8 semanas.</p>}
         <div className="trl-list">
           {live.map((l) => (
             <button key={l.id} type="button" className={"trl-row" + (l.player ? " mine" : "")} onClick={() => open(l.id)}>
-              <span className={"trl-when" + (l.left <= 1 ? " now" : "")}><b>{l.left}</b><small>{l.left === 1 ? "semana" : "semanas"}</small></span>
+              <span className={"trl-when" + (l.left <= 1 ? " now" : "")}><b>{l.left}</b><small>{l.left === 1 ? "sem. p/ estreia" : "sem. p/ estreia"}</small></span>
               <span className="trl-copy"><b>{l.titulo}</b><small>{`${l.studio} · estreia ${l.release}`}</small></span>
               <span className="trl-num">
-                <b>{fmt(l.final || l.open || 0)}</b>
-                <small>{l.final ? "balanço final" : "1º dia de vendas"}</small>
+                <b>{fmt(l.acc)}</b>
+                <small>{`${l.weeks} ${l.weeks === 1 ? "semana" : "semanas"}${l.final ? " · balanço final" : ` de ${l.window}`}`}</small>
               </span>
             </button>
           ))}

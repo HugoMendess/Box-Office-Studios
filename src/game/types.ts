@@ -120,7 +120,7 @@ export interface Production {
   trailerPlan?: { kind: TrailerKind; at: number }[];
   trailerFeel?: number;
   trailerViral?: boolean;
-  presale?: { open?: number; final?: number };
+  presale?: PresaleState;
   totalCost?: number;
   /** Dinheiro já comprometido/gasto durante a montagem da produção. */
   cashSpent?: number;
@@ -323,6 +323,9 @@ export interface WeekendChart {
   cashDelta: number;
 }
 
+/** Pré-venda de um filme: acumulado semana a semana até a estreia. */
+export interface PresaleState { open?: number; final?: number; acc?: number; target?: number; window?: number; weeks?: number; open_news?: boolean }
+
 export interface PresaleEntry {
   filmId: string;
   titulo: string;
@@ -521,7 +524,7 @@ export interface MarketFilm {
   trailerPlan?: { kind: TrailerKind; at: number }[];
   trailerFeel?: number;
   trailerViral?: boolean;
-  presale?: { open?: number; final?: number };
+  presale?: PresaleState;
   id: string;
   titulo: string;
   title: string;

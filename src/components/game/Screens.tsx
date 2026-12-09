@@ -44,6 +44,7 @@ import type { GameAction, GameState, Person } from "@/game/types";
 import { STUDIO_RANKS as STUDIO_RANKS_P, famousRankNeeded, perks, rankIdx } from "@/game/progression";
 import { AchievementsBox, Avatar, HistoryTable, MenuPage, Opt, PageHead, Pager, Poster, Segmented, Stat, WeekBars, gradeTone, useDevice, usePaged } from "./bits";
 import { PersonDossier, PersonHeader } from "./PersonDossier";
+import { TomatoPage } from "./TomatoPage";
 import { CAST_ROLE_TXT, TalentCard } from "./Casting";
 import { genreFit, predictFilm, scoreCandidates, sortCandidates } from "@/game/casting";
 
@@ -1135,8 +1136,10 @@ export function GoldenTomatoesScreen({ st, dispatch }: { st: GameState; dispatch
   const fresh = base.filter((f) => (f.critics || 0) >= 60).length;
   const golden = base.filter((f) => (f.critics || 0) >= 75).length;
   const pg = usePaged(all, 15, tab + "|" + q);
+  const [openId, setOpenId] = useState<string | null>(null);
   return (
     <div className="screen">
+      {openId && <TomatoPage st={st} id={openId} dispatch={dispatch} onClose={() => setOpenId(null)} />}
       <PageHead kicker="Prestígio" icon="🍅" title={CRITICS_NAME} desc="O agregador da crítica especializada. 60%+ é “Maduro”, 75%+ ganha o selo de Tomate Dourado.">
         <div className="head-stat"><span>Média da crítica</span><b>{avg.toFixed(0)}%</b></div>
         <div className="head-stat"><span>Maduros</span><b>{base.length ? Math.round((fresh / base.length) * 100) : 0}%</b></div>
@@ -1154,7 +1157,7 @@ export function GoldenTomatoesScreen({ st, dispatch }: { st: GameState; dispatch
             const grade = f.cinemaScore || cinemaLetter(f.audience || 0);
             const audienceOut = weeksUntilRelease(st, f.releaseYear, f.releaseWeek) < 0;
             return (
-              <button key={f.id} className={"score-row" + (f.isPlayer ? " mine" : "")} onClick={() => dispatch({ type: "VIEW_FILM", id: f.id })}>
+              <button key={f.id} className={"score-row" + (f.isPlayer ? " mine" : "")} onClick={() => setOpenId(f.id)}>
                 <span className="gs-rank-num">{i + 1}</span>
                 <Poster genreId={f.genreId} title={f.title} size="sm" />
                 <span className="score-title"><b>{f.title}</b><small>{f.isPlayer ? "👑 " : ""}{f.studioNome} · {f.genre} · {f.releaseYear}</small></span>
@@ -2171,21 +2174,34 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
     <button className="bo-sort" onClick={() => toggleSort(sort)}>{label} {sortKey === sort && ranking !== "year" ? (sortDir === "asc" ? "↑" : "↓") : "↕"}</button>
   );
 
+  // Navegação em dois níveis: categoria (abas) e recorte (EUA / Global...).
+  const GROUPS: { id: string; icon: string; label: string; hint: string; items: [Ranking, string][] }[] = [
+    { id: "season", icon: "📅", label: "Temporada", hint: "O ano e cada fim de semana", items: [["year", "Ano"], ["weeklyUS", "Fim de semana · EUA"], ["weeklyGlobal", "Fim de semana · Global"], ["previewUS", "Pré-estreias"]] },
+    { id: "open", icon: "🚀", label: "Estreias", hint: "Maiores fins de semana de estreia", items: [["openingGlobal", "Global"], ["openingUS", "EUA"]] },
+    { id: "hist", icon: "🏛️", label: "Recordes", hint: "Maiores bilheterias de todos os tempos", items: [["globalAllTime", "Global"], ["usAllTime", "EUA"], ["intlAllTime", "Internacional"], ["imaxAllTime", "🎟️ IMAX"]] },
+    { id: "studio", icon: "🏢", label: "Estúdios", hint: "Quem domina o mercado", items: [["studioGlobal", "Global"], ["studioUS", "EUA"], ["billionStudios", "Clube do bilhão"]] },
+    { id: "fr", icon: "🎬", label: "Franquias", hint: "As sagas mais lucrativas", items: [["franchiseGlobal", "Global"], ["franchiseUS", "EUA"]] },
+    { id: "mine", icon: "👑", label: "Meu estúdio", hint: "Suas estreias comparadas", items: [["myOpenings", "Minhas estreias"]] },
+  ];
+  const curGroup = GROUPS.find((g) => g.items.some(([id]) => id === ranking)) || GROUPS[0];
   const picker = (
-      <div className="bo-picker">
-        {([
-          ["Temporada", [["year", "Ano"], ["weeklyUS", "Semana · EUA"], ["weeklyGlobal", "Semana · Global"], ["previewUS", "Pré-estreias"]]],
-          ["Estreias", [["openingUS", "Maiores · EUA"], ["openingGlobal", "Maiores · Global"]]],
-          ["História", [["usAllTime", "EUA"], ["intlAllTime", "Internacional"], ["globalAllTime", "Global"], ["imaxAllTime", "🎟️ IMAX"]]],
-          ["Seu estúdio", [["myOpenings", "👑 Minhas estreias"]]],
-          ["Estúdios & franquias", [["studioGlobal", "Estúdios · Global"], ["studioUS", "Estúdios · EUA"], ["franchiseGlobal", "Franquias · Global"], ["franchiseUS", "Franquias · EUA"], ["billionStudios", "Clube do bilhão"]]],
-        ] as [string, [Ranking, string][]][]).map(([group, items]) => (
-          <div className="bo-picker-group" key={group}>
-            <span>{group}</span>
-            <div>{items.map(([id, label]) => <button key={id} className={ranking === id ? "on" : ""} onClick={() => setRank(id)}>{label}</button>)}</div>
-          </div>
+    <div className="bo-nav">
+      <div className="bo-tabs" role="tablist">
+        {GROUPS.map((g) => (
+          <button key={g.id} role="tab" aria-selected={g === curGroup} className={g === curGroup ? "on" : ""} onClick={() => g !== curGroup && setRank(g.items[0][0])}>
+            <span aria-hidden>{g.icon}</span>{g.label}
+          </button>
         ))}
       </div>
+      <div className="bo-sub">
+        <small>{curGroup.hint}</small>
+        {curGroup.items.length > 1 && (
+          <div className="bo-seg">
+            {curGroup.items.map(([id, label]) => <button key={id} className={ranking === id ? "on" : ""} onClick={() => setRank(id)}>{label}</button>)}
+          </div>
+        )}
+      </div>
+    </div>
   );
   if (ranking === "myOpenings") {
     const mine = unique.filter((r: any) => r.kind === "active" || r.isPlayer || st.history.some((h) => h.id === r.id) || r.studioNome === st.studio)

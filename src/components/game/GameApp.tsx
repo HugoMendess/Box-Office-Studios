@@ -33,7 +33,7 @@ import {
   StudioDetailScreen,
   StudiosScreen,
 } from "./Screens";
-import { ConfirmModal, Toasts, useDevice } from "./bits";
+import { ConfirmModal, Toasts, syncAuteurs, useDevice } from "./bits";
 import { GameShell, PromotionModal, WeekendModal } from "./Shell";
 import { Dashboard } from "./Dashboard";
 import { StocksScreen } from "./Stocks";
@@ -209,6 +209,7 @@ export function GameApp() {
     );
   }
   const st = state;
+  syncAuteurs(st);
   let body;
   if (st.viewingPlatform) body = <PlatformDetailScreen st={st} dispatch={gameDispatch} />;
   else if (st.viewingPerson) body = <PersonFilmographyScreen st={st} dispatch={gameDispatch} />;

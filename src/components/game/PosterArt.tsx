@@ -16,6 +16,8 @@ export type PosterInfo = {
   studio?: string;
   cast?: string[];
   director?: string;
+  /** Diretor consagrado: ganha "UM FILME DE ..." em destaque. */
+  auteur?: boolean;
   rating?: string;
   year?: number | string;
   /** Texto do rodapé (ex.: "Em breve", "18 de março"). */
@@ -868,8 +870,14 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
         art.push(<circle key="spot" cx={100} cy={170} r={110} fill={pal.glow} opacity={0.18} />);
         art.push(embers(rng, 60, "#ffffff", "snow", [0, 300]));
       } else {
-        // Fundo branco com um leve cinza atrás do elenco (como estúdio fotográfico).
-        art.push(<ellipse key="studio" cx={100} cy={205} rx={120} ry={70} fill={pal.haze} opacity={0.55} />);
+        // Explosão de cor atrás do elenco recortado (pôster clássico de comédia).
+        const burst = mix(pal.accent, "#ffffff", 0.55);
+        art.push(<g key="burst">
+          <circle cx={100} cy={200} r={150} fill={mix(pal.accent, "#ffffff", 0.78)} />
+          {shafts(100, 200, 22, Math.PI * 2, burst, "bray", 0.55)}
+          <circle cx={100} cy={200} r={70} fill={mix(pal.accent, "#ffffff", 0.7)} opacity={0.6} />
+        </g>);
+        for (let i = 0; i < 26; i++) { const cx = rng() * 200, cy = 70 + rng() * 140; art.push(<rect key={"cf" + i} x={r1(cx)} y={r1(cy)} width={r1(2 + rng() * 2.5)} height={r1(1.2 + rng())} rx={0.4} transform={`rotate(${Math.round(rng() * 180)} ${r1(cx)} ${r1(cy)})`} fill={pickOf(rng, [pal.accent, "#ffd23f", "#3ec1d3", "#ff7aa2", "#7bd389"])} opacity={0.9} />); }
       }
       const n = Math.max(1, Math.min(4, nCast));
       const shirts = holiday ? ["#c1121f", "#2a9d5c", "#f4f1de", "#1d3557"] : ["#f4a261", "#2a9d8f", "#e9c46a", "#457b9d", "#e76f51", "#8d99ae", "#ffffff"];
@@ -885,36 +893,92 @@ function illustration(family: string, genreId: string, rng: Rng, pal: Pal, uid: 
           expr: (i === 0 ? 0 : Math.floor(rng() * 4)) as BustOpts["expr"], gesture: Math.floor(rng() * 5) as BustOpts["gesture"],
           beard: rng() < 0.25, look: (rng() - 0.5) * 3, hat: holiday && rng() < 0.45 ? "#c1121f" : undefined,
         };
-        art.push(bustArt(opts, 100 + (i - (n - 1) / 2) * spread, holiday ? 300 : 278, center ? 0.9 : 0.78, i > (n - 1) / 2, "b" + i));
+        const bust = bustArt(opts, 100 + (i - (n - 1) / 2) * spread, holiday ? 300 : 278, center ? 0.9 : 0.78, i > (n - 1) / 2, "b" + i);
+        art.push(holiday ? bust : <g key={"st" + i} filter={`url(#${uid}-sticker)`}>{bust}</g>);
       });
       if (holiday) art.push(<g key="tree"><polygon points="180,120 204,206 156,206" fill="#1f6b45" /><polygon points="180,110 184,118 176,118" fill={pal.glow} /></g>);
       break;
     }
     case "animacao": {
-      art.push(<circle key="sunglow" cx={150} cy={70} r={110} fill={`url(#${uid}-glow)`} />);
-      art.push(shafts(150, 70, 12, Math.PI * 2, "#ffffff", "rays", 0.12));
-      art.push(<g key="clouds" fill="#ffffff" opacity={0.9}><ellipse cx={45} cy={60} rx={28} ry={12} /><ellipse cx={60} cy={52} rx={17} ry={12} /><ellipse cx={150} cy={110} rx={24} ry={9} /><ellipse cx={162} cy={104} rx={14} ry={9} /></g>);
-      art.push(<ellipse key="hill1" cx={30} cy={300} rx={130} ry={74} fill={mix(pal.sil, "#ffffff", 0.2)} />);
-      art.push(<ellipse key="hill2" cx={180} cy={312} rx={120} ry={84} fill={pal.sil} />);
-      const char = (cx: number, cy: number, s: number, body: string, k: string) => (
-        <g key={k} transform={`translate(${cx} ${cy}) scale(${s})`}>
-          <ellipse cx={0} cy={48} rx={30} ry={6} fill="#000" opacity={0.15} />
-          <ellipse cx={0} cy={6} rx={38} ry={44} fill={body} />
-          <ellipse cx={-12} cy={-12} rx={18} ry={14} fill="#ffffff" opacity={0.25} />
-          <ellipse cx={-13} cy={-8} rx={11} ry={13} fill="#ffffff" />
-          <ellipse cx={13} cy={-8} rx={11} ry={13} fill="#ffffff" />
-          <circle cx={-11} cy={-5} r={5.4} fill="#1b1b2f" />
-          <circle cx={15} cy={-5} r={5.4} fill="#1b1b2f" />
-          <circle cx={-9} cy={-7.5} r={1.8} fill="#ffffff" />
-          <circle cx={17} cy={-7.5} r={1.8} fill="#ffffff" />
-          <path d="M-12 16 Q0 30 12 16" stroke="#1b1b2f" strokeWidth={3} fill="none" strokeLinecap="round" />
-          <ellipse cx={-24} cy={10} rx={5} ry={3} fill="#ff8fab" opacity={0.6} />
-          <ellipse cx={24} cy={10} rx={5} ry={3} fill="#ff8fab" opacity={0.6} />
+      // Animação "3D": cenário em camadas com volume e criaturas brilhantes.
+      const sunX = 40 + rng() * 120;
+      const G = (id: string, c: string, light = 0.45, dark = 0.35) => (
+        <radialGradient key={id} id={`${uid}-${id}`} cx="0.34" cy="0.28" r="0.8">
+          <stop offset="0" stopColor={mix(c, "#ffffff", light)} />
+          <stop offset="0.55" stopColor={c} />
+          <stop offset="1" stopColor={mix(c, "#000000", dark)} />
+        </radialGradient>
+      );
+      const heroC = pal.accent;
+      const sideC = pickOf(rng, ["#ffd166", "#7bdff2", "#c3f584", "#ff9f68", "#b8a1ff"]);
+      const hillA = mix(pal.sil, pal.haze, 0.45), hillB = mix(pal.sil, "#ffffff", 0.12), hillC = pal.sil;
+      art.push(<defs key="adefs">{G("cb1", heroC)}{G("cb2", sideC)}{G("h1", hillA, 0.3, 0.2)}{G("h2", hillB, 0.35, 0.3)}{G("h3", hillC, 0.3, 0.4)}{G("tree", mix(pal.sil, "#9be15d", 0.35), 0.4, 0.35)}
+        <radialGradient id={`${uid}-iris`} cx="0.4" cy="0.35" r="0.7"><stop offset="0" stopColor="#7fd6ff" /><stop offset="0.6" stopColor="#2a6fd6" /><stop offset="1" stopColor="#123a7a" /></radialGradient>
+      </defs>);
+      art.push(<circle key="sunglow" cx={sunX} cy={74} r={130} fill={`url(#${uid}-glow)`} />);
+      art.push(<circle key="sun" cx={sunX} cy={74} r={18} fill="#fffbe8" opacity={0.95} />);
+      art.push(shafts(sunX, 74, 16, Math.PI * 2, "#ffffff", "rays", 0.08));
+      const cloud = (x: number, y: number, s: number, k: string) => (
+        <g key={k} transform={`translate(${r1(x)} ${r1(y)}) scale(${r1(s * 100) / 100})`}>
+          <ellipse cx={0} cy={6} rx={30} ry={7} fill={pal.haze} opacity={0.5} />
+          <circle cx={-16} cy={0} r={10} fill="#ffffff" /><circle cx={0} cy={-6} r={14} fill="#ffffff" /><circle cx={16} cy={0} r={10} fill="#ffffff" />
+          <ellipse cx={0} cy={4} rx={26} ry={6} fill="#ffffff" />
+          <ellipse cx={2} cy={6} rx={22} ry={3} fill={pal.haze} opacity={0.35} />
         </g>
       );
-      art.push(char(92, 218, 1.05, pal.accent, "hero"));
-      art.push(char(150, 246, 0.5, pickOf(rng, ["#ffd166", "#7bdff2", "#c3f584"]), "side"));
-      for (let i = 0; i < 12; i++) art.push(<text key={"sp" + i} x={r1(rng() * 190)} y={r1(110 + rng() * 80)} fontSize={r1(7 + rng() * 6)} fill="#ffffff">✦</text>);
+      art.push(cloud(20 + rng() * 40, 40 + rng() * 20, 0.9, "cl1"), cloud(130 + rng() * 50, 100 + rng() * 25, 0.7, "cl2"), cloud(60 + rng() * 60, 140 + rng() * 10, 0.5, "cl3"));
+      art.push(<path key="h1" d="M-10 210 Q40 170 95 192 Q150 160 210 186 L210 300 L-10 300 Z" fill={`url(#${uid}-h1)`} />);
+      // Árvores-pirulito ao longe.
+      for (let i = 0; i < 5; i++) { const tx = 8 + i * 46 + rng() * 14, ty = 196 - rng() * 10, ts = 0.6 + rng() * 0.4; art.push(<g key={"tr" + i} transform={`translate(${r1(tx)} ${r1(ty)}) scale(${r1(ts * 100) / 100})`}><rect x={-1.6} y={0} width={3.2} height={14} rx={1.4} fill={mix(pal.sil, "#6b3f1f", 0.6)} /><circle cx={0} cy={-6} r={11} fill={`url(#${uid}-tree)`} /></g>); }
+      art.push(<path key="h2" d="M-10 238 Q60 206 120 228 Q170 214 210 232 L210 300 L-10 300 Z" fill={`url(#${uid}-h2)`} />);
+      art.push(<path key="h3" d="M-10 270 Q70 248 130 262 Q180 252 210 266 L210 300 L-10 300 Z" fill={`url(#${uid}-h3)`} />);
+      for (let i = 0; i < 16; i++) { const fx = rng() * 200, fy = 246 + rng() * 40; art.push(<g key={"fl" + i}><circle cx={r1(fx)} cy={r1(fy)} r={1.6} fill={pickOf(rng, ["#ffffff", "#ffe066", "#ff8fab"])} /><circle cx={r1(fx)} cy={r1(fy)} r={0.6} fill="#ffb703" /></g>); }
+      const creature = (cx: number, base: number, s: number, grad: string, col: string, variant: number, ears: number, flip: boolean, k: string) => {
+        const body = variant === 0 ? <ellipse cx={0} cy={-40} rx={36} ry={40} fill={grad} />
+          : variant === 1 ? <path d="M0 -92 C30 -92 40 -50 36 -22 C32 0 -32 0 -36 -22 C-40 -50 -30 -92 0 -92 Z" fill={grad} />
+          : <path d="M-6 -86 C24 -96 44 -62 38 -30 C34 0 -34 2 -38 -26 C-42 -52 -30 -78 -6 -86 Z" fill={grad} />;
+        const top = variant === 1 ? -88 : variant === 0 ? -78 : -84;
+        const dark = mix(col, "#000000", 0.35);
+        return (
+          <g key={k} transform={`translate(${r1(cx)} ${r1(base)}) scale(${(flip ? -1 : 1) * s} ${s})`}>
+            <ellipse cx={0} cy={2} rx={34} ry={6} fill="#000000" opacity={0.18} />
+            {ears === 0 && <g fill={grad}><path d={`M-26 ${top + 14} L-30 ${top - 14} L-8 ${top + 4} Z`} /><path d={`M26 ${top + 14} L30 ${top - 14} L8 ${top + 4} Z`} /></g>}
+            {ears === 1 && <g stroke={dark} strokeWidth={2.4} strokeLinecap="round"><path d={`M-10 ${top + 6} Q-16 ${top - 14} -20 ${top - 20}`} fill="none" /><path d={`M10 ${top + 6} Q16 ${top - 14} 20 ${top - 20}`} fill="none" /><circle cx={-20} cy={top - 21} r={4.5} fill="#ffe066" stroke="none" /><circle cx={20} cy={top - 21} r={4.5} fill="#ffe066" stroke="none" /></g>}
+            {ears === 2 && <g fill={grad}><circle cx={-24} cy={top + 4} r={10} /><circle cx={24} cy={top + 4} r={10} /></g>}
+            {ears === 3 && <path d={`M0 ${top + 4} Q-4 ${top - 10} -14 ${top - 14} Q-2 ${top - 16} 0 ${top - 4} Q4 ${top - 18} 16 ${top - 16} Q6 ${top - 8} 0 ${top + 4} Z`} fill="#6bd16b" />}
+            {/* pés e braços */}
+            <ellipse cx={-14} cy={-2} rx={11} ry={6} fill={dark} /><ellipse cx={14} cy={-2} rx={11} ry={6} fill={dark} />
+            <path d="M-34 -44 Q-50 -56 -48 -72" stroke={col} strokeWidth={9} strokeLinecap="round" fill="none" />
+            <path d="M34 -40 Q46 -30 50 -22" stroke={col} strokeWidth={9} strokeLinecap="round" fill="none" />
+            {body}
+            {/* barriga clara e brilho especular */}
+            <ellipse cx={0} cy={-24} rx={20} ry={16} fill="#ffffff" opacity={0.22} />
+            <ellipse cx={-14} cy={top + 18} rx={9} ry={5} fill="#ffffff" opacity={0.45} transform={`rotate(-25 -14 ${top + 18})`} />
+            {/* olhos grandes com íris e reflexos */}
+            {[-12, 12].map((ex) => (
+              <g key={ex}>
+                <ellipse cx={ex} cy={top + 30} rx={11} ry={13} fill="#ffffff" stroke={dark} strokeWidth={0.8} />
+                <circle cx={ex + 2} cy={top + 32} r={7.5} fill={`url(#${uid}-iris)`} />
+                <circle cx={ex + 2} cy={top + 32} r={3.6} fill="#0c1020" />
+                <circle cx={ex - 0.5} cy={top + 28.5} r={2.6} fill="#ffffff" />
+                <circle cx={ex + 4.5} cy={top + 35} r={1.1} fill="#ffffff" />
+                <path d={`M${ex - 10} ${top + 14} Q${ex} ${top + 9 + (ex < 0 ? 0 : -2)} ${ex + 10} ${top + 15}`} stroke={dark} strokeWidth={2.6} strokeLinecap="round" fill="none" />
+              </g>
+            ))}
+            {/* sorriso aberto com língua */}
+            <path d={`M-12 ${top + 50} Q0 ${top + 66} 12 ${top + 50} Z`} fill="#3a0d1a" />
+            <path d={`M-6 ${top + 58} Q0 ${top + 54} 6 ${top + 58} Q0 ${top + 63} -6 ${top + 58} Z`} fill="#ff7a90" />
+            <rect x={-6} y={top + 50} width={12} height={3} rx={1} fill="#ffffff" />
+            <ellipse cx={-24} cy={top + 46} rx={6} ry={3.5} fill="#ff8fab" opacity={0.55} />
+            <ellipse cx={24} cy={top + 46} rx={6} ry={3.5} fill="#ff8fab" opacity={0.55} />
+          </g>
+        );
+      };
+      const v1 = Math.floor(rng() * 3), e1 = Math.floor(rng() * 4), v2 = Math.floor(rng() * 3), e2 = Math.floor(rng() * 4);
+      const heroX = 70 + rng() * 60, flip = rng() < 0.5;
+      if (nCast >= 2) art.push(creature(heroX < 100 ? 158 : 42, 262, 0.58, `url(#${uid}-cb2)`, sideC, v2, e2, heroX < 100, "side"));
+      art.push(creature(heroX, 268, 1.12, `url(#${uid}-cb1)`, heroC, v1, e1, flip, "hero"));
+      for (let i = 0; i < 14; i++) art.push(<path key={"sp" + i} transform={`translate(${r1(rng() * 196)} ${r1(96 + rng() * 120)}) scale(${r1(0.5 + rng() * 0.7)})`} d="M0 -5 L1.2 -1.2 L5 0 L1.2 1.2 L0 5 L-1.2 1.2 L-5 0 L-1.2 -1.2 Z" fill="#ffffff" opacity={r1(0.5 + rng() * 0.5)} />);
       break;
     }
   }
@@ -1207,6 +1271,14 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
         <filter id={`${uid}-soft`} x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="2.2" />
         </filter>
+        {/* Recorte "figurinha": contorno branco grosso + sombra suave. */}
+        <filter id={`${uid}-sticker`} x="-15%" y="-15%" width="130%" height="130%">
+          <feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="d" />
+          <feFlood floodColor="#ffffff" />
+          <feComposite in2="d" operator="in" result="o" />
+          <feDropShadow in="o" dx="0" dy="2" stdDeviation="2.4" floodColor="#000" floodOpacity="0.28" result="os" />
+          <feMerge><feMergeNode in="os" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
         <filter id={`${uid}-rimglow`} x="-40%" y="-20%" width="180%" height="140%">
           <feGaussianBlur stdDeviation="3.2" />
         </filter>
@@ -1374,14 +1446,22 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
                 {cast.map((n, i) => {
                   const up = n.toUpperCase();
                   const w = up.length * fsN * 0.5 + up.length * 0.9;
-                  return <text key={n + i} x={r1(18 + colW * (i + 0.5))} y={layout === 0 ? 16 : 13} fontSize={fsN} letterSpacing={0.9}
+                  return <text key={n + i} x={r1(18 + colW * (i + 0.5))} y={info.studio ? 20 : layout === 0 ? 16 : 13} fontSize={fsN} letterSpacing={0.9}
                     {...(w > colW - 4 ? { textLength: r1(colW - 4), lengthAdjust: "spacingAndGlyphs" as const } : {})}>{up}</text>;
                 })}
               </g>
             );
           })()}
-          {full && (
-            <text x="100" y={layout === 0 ? 27 : titleTop + blockH + 12} textAnchor="middle" fontSize={layout === 0 ? 6.4 : 7} fontStyle={layout === 0 ? "normal" : "italic"} letterSpacing={layout === 0 ? 1.4 : 0} fontWeight={layout === 0 ? 700 : 400}
+          {full && info.studio && (
+            <text x="100" y="10.2" textAnchor="middle" fontSize="4.6" fontWeight={800} letterSpacing="2.2" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.8"
+              fontFamily={CREDIT_FONTS.names} style={{ textTransform: "uppercase" }}>{info.studio}</text>
+          )}
+          {full && info.auteur && info.director && layout === 0 && (
+            <text x="100" y={cast.length ? 30 : 24} textAnchor="middle" fontSize="6.2" fontWeight={700} letterSpacing="1.8" fill={pal.accent} fontFamily={CREDIT_FONTS.names}
+              {...((info.director.length + 12) * 4.6 > 180 ? { textLength: 180, lengthAdjust: "spacingAndGlyphs" as const } : {})}>{`UM FILME DE ${info.director.toUpperCase()}`}</text>
+          )}
+          {full && !(info.auteur && layout === 0) && (
+            <text x="100" y={layout === 0 ? (info.studio && cast.length ? 30 : 27) : titleTop + blockH + 12} textAnchor="middle" fontSize={layout === 0 ? 6.4 : 7} fontStyle={layout === 0 ? "normal" : "italic"} letterSpacing={layout === 0 ? 1.4 : 0} fontWeight={layout === 0 ? 700 : 400}
               fill={pal.ink} opacity="0.85" style={layout === 0 ? { textTransform: "uppercase" } : undefined} fontFamily={layout === 0 ? CREDIT_FONTS.names : CREDIT_FONTS.serif}>{tagline}</text>
           )}
           <g transform={tt.rot ? `rotate(${tt.rot} 100 ${r1(titleCy)})` : undefined}>
@@ -1433,7 +1513,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
           </g>
           {full && (
             <g fontFamily={CREDIT_FONTS.billing} fill={lightBg && !darkInk ? pal.sil : pal.ink} textAnchor="middle">
-              {info.director && layout === 1 && <text x="100" y={252} fontSize="5.4" fontWeight={600} letterSpacing="1.4" opacity="0.85">{`UM FILME DE ${info.director.toUpperCase()}`}</text>}
+              {info.auteur && info.director && layout === 1 && <text x="100" y={252} fontSize="5.4" fontWeight={600} letterSpacing="1.4" opacity="0.85">{`UM FILME DE ${info.director.toUpperCase()}`}</text>}
               {billing && (
                 <text transform={`translate(100 ${layout === 0 ? 266 : 264}) scale(1 2.1)`} x="0" y="0" fontSize="3.1" fontWeight={300} letterSpacing="0.15" opacity="0.7"
                   {...(billing.length > 60 ? { textLength: 176, lengthAdjust: "spacingAndGlyphs" } : {})}>{billing.slice(0, 160)}</text>
@@ -1448,9 +1528,6 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
             </g>
           )}
           {full && (info.formats || []).length > 0 && formatLine(info.formats || [], lightBg && !darkInk ? pal.sil : pal.ink, lightBg)}
-          {full && info.studio && (
-            <text x="192" y="292.6" textAnchor="end" fontSize="5.4" fontWeight="900" letterSpacing="0.8" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.75" fontFamily="var(--font-display), Georgia, serif">{info.studio}</text>
-          )}
         </g>
       )}
     </svg>
@@ -1459,7 +1536,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
 
 /** Pôsteres são SVGs pesados: só redesenha quando os dados do pôster mudam. */
 const sameInfo = (a: PosterInfo, b: PosterInfo) =>
-  a.title === b.title && a.genreId === b.genreId && a.studio === b.studio && a.director === b.director && a.rating === b.rating &&
+  a.title === b.title && a.genreId === b.genreId && a.studio === b.studio && a.director === b.director && a.auteur === b.auteur && a.rating === b.rating &&
   a.year === b.year && a.dateLabel === b.dateLabel && a.leads === b.leads && (a.formats || []).join() === (b.formats || []).join() && (a.cast || []).join("|") === (b.cast || []).join("|");
 export const PosterArt = memo(PosterArtImpl, (p, n) => p.detail === n.detail && sameInfo(p.info, n.info));
 

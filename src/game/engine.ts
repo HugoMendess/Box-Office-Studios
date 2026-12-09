@@ -571,54 +571,74 @@ function isBigPresaleFilm(genre: string, budget: number) {
   return isBigTrailerFilm(genre, budget) || (!isSmallTrailerFilm(genre, budget) && Number(budget || 0) >= 80e6);
 }
 
+/** Semanas de pré-venda antes da estreia, pelo orçamento de produção. */
+export function presaleWindow(budget: number) {
+  const b = Number(budget || 0);
+  return b < 50e6 ? 1 : b < 100e6 ? 2 : b < 150e6 ? 3 : b < 200e6 ? 4 : b <= 250e6 ? 6 : 8;
+}
+
 /**
  * Pré-venda de ingressos.
- * - Filmes grandes abrem a venda 4 semanas antes (notícia do 1º dia) e
- *   fecham com o balanço na semana anterior à estreia.
- * - Filmes menores só abrem a venda 1 semana antes.
+ * - A venda abre de 1 a 8 semanas antes da estreia, conforme o orçamento
+ *   (até US$ 49M: 1 semana · 50–99M: 2 · 100–149M: 3 · 150–199M: 4 · 200–250M: 6 · 250M+: 8).
+ * - O valor acumula semana a semana: corrida forte na abertura, ritmo constante
+ *   e um pico final na semana anterior à estreia (o balanço).
  * Seus filmes sempre viram notícia; dos rivais, o maior de cada fase.
- * A maior pré-venda do ano vira destaque.
  */
 function processPresales(st: GameState) {
-  type C = { f: any; id: string; titulo: string; studio: string; us: () => number; player: boolean; big: boolean; left: number };
+  type C = { f: any; id: string; titulo: string; studio: string; us: () => number; player: boolean; big: boolean; left: number; win: number };
   const list: C[] = [];
   st.scheduledReleases.forEach((p) => {
     if (p.modo === "streaming") return;
     const left = weeksBetween(st.ano, st.week, p.releaseYear, p.releaseWeek);
     let cache = 0;
-    list.push({ f: p, id: p.id, titulo: filmTitle(p), studio: st.studio, player: true, left, big: isBigPresaleFilm(p.genre, Number(p.producao || 0)),
+    list.push({ f: p, id: p.id, titulo: filmTitle(p), studio: st.studio, player: true, left, big: isBigPresaleFilm(p.genre, Number(p.producao || 0)), win: presaleWindow(Number(p.producao || 0)),
       us: () => cache || (cache = projectOpening(st, p, p.releaseYear, p.releaseWeek, 12).mid.us) });
   });
   st.marketFilms.forEach((f) => {
     if (f.stage !== "upcoming") return;
     const us = Number(f.openingUS || f.opening * 0.4 || 0);
-    list.push({ f, id: f.id, titulo: f.titulo, studio: f.studioNome, player: false, left: weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek), big: isBigPresaleFilm(f.genreId, Number(f.filmBudget || 0)), us: () => us });
+    list.push({ f, id: f.id, titulo: f.titulo, studio: f.studioNome, player: false, left: weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek), big: isBigPresaleFilm(f.genreId, Number(f.filmBudget || 0)), win: presaleWindow(Number(f.filmBudget || 0)), us: () => us });
   });
   const rivalPick = (phase: "open" | "final") => list
-    .filter((c) => !c.player && (phase === "open" ? c.big && c.left >= 2 && c.left <= 4 && !c.f.presale?.open : c.left === 1 && !c.f.presale?.final) && c.us() >= 25e6)
+    .filter((c) => !c.player && (phase === "open" ? c.win >= 2 && c.left === c.win && !c.f.presale?.target : c.left === 1 && !c.f.presale?.final) && c.us() >= 25e6)
     .sort((a, b) => b.us() - a.us())[0];
   const openR = rivalPick("open"), finalR = rivalPick("final");
   for (const c of list) {
-    if (c.left < 1) continue;
-    // Abertura da pré-venda (só filmes grandes, 4 semanas antes — ou assim que agendado, se faltar menos)
-    if (c.big && c.left >= 2 && c.left <= 4 && !c.f.presale?.open && (c.player || c === openR)) {
-      const us = c.us();
-      if (us >= 3e6) {
-        const day1 = us * rand(0.05, 0.09);
-        c.f.presale = { ...(c.f.presale || {}), open: day1 };
-        pushNews(st, {
-          id: `presale-open-${c.id}`, cat: "estreias", studio: c.studio, filmId: c.id, tone: "up", weight: c.player ? 3 : 2,
-          headline: us >= 80e6 ? `Pré-venda de "${c.titulo}" derruba sites de ingressos: ${fmt(day1)} no 1º dia` : `Abre a pré-venda de "${c.titulo}": ${fmt(day1)} no primeiro dia`,
-          body: `A ${c.studio} liberou os ingressos ${c.left} semanas antes da estreia. ${us >= 80e6 ? "Filas virtuais de horas e sessões de madrugada criadas às pressas." : "As redes de cinema já reservam as melhores salas para o filme."}`,
-        });
-      }
+    if (c.left < 1 || c.left > c.win) continue;
+    const ps = c.f.presale || (c.f.presale = {});
+    if (ps.final) continue;
+    const us = c.us();
+    if (us < 1e6) continue;
+    const first = !ps.target;
+    if (first) {
+      ps.target = us * (c.big ? rand(0.25, 0.35) : rand(0.15, 0.25));
+      ps.window = c.left;
+      // Saves antigos: a venda já tinha aberto com o valor do 1º dia.
+      ps.acc = Number(ps.open || 0);
+      ps.weeks = ps.open ? 1 : 0;
+    }
+    // Abertura: ~30% do total na 1ª semana; depois ritmo constante; o resto no fim.
+    const remaining = Math.max(0, ps.target - (ps.acc || 0));
+    const inc = c.left === 1 ? remaining : (ps.weeks || 0) === 0 ? ps.target * 0.3 : remaining / (c.left + 0.6);
+    if ((ps.weeks || 0) === 0) ps.open = inc * rand(0.4, 0.5);
+    ps.acc = (ps.acc || 0) + inc;
+    ps.weeks = (ps.weeks || 0) + 1;
+    // Notícia da abertura (quando há mais de uma semana de venda)
+    if (first && !ps.open_news && c.left >= 2 && (c.player || c === openR) && us >= 3e6) {
+      ps.open_news = true;
+      const day1 = Number(ps.open || 0);
+      pushNews(st, {
+        id: `presale-open-${c.id}`, cat: "estreias", studio: c.studio, filmId: c.id, tone: "up", weight: c.player ? 3 : 2,
+        headline: us >= 80e6 ? `Pré-venda de "${c.titulo}" derruba sites de ingressos: ${fmt(day1)} no 1º dia` : `Abre a pré-venda de "${c.titulo}": ${fmt(day1)} no primeiro dia`,
+        body: `A ${c.studio} liberou os ingressos ${c.left} semanas antes da estreia. ${us >= 80e6 ? "Filas virtuais de horas e sessões de madrugada criadas às pressas." : "As redes de cinema já reservam as melhores salas para o filme."}`,
+      });
     }
     // Balanço final (todos os filmes, na semana anterior à estreia)
-    if (c.left === 1 && !c.f.presale?.final && (c.player || c === finalR)) {
-      const us = c.us();
-      if (us < 3e6) continue;
-      const value = us * (c.big ? rand(0.25, 0.35) : rand(0.15, 0.25));
-      c.f.presale = { ...(c.f.presale || {}), final: value };
+    if (c.left === 1) {
+      const value = Number(ps.acc || 0);
+      ps.final = value;
+      if (!(c.player || c === finalR) || us < 3e6) continue;
       const best = st.presaleBest && st.presaleBest.year === st.ano ? st.presaleBest : null;
       const top = !best || value > best.value;
       if (top) st.presaleBest = { year: st.ano, value, titulo: c.titulo, studio: c.studio };
