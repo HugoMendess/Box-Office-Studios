@@ -1430,7 +1430,8 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   // Campanha de referência: a do original OU a que um filme desse porte exige
   // (~40% da estreia anterior). Um original de US$ 1B lançado com pouco
   // marketing não autoriza a sequência a repetir o feito só com TV Spots.
-  const mRef = Math.max(mPrev, prevOpening * 0.4);
+  // Recuperar o auge da série exige campanha do tamanho do auge, não do último filme.
+  const mRef = Math.max(mPrev, refOpening * 0.45);
   const mRatioRef = mRef > 0 ? mNew / mRef : 1;
   // Campanha menor derruba o teto; campanha maior ajuda só um pouco.
   // Gêneros de evento: uma campanha maior que a do anterior eleva a expectativa.
@@ -1453,7 +1454,7 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   // Fãs que amaram o anterior puxam a estreia: com campanha à altura e um
   // filme pelo menos tão bom, a sequência se aproxima do teto da franquia
   // (como as franquias dos rivais, que crescem filme a filme).
-  if (p.sequel && love >= 0.35 && mRatioRef >= 0.8 && qNew >= qPrev - 3) {
+  if (p.sequel && love >= 0.35 && mRatioRef >= 0.95 && qNew >= qPrev - 3) {
     const target = cap * 0.92;
     if (soft < target) soft += (target - soft) * clamp(0.35 + love * 0.4, 0, 0.75);
   }

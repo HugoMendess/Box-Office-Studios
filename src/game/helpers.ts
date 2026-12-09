@@ -29,6 +29,39 @@ export function rivalFormats(f: { id?: string; titulo?: string; genreId?: string
   return out;
 }
 
+/** Formatos de exibição de qualquer filme (jogador: escolhidos no marketing; rivais: sorteados). */
+export function filmFormatsOf(f: any): string[] {
+  if (Array.isArray(f?.formats)) return f.formats;
+  if (Array.isArray(f?.marketingSelections)) return f.marketingSelections.filter((x: string) => x === "imax" || x === "3d");
+  if (f?.isPlayer) return [];
+  return rivalFormats(f || {});
+}
+
+export type FormatGross = { us: number; intl: number; global: number; shareUS: number; shareIntl: number };
+
+/**
+ * Quanto da bilheteria veio de ingressos IMAX e 3D. Filmes-evento concentram
+ * mais salas premium; no exterior o 3D pesa mais que nos EUA. Determinístico por filme.
+ */
+export function premiumFormatGross(f: any): { imax: FormatGross | null; d3: FormatGross | null } {
+  const fm = filmFormatsOf(f);
+  const g = String(f?.genreId || f?.genre || "");
+  const us = Number(f?.theatricalUS || 0);
+  const global = Number(f?.theatricalGlobal || f?.theatrical || 0);
+  const intl = Number(f?.theatricalIntl || Math.max(0, global - us));
+  const ev = ["super", "acao", "ficcao", "fantasia", "animacao", "aventura", "monstro"].includes(g);
+  const horror = ["terror", "horror", "slasher"].includes(g);
+  const h = hashStr("pfg|" + (f?.id || f?.titulo || f?.title || ""));
+  const j = (k: number) => 0.82 + (((h >> k) & 0xff) / 255) * 0.36;
+  const mk = (sUS: number, sIntl: number): FormatGross => {
+    const a = us * sUS, b = intl * sIntl;
+    return { us: a, intl: b, global: a + b, shareUS: sUS, shareIntl: sIntl };
+  };
+  const imax = fm.includes("imax") && global > 0 ? mk((ev ? 0.105 : horror ? 0.055 : 0.045) * j(0), (ev ? 0.07 : horror ? 0.04 : 0.03) * j(4)) : null;
+  const d3 = fm.includes("3d") && global > 0 ? mk((g === "animacao" ? 0.26 : ev ? 0.21 : horror ? 0.13 : 0.07) * j(8), (g === "animacao" ? 0.38 : ev ? 0.33 : horror ? 0.18 : 0.1) * j(12)) : null;
+  return { imax, d3 };
+}
+
 export function hashStr(str: string) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {

@@ -32,6 +32,7 @@ import {
   futureReleaseOptions,
   zoneOf,
   weeksBetween,
+  premiumFormatGross,
 } from "@/game/helpers";
 import { allAwardedFilms } from "@/game/awards";
 import { allRatedFilms, criticsVisibleAt, weeksUntilRelease } from "@/game/lookup";
@@ -1753,8 +1754,8 @@ export function AwardsScreen({ st, dispatch }: { st: GameState; dispatch: Dispat
 
 export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
   const years = Array.from({ length: Math.max(1, st.ano - st.startYear + 1) }, (_, i) => st.ano - i);
-  type Ranking = "year" | "weeklyUS" | "weeklyGlobal" | "openingUS" | "openingGlobal" | "usAllTime" | "intlAllTime" | "globalAllTime" | "previewUS" | "studioGlobal" | "studioUS" | "franchiseGlobal" | "franchiseUS" | "billionStudios" | "myOpenings";
-  type SortKey = "title" | "year" | "studio" | "opening" | "total" | "mult" | "preview" | "us" | "intl" | "global" | "weekly" | "studioGross" | "franchiseGross" | "billionCount";
+  type Ranking = "year" | "weeklyUS" | "weeklyGlobal" | "openingUS" | "openingGlobal" | "usAllTime" | "intlAllTime" | "globalAllTime" | "previewUS" | "studioGlobal" | "studioUS" | "franchiseGlobal" | "franchiseUS" | "billionStudios" | "myOpenings" | "imaxAllTime";
+  type SortKey = "title" | "year" | "studio" | "opening" | "total" | "mult" | "preview" | "us" | "intl" | "global" | "weekly" | "studioGross" | "franchiseGross" | "billionCount" | "imax";
   const [selectedYear, setSelectedYear] = useState(st.boxOfficeSelectedYear || st.ano);
   const [selectedWeek, setSelectedWeek] = useState(st.boxOfficeSelectedWeek || st.week);
   const [ranking, setRanking] = useState<Ranking>((st.boxOfficeRanking as Ranking) || "year");
@@ -1792,7 +1793,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
     setPage(1);
     setSortDir("desc");
     setShowOpeningInsights(false);
-    setSortKey(next === "openingUS" ? "opening" : next === "openingGlobal" ? "opening" : next === "previewUS" ? "preview" : next === "usAllTime" ? "us" : next === "intlAllTime" ? "intl" : next === "globalAllTime" ? "global" : next === "weeklyUS" || next === "weeklyGlobal" ? "weekly" : next === "studioGlobal" || next === "studioUS" ? "studioGross" : next === "franchiseGlobal" || next === "franchiseUS" ? "franchiseGross" : next === "billionStudios" ? "billionCount" : "global");
+    setSortKey(next === "openingUS" ? "opening" : next === "openingGlobal" ? "opening" : next === "previewUS" ? "preview" : next === "usAllTime" ? "us" : next === "intlAllTime" ? "intl" : next === "globalAllTime" ? "global" : next === "weeklyUS" || next === "weeklyGlobal" ? "weekly" : next === "studioGlobal" || next === "studioUS" ? "studioGross" : next === "franchiseGlobal" || next === "franchiseUS" ? "franchiseGross" : next === "billionStudios" ? "billionCount" : next === "imaxAllTime" ? "imax" : "global");
     // Ao escolher um ranking, leva o usuário diretamente para a tabela em
     // qualquer tamanho de tela. O pequeno atraso garante que a tabela já
     // esteja renderizada com o novo ranking.
@@ -1903,6 +1904,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
     if (key === "studioGross") return ranking === "studioUS" ? Number(r.studioGrossUS || 0) : Number(r.studioGrossGlobal || 0);
     if (key === "franchiseGross") return ranking === "franchiseUS" ? Number(r.franchiseGrossUS || 0) : Number(r.franchiseGrossGlobal || 0);
     if (key === "billionCount") return Number(r.billion1Count || 0);
+    if (key === "imax") return premiumFormatGross(r).imax?.global || 0;
     if (key === "us") return m.us;
     if (key === "intl") return m.intl;
     return m.global;
@@ -1997,6 +1999,8 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
       billion2Films: x.films2,
       releaseYear: st.startYear,
     }));
+  } else if (ranking === "imaxAllTime") {
+    sourceRows = unique.filter((r: any) => (premiumFormatGross(r).imax?.global || 0) > 0);
   } else sourceRows = unique.slice();
 
   if (ranking === "year") {
@@ -2031,6 +2035,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
     : ranking === "franchiseGlobal" ? "Top franquias — Global"
     : ranking === "franchiseUS" ? "Top franquias — EUA"
     : ranking === "billionStudios" ? "Estúdios com filmes bilionários"
+    : ranking === "imaxAllTime" ? "Maiores bilheterias em IMAX"
     : ranking === "weeklyUS" ? `Bilheteria do ${selectedWeek}º fim de semana — EUA` : "Maiores pré-estreias nos EUA";
   const selectedUS = yearRows.reduce((a, r) => a + r.theatricalUS, 0);
   const selectedGlobal = yearRows.reduce((a, r) => a + r.theatricalGlobal, 0);
@@ -2106,6 +2111,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
     if (ranking === "usAllTime") return film({ l: "Bilheteria EUA", v: m.us }, [{ l: "Internacional", v: fmt(m.intl) }, { l: "Global", v: fmt(m.global) }]);
     if (ranking === "intlAllTime") return film({ l: "Bilheteria internacional", v: m.intl }, [{ l: "EUA", v: fmt(m.us) }, { l: "Global", v: fmt(m.global) }]);
     if (ranking === "globalAllTime") return film({ l: "Bilheteria global", v: m.global }, [{ l: "EUA", v: fmt(m.us) }, { l: "Internacional", v: fmt(m.intl) }]);
+    if (ranking === "imaxAllTime") { const im = premiumFormatGross(r).imax; return film({ l: "IMAX · global", v: im?.global || 0 }, [{ l: "IMAX EUA", v: fmt(im?.us || 0) }, { l: "Total global", v: fmt(m.global) }]); }
     if (ranking === "previewUS") return film({ l: "Pré-estreia EUA", v: m.previewUS }, [{ l: "Estreia EUA", v: fmt(m.openingUS) }, { l: "Total EUA", v: fmt(m.us) }]);
     // Ano: o valor principal segue a ordenação escolhida.
     const cols: { k: typeof yearSort; l: string; v: number }[] = [
@@ -2170,7 +2176,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
         {([
           ["Temporada", [["year", "Ano"], ["weeklyUS", "Semana · EUA"], ["weeklyGlobal", "Semana · Global"], ["previewUS", "Pré-estreias"]]],
           ["Estreias", [["openingUS", "Maiores · EUA"], ["openingGlobal", "Maiores · Global"]]],
-          ["História", [["usAllTime", "EUA"], ["intlAllTime", "Internacional"], ["globalAllTime", "Global"]]],
+          ["História", [["usAllTime", "EUA"], ["intlAllTime", "Internacional"], ["globalAllTime", "Global"], ["imaxAllTime", "🎟️ IMAX"]]],
           ["Seu estúdio", [["myOpenings", "👑 Minhas estreias"]]],
           ["Estúdios & franquias", [["studioGlobal", "Estúdios · Global"], ["studioUS", "Estúdios · EUA"], ["franchiseGlobal", "Franquias · Global"], ["franchiseUS", "Franquias · EUA"], ["billionStudios", "Clube do bilhão"]]],
         ] as [string, [Ranking, string][]][]).map(([group, items]) => (
@@ -2266,6 +2272,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
         {ranking === "intlAllTime" && <th><SortHead label="Internacional" sort="intl" /></th>}
         {ranking === "globalAllTime" && <th><SortHead label="Global" sort="global" /></th>}
         {ranking === "previewUS" && <th><SortHead label="Prévia EUA" sort="preview" /></th>}
+        {ranking === "imaxAllTime" && <><th><SortHead label="IMAX global" sort="imax" /></th><th>IMAX EUA</th><th>IMAX exterior</th><th>% do total</th></>}
         {ranking === "year" && <><th>EUA</th><th>Internacional</th><th>Global</th><th>Prév. EUA</th></>}
       </tr></thead><tbody>
         {rows.map((r: any, i) => {
@@ -2286,6 +2293,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
             {ranking === "intlAllTime" && <td>{fmt(m.intl)}</td>}
             {ranking === "globalAllTime" && <td>{fmt(m.global)}</td>}
             {ranking === "previewUS" && <td>{fmt(m.previewUS)}</td>}
+            {ranking === "imaxAllTime" && (() => { const im = premiumFormatGross(r).imax; return <><td><b>{fmt(im?.global || 0)}</b></td><td>{fmt(im?.us || 0)}</td><td>{fmt(im?.intl || 0)}</td><td>{m.global ? ((im?.global || 0) / m.global * 100).toFixed(1) + "%" : "—"}</td></>; })()}
             {ranking === "year" && <><td>{fmt(m.us)}</td><td>{fmt(m.intl)}</td><td>{fmt(m.global)}</td><td>{fmt(m.previewUS)}</td></>}
           </tr>;
         })}

@@ -967,3 +967,9 @@ html[data-theme="light"] .nf-bar { background: rgba(255,255,255,.95); }
   .nf-alt { grid-template-columns: 1fr; }
   .nf-tabs button { padding: 9px 10px; font-size: .76rem; }
 }
+
+/* ---------- Bilheteria em IMAX / 3D na página do filme ---------- */
+.film-kpi.fmt-kpi.imax { border-color: rgba(95, 208, 255, .35); background: linear-gradient(135deg, rgba(10, 91, 216, .16), transparent 70%); }
+.film-kpi.fmt-kpi.imax b { color: #8fd3ff; }
+.film-kpi.fmt-kpi.d3 { border-color: rgba(255, 90, 110, .3); background: linear-gradient(135deg, rgba(255, 42, 61, .12), rgba(24, 214, 255, .08) 70%); }
+.film-kpi.fmt-kpi.d3 b { color: #ffd0d6; }

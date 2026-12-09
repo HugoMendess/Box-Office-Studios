@@ -2,7 +2,7 @@ import { downloadPosterPng } from "./PosterArt";
 import { useMemo, useState, type Dispatch } from "react";
 import { CRITICS_NAME, CROWD_NAME, G, STORY_STYLES } from "@/game/constants";
 import { contractCost, isBigTrailerFilm, isDuoTrailerFilm, isSmallTrailerFilm, projectOpening, sequelTeam, stageLabel, talentLocked, trailerPlan, TRAILER_LABEL } from "@/game/engine";
-import { cinemaLetter, durationLabel, fmt, gameDateLabel, genreById, weeksBetween, futureReleaseOptions, getPerson, isPersonBusy } from "@/game/helpers";
+import { cinemaLetter, durationLabel, fmt, gameDateLabel, premiumFormatGross, genreById, weeksBetween, futureReleaseOptions, getPerson, isPersonBusy } from "@/game/helpers";
 import { criticsVisibleAt, findAnyFilm, weeksUntilRelease, type AnyFilm } from "@/game/lookup";
 import type { ActiveRelease, GameAction, GameState, Production, TrailerDrop, TrailerKind } from "@/game/types";
 import { Avatar, MarketingOptions, Poster, Segmented, Stat, gradeTone, posterInfoOf } from "./bits";
@@ -481,6 +481,17 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
           <div className="film-kpi"><small>Estreia EUA</small><b>{fmt(film.openingUS || film.weeklyUS?.[0] || 0)}</b><em>{film.openingUS ? `${(Number(film.theatricalUS || 0) / film.openingUS).toFixed(2)}x de multiplicador` : "—"}</em></div>
           <div className="film-kpi"><small>Custo total</small><b>{fmt(film.cost)}</b><em>Produção {fmt(film.filmBudget)} · Mkt {fmt(film.marketing)}</em></div>
           <div className="film-kpi"><small>Lucro do estúdio</small><b className={film.profit >= 0 ? "pos" : "neg"}>{fmt(film.profit)}</b><em>ROI {(roi * 100).toFixed(0)}%</em></div>
+          {(() => {
+            const pf = premiumFormatGross({ ...(source || {}), ...film, id: film.id });
+            const cell = (label: string, cls: string, g: NonNullable<typeof pf.imax>) => (
+              <div className={"film-kpi fmt-kpi " + cls}>
+                <small>{label}</small>
+                <b>{fmt(g.global)}</b>
+                <em>EUA {fmt(g.us)} ({Math.round(g.shareUS * 100)}%) · Mundo {fmt(g.intl)} ({Math.round(g.shareIntl * 100)}%)</em>
+              </div>
+            );
+            return <>{pf.imax && cell("🎟️ Ingressos IMAX", "imax", pf.imax)}{pf.d3 && cell("🕶️ Ingressos 3D", "d3", pf.d3)}</>;
+          })()}
           {(film.weeklyUS?.length || 0) > 0 && <div className="film-kpi"><small>1º lugar</small><b>{firstPlace.us} {firstPlace.us === 1 ? "FDS" : "FDS"}</b><em>nos EUA · {firstPlace.global} no mundo</em></div>}
         </section>
       ) : (

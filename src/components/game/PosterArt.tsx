@@ -183,6 +183,8 @@ type Figure = { x: number; base: number; h: number; pose: Pose; prop?: Prop; fli
 
 /** Gradiente de volume (definido no <defs> do pôster em renderização). */
 let FIG_SHADE = "";
+/** Modo pôster premium: personagens em silhueta com contraluz (sem rosto desenhado). */
+let SILHOUETTE = false;
 
 /** Paleta de uniformes de super-herói (principal, acabamento, emblema). */
 const SUITS: Suit[] = [
@@ -323,6 +325,21 @@ function person(f: Figure, fill: string, rim: string | null, accent: string, pro
     );
   };
   const d = 1.1 / u;
+  if (SILHOUETTE) {
+    const glowId = FIG_SHADE.replace(/-fshade$/, "-rimglow");
+    const eyes = f.glowEyes || (suit && suit.lenses ? "#ffffff" : null);
+    return (
+      <g key={k} transform={`translate(${r1(f.x)} ${r1(f.base)}) scale(${r1((f.flip ? -1 : 1) * u * 100) / 100} ${r1(u * 100) / 100})`}>
+        <ellipse cx={0} cy={0.5} rx={26} ry={3.4} fill="#000000" opacity={0.45} />
+        {rim && <g opacity={0.55} filter={`url(#${glowId})`}>{parts(rim, true)}</g>}
+        {rim && <g opacity={0.95} transform={`translate(${r1(d * 0.9)} ${r1(-d * 0.5)})`}>{parts(rim, true)}</g>}
+        {rim && <g opacity={0.7} transform={`translate(${r1(-d * 0.9)} ${r1(-d * 0.5)})`}>{parts(rim, true)}</g>}
+        {parts(fill, true)}
+        {eyes && <g fill={eyes}><rect x={b.head[0] - 4} y={b.head[1] - 2} width={3} height={1.1} rx={0.5} /><rect x={b.head[0] + 1} y={b.head[1] - 2} width={3} height={1.1} rx={0.5} /></g>}
+        {suit && <circle cx={(b.sh[0][0] + b.sh[1][0]) / 2} cy={b.sh[0][1] + 9} r={2.2} fill={suit.emblem} opacity={0.85} />}
+      </g>
+    );
+  }
   return (
     <g key={k} transform={`translate(${r1(f.x)} ${r1(f.base)}) scale(${r1((f.flip ? -1 : 1) * u * 100) / 100} ${r1(u * 100) / 100})`}>
       <ellipse cx={0} cy={0.5} rx={24} ry={3.2} fill="#000000" opacity={0.35} />
@@ -1056,7 +1073,15 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
     .slice(0, 4);
   const plan = posterCastPlan(title, family, info.leads, rng());
   FIG_SHADE = uid + "-fshade";
+  // Comédia e animação continuam cartunescas; o resto vira silhueta com contraluz.
+  const premium = family !== "comedia" && family !== "animacao";
+  SILHOUETTE = premium;
   const art = illustration(family, genreId, rng, pal, uid, plan.n, plan.giants);
+  SILHOUETTE = false;
+  // Camada de atmosfera (raios, névoa, partículas) com sementes próprias,
+  // para não alterar a composição sorteada de cada filme.
+  const prng = seededRand(seed + 101);
+  const lightX = 40 + prng() * 120;
   const style = TITLE_STYLE[family] || "serif";
   const layout = TITLE_LAYOUT[family] ?? Math.floor(rng() * 2);
   const tags = TAGLINES[genreId] || TAGLINES[family] || TAGLINES.drama;
@@ -1111,7 +1136,8 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
   };
   const [titleFill, titleStroke, sw] = FX[tt.fx];
   const titleStrokeW = fs * sw;
-  const titleFilter = tt.fx === "neon" ? `url(#${uid}-neon)` : tt.fx === "comic" ? undefined : `url(#${uid}-tshadow)`;
+  const bevelFx = ["metal", "chrome", "gold", "blood", "ink", "type", "wood"].includes(tt.fx) && !lightBg;
+  const titleFilter = tt.fx === "neon" ? `url(#${uid}-neon)` : tt.fx === "comic" ? undefined : bevelFx && full ? `url(#${uid}-bevel)` : `url(#${uid}-tshadow)`;
   const lineY = (i: number) => r1(titleTop + (i + 0.82) * lineH);
   const lineFit = (l: string) => (l.length * cw * fs > 182 ? { textLength: 182, lengthAdjust: "spacingAndGlyphs" as const } : {});
   const titleCy = titleTop + blockH / 2;
@@ -1180,6 +1206,26 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
         </filter>
         <filter id={`${uid}-soft`} x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="2.2" />
+        </filter>
+        <filter id={`${uid}-rimglow`} x="-40%" y="-20%" width="180%" height="140%">
+          <feGaussianBlur stdDeviation="3.2" />
+        </filter>
+        <filter id={`${uid}-bokeh`} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.6" />
+        </filter>
+        <filter id={`${uid}-rays`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="2.6" />
+        </filter>
+        {/* Título com relevo: luz especular do alto à esquerda + sombra projetada. */}
+        <filter id={`${uid}-bevel`} x="-10%" y="-30%" width="120%" height="170%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="0.55" result="b" />
+          <feSpecularLighting in="b" surfaceScale="2.6" specularConstant="0.9" specularExponent="18" lightingColor="#ffffff" result="s">
+            <feDistantLight azimuth="235" elevation="42" />
+          </feSpecularLighting>
+          <feComposite in="s" in2="SourceAlpha" operator="in" result="si" />
+          <feComposite in="SourceGraphic" in2="si" operator="arithmetic" k1="0" k2="1" k3="0.55" k4="0" result="lit" />
+          <feDropShadow in="SourceAlpha" dx="0" dy="1.6" stdDeviation="1.6" floodColor="#000" floodOpacity="0.85" result="sh" />
+          <feMerge><feMergeNode in="sh" /><feMergeNode in="lit" /></feMerge>
         </filter>
         <filter id={`${uid}-tshadow`} x="-10%" y="-30%" width="120%" height="160%">
           <feDropShadow dx="0" dy="1.2" stdDeviation="1.4" floodColor="#000" floodOpacity="0.7" />
@@ -1283,8 +1329,31 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
         </g>
       )}
       {(style === "epic" || family === "noir") && <rect width="200" height="300" fill={`url(#${uid}-grade)`} style={{ mixBlendMode: "soft-light" }} />}
+      {premium && !lightBg && full && (
+        <g key="atmo">
+          {/* Raios de luz volumétricos vindos do alto. */}
+          <g filter={`url(#${uid}-rays)`} style={{ mixBlendMode: "screen" }}>
+            {shafts(lightX, -30, 7, 0.9, pal.glow, "rays", 0.09)}
+          </g>
+          {/* Névoa rente ao chão. */}
+          <g filter={`url(#${uid}-blur)`} opacity={0.55}>
+            {Array.from({ length: 7 }, (_, i) => <ellipse key={i} cx={r1(-10 + prng() * 220)} cy={r1(226 + prng() * 34)} rx={r1(36 + prng() * 40)} ry={r1(7 + prng() * 7)} fill={mix(pal.haze, pal.glow, 0.25)} opacity={r1(0.25 + prng() * 0.3)} />)}
+          </g>
+        </g>
+      )}
       <rect width="200" height="300" fill={`url(#${uid}-shade)`} />
       <rect width="200" height="300" fill={`url(#${uid}-vig)`} />
+      {premium && !lightBg && full && (
+        <g key="bokeh" style={{ mixBlendMode: "screen" }}>
+          {/* Partículas desfocadas em primeiro plano (bokeh). */}
+          <g filter={`url(#${uid}-bokeh)`}>
+            {Array.from({ length: 14 }, (_, i) => { const r = 0.8 + prng() * 3.4; return <circle key={i} cx={r1(prng() * 200)} cy={r1(40 + prng() * 200)} r={r1(r)} fill={prng() < 0.6 ? pal.glow : pal.accent} opacity={r1(0.18 + prng() * 0.4)} />; })}
+          </g>
+          {Array.from({ length: 26 }, (_, i) => <circle key={"d" + i} cx={r1(prng() * 200)} cy={r1(prng() * 260)} r={r1(0.25 + prng() * 0.45)} fill="#ffffff" opacity={r1(0.2 + prng() * 0.5)} />)}
+          {/* Reflexo anamórfico na fonte de luz. */}
+          <rect x={r1(lightX - 90)} y={r1(18 + prng() * 30)} width={180} height={0.7} fill={`url(#${uid}-flare)`} opacity={0.5} />
+        </g>
+      )}
       {!lightBg && <rect width="200" height="300" fill={`url(#${uid}-leak)`} style={{ mixBlendMode: "screen" }} />}
       {style === "epic" && full && <ellipse cx="100" cy={titleTop + 2} rx="70" ry="10" fill={pal.glow} opacity="0.12" />}
       {full && <rect width="200" height="300" filter={`url(#${uid}-grain)`} fill="#fff" />}
