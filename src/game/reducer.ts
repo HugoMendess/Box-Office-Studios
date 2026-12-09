@@ -23,9 +23,9 @@ import {
   acquiredBudget,
   toast,
 } from "./engine";
-import { calculateFilmBudgetFromParts, filmTitle, fmt, getPerson, isPersonBusy, marketingTotal, weeksBetween } from "./helpers";
+import { calculateFilmBudgetFromParts, filmTitle, fmt, gameDateLabel, getPerson, isPersonBusy, marketingTotal, weeksBetween } from "./helpers";
 import { hydrateState } from "./save";
-import { buybackShares, issueShares } from "./stocks";
+import { buybackShares, issueShares, playerStockShock } from "./stocks";
 import { pushNews } from "./news";
 import { playerBid, playerBuyNow } from "./auctions";
 import { MARKETING_UNLOCK, STUDIO_RANKS, famousRankNeeded, rankIdx } from "./progression";
@@ -830,10 +830,27 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
         return fy === y && Math.abs(fw - w) < 2;
       });
       if (conflict) { toast(st, "Seu estúdio precisa espaçar os lançamentos. Escolha outra semana."); break; }
+      const oy = Number(r.releaseYear), ow = Number(r.releaseWeek);
+      const delta = (y - oy) * 52 + (w - ow);
       r.releaseYear = y; r.releaseWeek = w; r.releaseDateSelected = true;
       r.trackingDone = [];
       r.trailerPlan = undefined; // o calendário de trailers é refeito para a nova data
-      toast(st, `Lançamento adiado para ${y}, semana ${w}.`, "ok");
+      if (delta !== 0) {
+        const titulo = filmTitle(r);
+        const quando = gameDateLabel(y, w);
+        const antes = gameDateLabel(oy, ow);
+        const late = delta > 0;
+        // Adiar assusta o mercado (-3%); antecipar mostra confiança (+1%).
+        playerStockShock(st, late ? -0.03 : 0.01, late ? `Adiamento de "${titulo}" para ${quando}.` : `"${titulo}" tem a estreia antecipada para ${quando}.`);
+        pushNews(st, {
+          id: `redate-${r.id}-${st.ano}-${st.week}-${y}-${w}`, cat: "estreias", studio: st.studio, filmId: r.id, tone: late ? "down" : "up", weight: 3,
+          headline: late ? `"${titulo}" é adiado para ${quando}` : `"${titulo}" tem estreia antecipada para ${quando}`,
+          body: late
+            ? `A ${st.studio} tirou o filme de ${antes} e empurrou a estreia ${delta} ${delta === 1 ? "semana" : "semanas"} para frente. Analistas veem o adiamento com cautela, e as ações do estúdio caem 3%.`
+            : `A ${st.studio} adiantou a estreia em ${-delta} ${delta === -1 ? "semana" : "semanas"}, saindo de ${antes}. O mercado leu a mudança como sinal de confiança no filme, e as ações sobem 1%.`,
+        });
+        toast(st, late ? `"${titulo}" adiado para ${quando}. Ações −3%.` : `"${titulo}" antecipado para ${quando}. Ações +1%.`, late ? "warn" : "ok");
+      }
       break;
     }
     case "VIEW_FILM":
