@@ -21,6 +21,8 @@ export type TrailerVideo = {
   year: number;
   week: number;
   viral?: boolean;
+  /** Views acumuladas (milhões). */
+  total?: number;
   poster?: PosterInfo;
 };
 
@@ -38,9 +40,9 @@ export function TrailerViewer({ video, onClose, onOpenFilm, nowYear, nowWeek }: 
   // Duração típica: teaser ~1min, trailer ~2min30.
   const length = video.kind === "teaser" ? 62 + (seed % 30) : 128 + (seed % 40);
   const views = video.views * 1e6;
-  // Visualizações totais crescem depois das 24h; as curtidas contam ~4% do público.
+  // Visualizações acumuladas semana a semana até a estreia; as curtidas contam ~4% do público.
   const ageWeeks = Math.max(0, (nowYear - video.year) * 52 + (nowWeek - video.week));
-  const totalViews = views * (1 + Math.min(2.4, Math.log1p(ageWeeks) * 0.75));
+  const totalViews = Math.max(views, Number(video.total || 0) * 1e6);
   const engaged = totalViews * (0.032 + (seed % 10) / 1000);
   const likeN = engaged * (video.likes / 100);
   const dislikeN = engaged - likeN;

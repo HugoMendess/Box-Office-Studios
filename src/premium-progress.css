@@ -1934,3 +1934,12 @@ html:has(.mp-mobile .mp-theme-grid), body:has(.mp-mobile .mp-theme-grid), html:h
   .mp-mobile .mp-m-action .mp-primary { min-height: 48px; }
   .mp-mobile .mp-note { font-size: .68rem; }
 }
+
+/* ---------- Busca de notícias ---------- */
+.lg-filters label.lg-search { position: relative; flex: 1 1 280px; flex-direction: row; align-items: center; gap: 0; min-width: 220px; }
+.lg-search > span { position: absolute; left: 12px; font-size: .9rem; opacity: .7; pointer-events: none; }
+.lg-search input { width: 100%; min-height: 42px; margin: 0 !important; padding: 0 36px 0 36px !important; border-radius: 12px; font-size: .9rem !important; }
+.lg-search input::-webkit-search-cancel-button { display: none; }
+.lg-search-x { position: absolute; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: rgba(255,255,255,.08); color: inherit; font-size: 1.1rem; cursor: pointer; }
+.lg-search-info { margin: 8px 0 0; font-size: .8rem; color: var(--sub); }
+@media (max-width: 640px) { .lg-filters label.lg-search { flex-basis: 100%; } }

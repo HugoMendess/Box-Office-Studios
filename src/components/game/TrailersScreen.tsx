@@ -28,7 +28,7 @@ function trailerHistory(st: GameState): TrailerLogEntry[] {
       const key = String(f.id) + ":" + t.kind;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ filmId: String(f.id), titulo: filmTitle(f), studio, genre, kind: t.kind, views: t.views, likes: t.likes, reception: t.reception, year: t.year, week: t.week, player });
+      out.push({ filmId: String(f.id), titulo: filmTitle(f), studio, genre, kind: t.kind, views: t.views, likes: t.likes, reception: t.reception, year: t.year, week: t.week, player, total: t.total });
     }
   };
   st.scheduledReleases.forEach((p) => add(p, true, st.studio, p.genre));
@@ -67,14 +67,14 @@ export function TrailersScreen({ st, dispatch }: { st: GameState; dispatch: Disp
   const loved = (scope === "year" ? yearList : hist).filter((e) => e.views >= 5).sort((a, b) => b.likes - a.likes || b.views - a.views).slice(0, 5);
   const recent = hist.slice().sort((a, b) => (b.year * 60 + b.week) - (a.year * 60 + a.week));
   const mine = recent.filter((e) => e.player);
-  const yearViews = yearList.reduce((s, e) => s + e.views, 0);
+  const yearViews = yearList.reduce((s, e) => s + Math.max(e.views, e.total || 0), 0);
   const listFor = tab === "recent" ? recent : mine;
   const pg = usePaged<Upcoming | TrailerLogEntry>(tab === "next" ? next : listFor, 12, tab + scope);
   const open = (id: string) => dispatch({ type: "VIEW_FILM", id });
   const [video, setVideo] = useState<TrailerVideo | null>(null);
   const play = (e: TrailerLogEntry) => {
     const f: any = findAnyFilm(st, e.filmId);
-    setVideo({ filmId: e.filmId, titulo: e.titulo, studio: e.studio, genreId: e.genre, kind: e.kind, views: e.views, likes: e.likes, reception: e.reception, year: e.year, week: e.week, viral: e.viral, poster: f ? posterInfoOf({ ...(f.source || {}), ...f }) : undefined });
+    setVideo({ filmId: e.filmId, titulo: e.titulo, studio: e.studio, genreId: e.genre, kind: e.kind, views: e.views, likes: e.likes, reception: e.reception, year: e.year, week: e.week, viral: e.viral, total: e.total, poster: f ? posterInfoOf({ ...(f.source || {}), ...f }) : undefined });
   };
 
   const row = (e: TrailerLogEntry, rank?: number) => (
@@ -85,7 +85,7 @@ export function TrailersScreen({ st, dispatch }: { st: GameState; dispatch: Disp
         <small>{`${TRAILER_LABEL[e.kind]} · ${e.studio} · ${gameDateLabel(e.year, e.week)}`}</small>
       </span>
       <span className="trl-num">
-        <b>{viewsLabel(e.views)}</b>
+        <b>{viewsLabel(e.views)}<em className="trl-total">{` em 24h · ${viewsLabel(Math.max(e.views, e.total || 0))} no total`}</em></b>
         <small className={"rx-" + e.reception}>{`👍 ${e.likes}%${e.viral ? " · viral" : ""}`}</small>
       </span>
     </button>

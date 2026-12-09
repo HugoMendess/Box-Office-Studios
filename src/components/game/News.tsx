@@ -21,13 +21,23 @@ export function NewsScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch
   const [year, setYear] = useState<number>(years[0] || st.ano);
   const [cat, setCat] = useState<"all" | NewsItem["cat"]>("all");
   const [studio, setStudio] = useState<string>("all");
+  const [q, setQ] = useState("");
   const feed = st.newsFeed || [];
-  const list = useMemo(() => feed.filter((n) => n.year === year && (cat === "all" || n.cat === cat) && (studio === "all" || n.studio === studio)), [feed, year, cat, studio]);
+  // Busca sem acento e sem diferenciar maiúsculas; com busca ativa, procura em todos os anos.
+  const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const terms = norm(q.trim()).split(/\s+/).filter(Boolean);
+  const list = useMemo(() => feed.filter((n) => {
+    if (cat !== "all" && n.cat !== cat) return false;
+    if (studio !== "all" && n.studio !== studio) return false;
+    if (!terms.length) return n.year === year;
+    const hay = norm(`${n.headline} ${n.body} ${n.studio}`);
+    return terms.every((t) => hay.includes(t));
+  }), [feed, year, cat, studio, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const lead = list.slice().sort((a, b) => b.weight - a.weight || (b.week - a.week))[0];
   const rest = list.filter((n) => n !== lead);
   const secondary = rest.slice().sort((a, b) => b.weight - a.weight || b.week - a.week).slice(0, 2);
   const others = rest.filter((n) => !secondary.includes(n));
-  const pg = usePaged(others, 10, `${year}|${cat}|${studio}`, false);
+  const pg = usePaged(others, 10, `${year}|${cat}|${studio}|${q}`, false);
   const studiosWithNews = Array.from(new Set(feed.filter((n) => n.year === year).map((n) => n.studio))).sort((a, b) => (a === st.studio ? -1 : b === st.studio ? 1 : a.localeCompare(b)));
 
   const board = useMemo(() => {
@@ -65,6 +75,11 @@ export function NewsScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch
       </header>
 
       <div className="lg-filters">
+        <label className="lg-search">
+          <span aria-hidden>🔎</span>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar notícias por filme, estúdio, assunto…" aria-label="Buscar notícias" />
+          {q && <button type="button" className="lg-search-x" onClick={() => setQ("")} aria-label="Limpar busca">×</button>}
+        </label>
         <label>Ano
           <select value={year} onChange={(e) => setYear(Number(e.target.value))}>
             {(years.length ? years : [st.ano]).map((y) => <option key={y} value={y}>{y}</option>)}
@@ -76,10 +91,13 @@ export function NewsScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch
             {studiosWithNews.map((s) => <option key={s} value={s}>{s === st.studio ? `⭐ ${s}` : s}</option>)}
           </select>
         </label>
-        {(cat !== "all" || studio !== "all") && <button className="ghost" onClick={() => { setCat("all"); setStudio("all"); }}>Limpar filtros</button>}
+        {(cat !== "all" || studio !== "all" || q) && <button className="ghost" onClick={() => { setCat("all"); setStudio("all"); setQ(""); }}>Limpar filtros</button>}
       </div>
+      {terms.length > 0 && <p className="lg-search-info">{list.length ? `${list.length} ${list.length === 1 ? "notícia encontrada" : "notícias encontradas"} para “${q.trim()}” em todos os anos` : ""}</p>}
 
-      {!lead ? (
+      {!lead && terms.length > 0 ? (
+        <div className="empty-state">🔎<b>Nenhuma notícia encontrada para “{q.trim()}”.</b><span>Tente outro nome de filme, estúdio ou palavra.</span></div>
+      ) : !lead ? (
         <div className="empty-state">📰<b>A redação ainda está apurando.</b><span>Avance as semanas: estreias, recordes, fracassos e negócios viram manchete aqui.</span></div>
       ) : (
         <div className="lg-grid">

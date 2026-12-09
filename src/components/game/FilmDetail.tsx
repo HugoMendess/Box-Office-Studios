@@ -20,7 +20,7 @@ function TrailerPanel({ st, p, film, weeksLeft, released }: { st: GameState; p: 
   // Saves antigos: recupera do histórico de trailers (pelo id ou pelo título do seu filme).
   if (!drops.length) {
     const log = (st.trailerLog || []).filter((e) => e.filmId === film.id || (film.isPlayer && e.player && e.titulo === film.title));
-    drops = log.map((e) => ({ kind: e.kind, views: e.views, likes: e.likes, reception: e.reception, boost: 0, weeksLeft: Math.max(0, weeksBetween(e.year, e.week, film.releaseYear, film.releaseWeek)), year: e.year, week: e.week } as TrailerDrop));
+    drops = log.map((e) => ({ kind: e.kind, views: e.views, total: e.total, likes: e.likes, reception: e.reception, boost: 0, weeksLeft: Math.max(0, weeksBetween(e.year, e.week, film.releaseYear, film.releaseWeek)), year: e.year, week: e.week } as TrailerDrop));
   }
   const budget = Number(src.producao || src.filmBudget || 0);
   const genre = String(src.genre || src.genreId || film.genreId || "");
@@ -30,7 +30,7 @@ function TrailerPanel({ st, p, film, weeksLeft, released }: { st: GameState; p: 
   const total = drops.reduce((a, d) => a + Number(d.boost || 0), 0);
   const fmtViews = (v: number) => `${v >= 10 ? Math.round(v) : v.toFixed(1)}M`;
   const verdict = (r: string) => (r === "love" ? "🔥 Os fãs amaram" : r === "ok" ? "🙂 Recepção morna" : "💀 A internet detonou");
-  const video = (d: TrailerDrop): TrailerVideo => ({ filmId: film.id, titulo: film.title, studio: film.studioNome, genreId: film.genreId, kind: d.kind, views: d.views, likes: d.likes, reception: d.reception, year: d.year, week: d.week, viral: !!src.trailerViral, poster: posterInfoOf({ ...src, ...film }) });
+  const video = (d: TrailerDrop): TrailerVideo => ({ filmId: film.id, titulo: film.title, studio: film.studioNome, genreId: film.genreId, kind: d.kind, views: d.views, likes: d.likes, reception: d.reception, year: d.year, week: d.week, viral: !!src.trailerViral, total: d.total, poster: posterInfoOf({ ...src, ...film }) });
   return (
     <section className="film-panel trailer-panel">
       <header><h3>🎬 Trailers</h3><span className="sub">{drops.length ? (total ? `efeito na estreia: ${total >= 0 ? "+" : ""}${(total * 100).toFixed(1)}% · toque para assistir` : "toque para assistir") : "lançados automaticamente"}</span></header>
@@ -40,6 +40,7 @@ function TrailerPanel({ st, p, film, weeksLeft, released }: { st: GameState; p: 
             <div className="trailer-item-head"><b><span className="tw-play">▶</span>{TRAILER_LABEL[d.kind] || "Trailer"}</b><small>{`${d.weeksLeft} ${d.weeksLeft === 1 ? "semana" : "semanas"} antes · ${verdict(d.reception)}`}</small></div>
             <div className="trailer-stats">
               <div><small>Views 24h</small><b>{fmtViews(d.views)}</b></div>
+              <div><small>Views totais</small><b>{fmtViews(Math.max(d.views, d.total || 0))}</b></div>
               <div><small>Curtidas</small><b>{d.likes}%</b></div>
               <div><small>Estreia</small><b className={d.boost >= 0 ? "pos" : "neg"}>{`${d.boost >= 0 ? "+" : ""}${(d.boost * 100).toFixed(1)}%`}</b></div>
             </div>

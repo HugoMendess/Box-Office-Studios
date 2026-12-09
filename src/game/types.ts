@@ -195,8 +195,8 @@ export interface RivalUniverseState {
 }
 
 export type TrailerKind = "teaser" | "oficial" | "final" | "unico";
-export interface TrailerLogEntry { filmId: string; titulo: string; studio: string; genre: string; kind: TrailerKind; views: number; likes: number; reception: "love" | "ok" | "hate"; year: number; week: number; player: boolean; viral?: boolean }
-export interface TrailerDrop { kind: TrailerKind; views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number; year: number; week: number }
+export interface TrailerLogEntry { filmId: string; titulo: string; studio: string; genre: string; kind: TrailerKind; views: number; likes: number; reception: "love" | "ok" | "hate"; year: number; week: number; player: boolean; viral?: boolean; /** Views acumuladas (milhões) até a estreia. */ total?: number }
+export interface TrailerDrop { kind: TrailerKind; views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number; year: number; week: number; /** Views acumuladas (milhões) até a estreia. */ total?: number }
 
 export interface NewsItem {
   id: string;

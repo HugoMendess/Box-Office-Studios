@@ -472,6 +472,25 @@ export function trailerMult(p: { trailer?: Production["trailer"]; trailers?: Pro
 
 const TRAILER_RECORD_BASE = 160;
 
+/**
+ * Views acumuladas: depois das primeiras 24h o trailer continua sendo visto
+ * toda semana até a estreia, com queda semanal (mais lenta se os fãs amaram).
+ */
+function accrueTrailerViews(st: GameState, films: any[]) {
+  const log = st.trailerLog || [];
+  for (const f of films) {
+    for (const d of (f.trailers || []) as NonNullable<Production["trailers"]>) {
+      const age = weeksBetween(d.year, d.week, st.ano, st.week);
+      if (age < 1) continue;
+      const decay = (d.reception === "love" ? 0.62 : d.reception === "ok" ? 0.52 : 0.42) + (f.trailerViral ? 0.08 : 0);
+      const weekly = d.views * (age === 1 ? rand(1.4, 1.9) : 1.6 * Math.pow(decay, age - 1)) * rand(0.9, 1.1);
+      d.total = +((d.total ?? d.views) + weekly).toFixed(2);
+      const e = log.find((x) => x.filmId === String(f.id) && x.kind === d.kind && x.year === d.year && x.week === d.week);
+      if (e) e.total = d.total;
+    }
+  }
+}
+
 /** Lança os trailers do calendário (jogador e rivais). Roda no início de cada semana. */
 function processTrailers(st: GameState) {
   type Item = { f: any; player: boolean; studio: string; title: string; genre: string; budget: number; mk: number; audience: number; franchise: boolean; sequel: boolean; streaming?: boolean; reunion?: boolean; crossover?: boolean };
@@ -485,6 +504,7 @@ function processTrailers(st: GameState) {
     if (f.stage !== "upcoming") return;
     items.push({ f, player: false, studio: f.studioNome, title: f.titulo, genre: f.genreId, budget: Number(f.filmBudget || 0), mk: Number(f.marketing || f.filmBudget * 0.4 || 0), audience: Number(f.audience || 60), franchise: !!f.franchise && f.franchise !== "Sem franquia", sequel: !!f.franchise && f.franchise !== "Sem franquia" });
   });
+  accrueTrailerViews(st, items.map((it) => it.f));
   let rivalNews = 2;
   for (const it of items) {
     const f = it.f;

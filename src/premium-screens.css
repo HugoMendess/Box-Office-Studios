@@ -1067,3 +1067,4 @@ html[data-theme="black"] .tp-facts div, html:not([data-theme]) .tp-facts div { b
   .bo-seg { flex-wrap: wrap; overflow: visible; }
   .bo-seg button { flex: 1 1 auto; }
 }
+.trl-num b em.trl-total { display: block; font-style: normal; font-size: .64rem; font-weight: 600; color: var(--sub); letter-spacing: 0; }
