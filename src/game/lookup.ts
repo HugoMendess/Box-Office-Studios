@@ -1,5 +1,5 @@
 import { STUDIOS } from "./constants";
-import { cinemaLetter, filmTitle, franchiseName, genreById, getPerson, grossRevenueFormula, weeksBetween } from "./helpers";
+import { cinemaLetter, filmTitle, rivalFormats, franchiseName, genreById, getPerson, grossRevenueFormula, weeksBetween } from "./helpers";
 import { studioCatalogFor, type CatalogFilm } from "./market";
 import type { ActiveRelease, GameState, HistoryFilm, MarketFilm, Production } from "./types";
 
@@ -12,6 +12,8 @@ export type AnyFilm = {
   franchise: string;
   duration: string;
   rating: string;
+  /** Formatos de exibição (IMAX, 3D) — aparecem no pôster. */
+  formats?: string[];
   filmBudget: number;
   marketing: number;
   critics: number | null;
@@ -123,6 +125,7 @@ function fromProduction(st: GameState, p: Production, kind: AnyFilm["kind"]): An
     franchise: franchiseName(p),
     duration: p.duration || "120",
     rating: p.rating || "PG-13",
+    formats: (p.marketingSelections || []).filter((x) => x === "imax" || x === "3d"),
     filmBudget: p.filmBudget || 0,
     marketing: p.marketing || 0,
     critics: visible.critics,
@@ -165,6 +168,7 @@ function fromActive(st: GameState, r: ActiveRelease): AnyFilm {
     franchise: r.franchise,
     duration: r.duration,
     rating: r.rating,
+    formats: r.formats || (r.isPlayer ? [] : rivalFormats(r)),
     filmBudget: r.filmBudget,
     marketing: r.marketing,
     critics: visible.critics,
@@ -218,6 +222,7 @@ function fromHistory(st: GameState, f: HistoryFilm): AnyFilm {
     franchise: f.franchise || "Sem franquia",
     duration: f.duration || "120",
     rating: f.rating || "PG-13",
+    formats: f.formats || (f.isPlayer ? [] : rivalFormats(f)),
     filmBudget: f.filmBudget || f.cost,
     marketing: f.marketing || 0,
     critics: visible.critics,
@@ -264,6 +269,7 @@ function fromMarket(st: GameState, f: MarketFilm): AnyFilm {
     franchise: f.franchise,
     duration: f.duration,
     rating: f.rating,
+    formats: rivalFormats(f),
     filmBudget: f.filmBudget,
     marketing: f.marketing,
     critics: visible.critics,
@@ -310,6 +316,7 @@ function fromCatalog(f: CatalogFilm, startYear = new Date().getFullYear()): AnyF
     franchise: f.franchise,
     duration: f.duration,
     rating: f.rating,
+    formats: rivalFormats(f),
     filmBudget: f.filmBudget,
     marketing: f.marketing,
     critics: f.critics,

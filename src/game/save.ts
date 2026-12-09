@@ -275,6 +275,8 @@ export function hydrateState(s: GameState): GameState {
   // Leilões do formato antigo (sem custo de produção) são substituídos pelos novos.
   s.auctions = (s.auctions || []).filter((x: any) => Number(x.productionCost) > 0);
   s.pendingTracking = Array.isArray(s.pendingTracking) ? s.pendingTracking : [];
+  s.newsToasts = Array.isArray(s.newsToasts) ? s.newsToasts.slice(-4) : [];
+  s.viewingNews = null;
   s.viewingFilm = null;
   s.viewingPerson = null;
   s.navHistory = s.navHistory || [];

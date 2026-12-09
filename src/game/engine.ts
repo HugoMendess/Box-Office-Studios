@@ -2740,6 +2740,7 @@ function buildWeekendChart(st: GameState, cashBefore: number): NonNullable<GameS
   return {
     year: st.ano, week: st.week, rows: top,
     totalUS: rows.reduce((a, r) => a + r.us, 0),
+    totalGlobal: rows.reduce((a, r) => a + r.global, 0),
     playerGross: rows.filter((r) => r.isPlayer).reduce((a, r) => a + r.global, 0),
     cashDelta: st.money - cashBefore,
   };

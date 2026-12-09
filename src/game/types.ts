@@ -170,6 +170,13 @@ export interface BoxOfficeRecords {
   openingUS: RecordEntry;
   openingGlobal: RecordEntry;
   totalGlobal: RecordEntry;
+  /** Maior fim de semana do mercado (todos os filmes somados). */
+  weekendUS?: RecordEntry;
+  weekendGlobal?: RecordEntry;
+  /** Semana (absoluta) em que o recorde de fim de semana começou a ser medido. */
+  weekendSeed?: number;
+  /** Maior estreia (EUA) por gênero. */
+  genreOpen?: Record<string, RecordEntry>;
   /** Histórico de quem já segurou cada recorde (mais recente primeiro). */
   history: { kind: "openingUS" | "openingGlobal" | "totalGlobal"; entry: RecordEntry }[];
 }
@@ -294,6 +301,7 @@ export interface WeekendChart {
   week: number;
   rows: WeekendChartRow[];
   totalUS: number;
+  totalGlobal?: number;
   playerGross: number;
   cashDelta: number;
 }
@@ -749,6 +757,10 @@ export interface GameState {
   studioBooks: Record<string, StudioBooks>;
   newsQueue: NewsFlash[];
   activeFlash: NewsFlash | null;
+  /** Notícia aberta para leitura (página da matéria). */
+  viewingNews?: string | null;
+  /** Notícias que aparecem como aviso (seu estúdio e recordes). */
+  newsToasts?: string[];
   yearBoxOfficeUS: number;
   yearBoxOfficeGlobal: number;
   lastYearBoxOfficeUS: number;

@@ -550,3 +550,38 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   button, .btn, [role="button"] { transition-duration: .12s !important; }
   * { -webkit-tap-highlight-color: transparent; }
 }
+
+/* =====================================================================
+   Sede no celular: tudo o que importa cabe na primeira tela
+   ===================================================================== */
+@media (max-width: 640px) {
+  .hq { gap: 10px !important; }
+  .hq .hq-hero { padding: 14px 14px 12px !important; gap: 10px !important; border-radius: 18px !important; }
+  .hq .hq-hero .gs-kicker { font-size: .58rem !important; }
+  .hq .hq-hero h1 { font-size: 1.3rem !important; margin: 2px 0 4px !important; }
+  .hq .hq-hero p { font-size: .72rem !important; line-height: 1.4 !important; margin: 0 0 8px !important;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hq .hq-rankbar { margin: 0 !important; height: 4px !important; }
+  .hq .hq-actions { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 7px !important; }
+  .hq .hq-action { flex-direction: column !important; align-items: center !important; justify-content: center !important; text-align: center !important;
+    gap: 5px !important; padding: 10px 6px !important; min-height: 74px; border-radius: 14px !important; }
+  .hq .hq-action span { align-items: center; }
+  .hq .hq-action b { font-size: .74rem !important; line-height: 1.15; }
+  .hq .hq-action small { font-size: .6rem !important; line-height: 1.2; }
+  .hq .hq-action:active { transform: scale(.96); }
+  .hq .hq-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 7px !important; }
+  .hq .hq-kpi { padding: 10px 12px !important; border-radius: 14px !important; }
+  .hq .hq-kpi > span { font-size: .55rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hq .hq-kpi > b { font-size: 1.05rem !important; margin-top: 3px !important; }
+  .hq .hq-kpi > small { font-size: .62rem !important; margin-top: 2px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hq .hq-kpi .gs-spark { height: 22px !important; margin-top: 4px !important; }
+  .hq .hq-alert { padding: 10px 12px !important; font-size: .76rem !important; }
+}
+@media (max-width: 360px) {
+  .hq .hq-action small { display: none; }
+  .hq .hq-action { min-height: 60px; }
+}
+/* Toques mais fluidos em toda a interface */
+@media (hover: none) {
+  button, [role="button"], a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+}

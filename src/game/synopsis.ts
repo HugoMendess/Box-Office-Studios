@@ -151,7 +151,7 @@ const TITLE_HOOKS: [RegExp, string][] = [
 const FINAL_RE = /\b(final|fim|último|última|endgame|conclus|the end|last)\b/i;
 
 function bareTitle(t: string) {
-  return String(t || "").split(":")[0].replace(/\s+(\d+|[IVX]+)\s*$/i, "").trim();
+  return String(t || "").split(/:\s|\s+[-–—]\s+/)[0].replace(/\s+(\d+|[IVX]+)\s*$/i, "").trim();
 }
 
 const SECRETS = ["um segredo que pode mudar tudo", "uma pista que ninguém esperava", "uma arma esquecida há décadas", "uma testemunha que sabe demais", "uma verdade enterrada há anos"];
@@ -257,6 +257,20 @@ function joinNames(xs: string[]) {
   return xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : xs[0] || "";
 }
 
+/**
+ * Título que junta personagens ("Superman, Batman e Flash", "Rex vs Kong"):
+ * cada nome vira protagonista. `versus` indica um confronto entre eles.
+ */
+function titleNames(line: string): { names: { name: string; f: boolean }[]; versus: boolean } | null {
+  const sep = /\s*,\s*|\s+(?:e|&|x|vs\.?|versus|×|contra)\s+/i;
+  if (!sep.test(line)) return null;
+  const parts = line.split(sep).map((s) => s.trim()).filter(Boolean);
+  if (parts.length < 2 || parts.length > 6) return null;
+  const chars = parts.map(characterOf);
+  if (chars.some((c) => !c)) return null;
+  return { names: chars as { name: string; f: boolean }[], versus: /\s(?:x|vs\.?|versus|×|contra)\s/i.test(line) };
+}
+
 /** Heróis de cada linha da franquia até um filme (reuniões e crossovers não criam heróis novos). */
 function sagaHeroes(chain: FilmLike[], upto: number, fr: string, g: Group, self?: FilmLike) {
   const lines: string[] = [];
@@ -320,8 +334,31 @@ function rawSynopsis(st: GameState, film: FilmLike): string {
   const heroRole = g === "super" ? `${hero.name}, ${hero.role} que o mundo conhece como ${code},` : `${hero.name}, ${hero.role},`;
   const isFinale = !!film.reunion || (inFranchise && chapter >= 3 && FINAL_RE.test(title));
 
-  // Crossover: os heróis de cada franquia, cada um com o nome do seu filme.
+  // Título com vários personagens: todos são protagonistas.
   const cross = (film.crossover || []).filter(Boolean);
+  const named = titleNames(line);
+  if (named && !named.names.every((n) => cross.includes(n.name))) {
+    const ns = named.names.map((n) => n.name);
+    const who = joinNames(ns);
+    const allF = named.names.every((n) => n.f);
+    const n = ns.length;
+    const NUM = ["", "", "dois", "três", "quatro", "cinco", "seis"];
+    const group = `${allF ? "as" : "os"} ${n === 2 && allF ? "duas" : NUM[n]}`;
+    if (named.versus) {
+      return `${who} sempre estiveram em lados opostos. Quando ${mainVillain} arma o plano que pode trazer ${threat}, o confronto entre ${group} explode em ${pick(r, V.setting)}. `
+        + `${firstName(ns[0])} quer vencer a qualquer custo; ${firstName(ns[1])} sabe que perder significa perder tudo. ${titleHook ? `No centro da disputa está ${titleHook}. ` : ""}`
+        + `${pick(r, ["Só um sairá de pé.", "A briga vai mudar os dois para sempre.", "E o verdadeiro inimigo assiste a tudo de camarote."])}`;
+    }
+    if (g === "comedia" || g === "romance" || g === "drama" || g === "animacao") {
+      return `${who} não poderiam ser mais diferentes, mas o destino coloca ${group} na mesma estrada até ${firstSetting}. `
+        + `Entre ${villainNow} e ${hook}, ${group} vão descobrir que precisam ${n === 2 ? "um do outro" : "uns dos outros"}. ${closer}`;
+    }
+    return `${who} nunca lutaram do mesmo lado. Mas quando ${mainVillain} ameaça ${threat}, ${group} precisam deixar as diferenças de lado e unir forças em ${pick(r, V.setting)}. `
+      + `${firstName(ns[0])} lidera o grupo, ${firstName(ns[ns.length - 1])} desconfia de todos, e ${hook} pode ser a única chance de vitória. `
+      + `${pick(r, ["Juntos, eles são a última linha de defesa.", "Uma equipe improvável. Uma missão impossível.", "Nem todos vão voltar para casa."])}`;
+  }
+
+  // Crossover: os heróis de cada franquia, cada um com o nome do seu filme.
   if (cross.length >= 2) {
     const teams = cross.map((n) => {
       const ch = franchiseChain(st, n).filter((x) => x.id !== film.id);

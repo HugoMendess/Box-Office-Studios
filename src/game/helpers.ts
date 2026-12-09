@@ -13,6 +13,22 @@ export function seededRand(seed: number) {
   };
 }
 
+/**
+ * Formatos de exibição dos filmes dos rivais: os grandes lançamentos de
+ * evento costumam sair em IMAX e, às vezes, em 3D (determinístico por filme).
+ */
+export function rivalFormats(f: { id?: string; titulo?: string; genreId?: string; genre?: string; filmBudget?: number; cost?: number }): string[] {
+  const g = String(f.genreId || f.genre || "");
+  const budget = Number(f.filmBudget || f.cost || 0);
+  const ev = ["super", "acao", "ficcao", "fantasia", "animacao", "aventura", "monstro"].includes(g);
+  if (!ev || budget < 90_000_000) return [];
+  const h = hashStr("fmt|" + (f.id || f.titulo || ""));
+  const out: string[] = [];
+  if (budget >= 140_000_000 ? h % 10 < 8 : h % 10 < 4) out.push("imax");
+  if (["animacao", "super", "ficcao", "fantasia", "monstro"].includes(g) && (h >> 4) % 10 < (budget >= 160_000_000 ? 6 : 3)) out.push("3d");
+  return out;
+}
+
 export function hashStr(str: string) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {

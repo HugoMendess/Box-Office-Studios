@@ -272,10 +272,29 @@ function franchiseCount(st: GameState, nome: string) {
   return [...st.marketFilms, ...(st.releasedFilms || [])].filter((f: any) => (f.franchise || "") === nome).length;
 }
 
-function franchiseTitleFor(st: GameState, fr: { nome: string; prefixos: readonly string[] }) {
+/** Subtítulos de continuação por gênero, para quando a lista oficial acaba. */
+const SEQUEL_SUBS: Record<string, string[]> = {
+  super: ["Legado de Aço", "O Céu em Chamas", "Guerra Civil dos Heróis", "Multiverso em Ruínas", "O Retorno do Sentinela", "A Liga das Sombras"],
+  acao: ["Ponto de Ruptura", "Fogo Cruzado", "Contra-Ataque", "A Caçada", "Território Inimigo", "Sem Rendição"],
+  ficcao: ["Colapso Estelar", "Nova Gênese", "A Fronteira Final", "Horizonte de Eventos", "Sinal Perdido", "Os Herdeiros da Órbita"],
+  fantasia: ["A Lâmina do Rei", "As Terras Partidas", "O Trono de Âmbar", "A Última Profecia", "Os Portões de Névoa"],
+  aventura: ["A Cidade Submersa", "O Mapa Proibido", "Tesouro dos Esquecidos", "A Expedição Perdida"],
+  monstro: ["Rei das Profundezas", "A Era dos Colossos", "Fúria Primordial", "O Despertar do Abismo"],
+  terror: ["O Ritual", "Possessão", "A Última Vigília", "Sangue Antigo", "O Chamado"],
+  horror: ["O Ritual", "Possessão", "A Última Vigília", "Sangue Antigo", "O Chamado"],
+  slasher: ["Sem Saída", "Corte Final", "A Noite Não Acaba", "Herança Maldita"],
+  thriller: ["Caso Reaberto", "A Testemunha", "Duplo Jogo", "O Informante"],
+  animacao: ["Uma Nova Aventura", "Volta ao Mundo", "O Grande Resgate", "A Festa de Tudo"],
+  comedia: ["Agora em Família", "Missão Férias", "De Novo Não!", "O Golpe do Século"],
+  romance: ["Um Novo Capítulo", "Cartas de Paris", "O Último Verão"],
+};
+
+function franchiseTitleFor(st: GameState, fr: { nome: string; genre?: string; prefixos: readonly string[] }) {
   const prior = franchiseCount(st, fr.nome);
-  // Depois da lista oficial, as continuações viram "Franquia 6", como no cinema real.
-  return prior < fr.prefixos.length ? fr.prefixos[prior] : `${fr.nome} ${prior + 1}`;
+  if (prior < fr.prefixos.length) return fr.prefixos[prior];
+  // Depois da lista oficial: subtítulo do gênero (ou o número, como no cinema real).
+  const subs = (SEQUEL_SUBS[fr.genre || ""] || []).filter((s) => !titleTaken(st, `${fr.nome}: ${s}`));
+  return subs.length && Math.random() < 0.75 ? `${fr.nome}: ${pick(subs)}` : `${fr.nome} ${prior + 1}`;
 }
 
 /**

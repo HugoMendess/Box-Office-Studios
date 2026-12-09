@@ -42,6 +42,7 @@ import { NewsScreen } from "./News";
 import { MyFilmsScreen } from "./MyFilms";
 import { NowPlayingScreen } from "./NowPlaying";
 import { TrackingToast } from "./Tracking";
+import { NewsArticleView, NewsToast } from "./NewsArticle";
 import { FacilitiesScreen, ScriptMarketScreen } from "./StudioOps";
 
 /** Partes do estado que importam para o save (ações de interface não as tocam). */
@@ -244,6 +245,8 @@ export function GameApp() {
       <div className="gs-view" key={st.view + (st.viewingFilm || "") + (st.viewingStudio || "") + (st.viewingFranchise || "") + (st.viewingPlatform || "")}>{body}</div>
       {st.boxOfficeModal ? <WeekendModal st={st} dispatch={gameDispatch} /> : st.lastResult ? <ResultScreen st={st} dispatch={gameDispatch} /> : st.pendingPromotion != null ? <PromotionModal st={st} dispatch={gameDispatch} /> : st.career?.pendingLevelUp ? <LevelUpModal st={st} dispatch={gameDispatch} /> : null}
       <TrackingToast st={st} dispatch={gameDispatch} />
+      <NewsToast st={st} dispatch={gameDispatch} />
+      {st.viewingNews && <NewsArticleView st={st} dispatch={gameDispatch} />}
       {st.showCalendar && <CalendarModal st={st} dispatch={gameDispatch} />}
       {advancing > 0 && (
         <div className="gs-advance">

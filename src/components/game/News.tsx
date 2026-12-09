@@ -43,7 +43,7 @@ export function NewsScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch
   const retro = yearBoxOfficeRows(st, year).filter((r) => r.studioNome === focus && !r.rerelease);
   const retroTotal = retro.reduce((a, r) => a + Number(r.theatricalGlobal || 0), 0);
   const retroBest = retro.slice().sort((a, b) => b.theatricalGlobal - a.theatricalGlobal)[0];
-  const open = (n: NewsItem) => { if (n.filmId) dispatch({ type: "VIEW_FILM", id: n.filmId }); };
+  const open = (n: NewsItem) => dispatch({ type: "VIEW_NEWS", id: n.id });
 
   const recs = allTimeRecords(st);
   return (
@@ -84,7 +84,7 @@ export function NewsScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch
       ) : (
         <div className="lg-grid">
           <main className="lg-main">
-            <article className={"lg-lead tone-" + lead.tone + (lead.filmId ? " clickable" : "")} onClick={() => open(lead)}>
+            <article className={"lg-lead tone-" + lead.tone + " clickable"} onClick={() => open(lead)}>
               {genreOf(st, lead.filmId) && <Poster genreId={genreOf(st, lead.filmId)} title={lead.headline.match(/"([^"]+)"/)?.[1]} size="lg" studio={lead.studio} />}
               <div className="lg-lead-copy">
                 <Kicker n={lead} />
@@ -96,7 +96,7 @@ export function NewsScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch
             {secondary.length > 0 && (
               <div className="lg-second">
                 {secondary.map((n) => (
-                  <article key={n.id} className={"lg-card tone-" + n.tone + (n.filmId ? " clickable" : "")} onClick={() => open(n)}>
+                  <article key={n.id} className={"lg-card tone-" + n.tone + " clickable"} onClick={() => open(n)}>
                     <Kicker n={n} />
                     <h3>{n.headline}</h3>
                     <p>{n.body}</p>
@@ -109,7 +109,7 @@ export function NewsScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch
               <div className="lg-list">
                 <div className="lg-section">Últimas notícias</div>
                 {pg.slice.map((n) => (
-                  <article key={n.id} className={"lg-row tone-" + n.tone + (n.filmId ? " clickable" : "")} onClick={() => open(n)}>
+                  <article key={n.id} className={"lg-row tone-" + n.tone + " clickable"} onClick={() => open(n)}>
                     <span className="lg-row-date">{gameDateLabel(n.year, n.week).replace(/ de \d{4}$/, "")}</span>
                     <div>
                       <Kicker n={n} />

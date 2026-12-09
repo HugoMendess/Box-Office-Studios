@@ -26,6 +26,10 @@ export function pushNews(st: GameState, item: Omit<NewsItem, "id" | "year" | "we
   const id = item.id || `n-${st.ano}-${st.week}-${Math.random().toString(36).slice(2, 8)}`;
   if ((st.newsFeed || []).some((n) => n.id === id)) return;
   st.newsFeed = [{ ...item, id, year: st.ano, week: st.week }, ...(st.newsFeed || [])].slice(0, MAX_NEWS);
+  // Aviso na tela: notícias dos seus filmes e recordes de bilheteria.
+  if (item.cat === "recordes" || (item.studio === st.studio && item.filmId && item.weight >= 3)) {
+    st.newsToasts = [...(st.newsToasts || []).filter((x) => x !== id), id].slice(-3);
+  }
 }
 
 function flag(st: GameState, key: string) {
@@ -101,6 +105,14 @@ export function recordsNeedReseed(rec?: BoxOfficeRecords | null) {
   return (["openingUS", "openingGlobal", "totalGlobal"] as const).some((k) => rec[k]?.legacy || (rec[k]?.v > 0 && !rec[k]?.filmId));
 }
 
+/** Gênero em forma de adjetivo/locução, para manchetes de recorde. */
+const GENRE_LABEL: Record<string, string> = {
+  acao: "de um filme de ação", comedia: "de uma comédia", drama: "de um drama", terror: "de um filme de terror", horror: "de um filme de horror",
+  slasher: "de um slasher", romance: "de um romance", ficcao: "de uma ficção científica", animacao: "de uma animação", suspense: "de um suspense",
+  musical: "de um musical", biografico: "de uma cinebiografia", fantasia: "de uma fantasia", thriller: "de um thriller", crime: "de um filme policial",
+  monstro: "de um filme de monstro", western: "de um faroeste", holiday: "de um filme de fim de ano", aventura: "de uma aventura",
+};
+
 const US_BARRIERS = [100e6, 150e6, 200e6, 250e6, 300e6, 350e6, 400e6];
 const GLOBAL_OPEN_BARRIERS = [300e6, 500e6, 750e6, 1e9];
 const TOTAL_BARRIERS = [2e9, 2.5e9, 3e9];
@@ -156,6 +168,60 @@ function checkRecords(st: GameState) {
       if (big && !barrierG) pushNews(st, { id: `rec-gopen-${r.id}`, cat: "recordes", studio: r.studioNome, filmId: r.id, tone: "up", weight: 7 + (player ? 2 : 0),
         headline: `"${r.titulo}" faz a maior estreia mundial da história`,
         body: prevText(prev) ? `${fmt(r.global)} no mundo no fim de semana de abertura, superando "${prev.titulo}" (${prev.year}, ${fmt(prev.v)}).` : `${fmt(r.global)} no mundo no fim de semana de abertura.` });
+    }
+  });
+  // Fim de semana do mercado inteiro (todos os filmes somados).
+  const nowAbs = st.ano * 52 + st.week;
+  if (rec.weekendSeed == null) rec.weekendSeed = nowAbs;
+  // Só vira manchete depois de meio ano medindo (antes disso a marca ainda está "se formando").
+  const weekendMature = nowAbs - rec.weekendSeed >= 26;
+  if (wk && wk.totalUS > 0) {
+    const label = `Fim de semana de ${gameDateLabel(wk.year, wk.week)}`;
+    const prevUS = rec.weekendUS;
+    if (!prevUS || wk.totalUS > prevUS.v) {
+      rec.weekendUS = { v: wk.totalUS, titulo: label, studio: wk.rows[0]?.titulo || "—", year: st.ano };
+      if (weekendMature && prevUS && prevUS.v > 0 && wk.totalUS >= prevUS.v * 1.02) {
+        const leader = wk.rows[0];
+        pushNews(st, { id: `rec-wkd-${st.ano}-${st.week}`, cat: "recordes", studio: leader?.studioNome || "Mercado", filmId: leader?.id, tone: "up", weight: 8,
+          headline: `Maior fim de semana da história nos EUA: ${fmt(wk.totalUS)} somando todos os filmes`,
+          body: `Os cinemas americanos nunca venderam tanto num único fim de semana. ${leader ? `"${leader.titulo}" (${leader.studioNome}) liderou com ${fmt(leader.us)}. ` : ""}O recorde anterior era de ${fmt(prevUS.v)} (${prevUS.year}).` });
+      }
+    }
+    const tg = Number(wk.totalGlobal || 0);
+    const prevG = rec.weekendGlobal;
+    if (tg > 0 && (!prevG || tg > prevG.v)) {
+      rec.weekendGlobal = { v: tg, titulo: label, studio: wk.rows[0]?.titulo || "—", year: st.ano };
+      if (weekendMature && prevG && prevG.v > 0 && tg >= prevG.v * 1.03 && !(prevUS && wk.totalUS > prevUS.v)) {
+        pushNews(st, { id: `rec-wkg-${st.ano}-${st.week}`, cat: "recordes", studio: wk.rows[0]?.studioNome || "Mercado", filmId: wk.rows[0]?.id, tone: "up", weight: 7,
+          headline: `Fim de semana histórico: cinemas do mundo faturam ${fmt(tg)}`,
+          body: `A soma de todos os filmes em cartaz no planeta bateu o recorde anterior, de ${fmt(prevG.v)} (${prevG.year}).` });
+      }
+    }
+  }
+  // Maior estreia de cada gênero.
+  if (!rec.genreOpen) {
+    // Base: a maior estreia de cada gênero entre os filmes que já existem.
+    rec.genreOpen = {};
+    ([...st.history, ...(st.releasedFilms || []), ...st.marketFilms, ...st.activeReleases] as any[]).forEach((f) => {
+      const g = String(f.genreId || f.genre || "");
+      const v = Number(f.openingUS || f.weeklyUS?.[0] || 0);
+      if (!g || !(v > 0)) return;
+      if (!rec.genreOpen![g] || v > rec.genreOpen![g].v) rec.genreOpen![g] = { v, titulo: filmTitle(f), studio: f.studioNome || st.studio, year: Number(f.releaseYear || f.ano || st.ano), filmId: f.id };
+    });
+  }
+  (wk?.rows || []).filter((r) => r.isNew).forEach((r) => {
+    const f: any = st.activeReleases.find((x) => x.id === r.id) || st.marketFilms.find((x) => x.id === r.id);
+    const g = String(f?.genreId || f?.genre || "");
+    if (!g || g === "super" || r.us < 30e6) return;
+    const prev = rec.genreOpen![g];
+    if (!prev || r.us > prev.v) {
+      rec.genreOpen![g] = { v: r.us, titulo: r.titulo, studio: r.studioNome, year: st.ano, filmId: r.id };
+      if (prev && prev.v > 0 && r.us >= prev.v * 1.12 && r.us < rec.openingUS.v) {
+        const nome = GENRE_LABEL[g] || g;
+        pushNews(st, { id: `rec-genre-${r.id}`, cat: "recordes", studio: r.studioNome, filmId: r.id, tone: "up", weight: 6 + (r.isPlayer ? 2 : 0),
+          headline: `"${r.titulo}" faz a maior estreia ${nome} da história`,
+          body: `${fmt(r.us)} no fim de semana de abertura nos EUA, superando "${prev.titulo}" (${prev.studio}, ${prev.year}), que tinha ${fmt(prev.v)}.` });
+      }
     }
   });
   // Bilheteria total

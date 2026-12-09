@@ -98,7 +98,7 @@ const SHALLOW_ACTIONS = new Set<string>([
   "VIEW_PLATFORM", "CLOSE_PLATFORM", "SET_STUDIO_TAB", "CLEAR_TOAST", "CLEAR_BOXMODAL", "SET_BOXOFFICE_CONTEXT",
   "SET_LIST_CONTEXT", "CLEAR_FLASH", "CLEAR_TRACKING", "CLEAR_LEVELUP", "CLEAR_PROMOTION", "CLEAR_YEAREND",
   "OPEN_PICKER", "CLOSE_PICKER", "PICKER_PAGE", "AWARDS_NEXT", "END_CONTINUE", "ASK_CONFIRM", "CANCEL_CONFIRM",
-  "MANAGE_PRODUCTION", "CLOSE_PRODUCTION_MANAGE",
+  "MANAGE_PRODUCTION", "CLOSE_PRODUCTION_MANAGE", "VIEW_NEWS", "CLOSE_NEWS", "CLEAR_NEWS_TOAST",
 ]);
 
 /**
@@ -366,6 +366,7 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
         navHistory: state.navHistory ? [...state.navHistory] : state.navHistory,
         newsQueue: state.newsQueue ? [...state.newsQueue] : state.newsQueue,
         pendingTracking: state.pendingTracking ? [...state.pendingTracking] : state.pendingTracking,
+        newsToasts: state.newsToasts ? [...state.newsToasts] : state.newsToasts,
         picker: state.picker ? { ...state.picker } : state.picker,
         career: state.career ? { ...state.career } : state.career,
       }
@@ -403,6 +404,16 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       break;
     case "CLEAR_TRACKING":
       st.pendingTracking = (st.pendingTracking || []).slice(1);
+      break;
+    case "VIEW_NEWS":
+      st.viewingNews = String(action.id);
+      st.newsToasts = (st.newsToasts || []).filter((x) => x !== action.id);
+      break;
+    case "CLOSE_NEWS":
+      st.viewingNews = null;
+      break;
+    case "CLEAR_NEWS_TOAST":
+      st.newsToasts = action.id ? (st.newsToasts || []).filter((x) => x !== action.id) : [];
       break;
     case "CLEAR_LEVELUP":
       if (st.career) st.career.pendingLevelUp = null;

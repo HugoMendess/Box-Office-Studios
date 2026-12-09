@@ -38,12 +38,12 @@ export const GENRE_TITLES: Record<string, string[]> = {
     "A Maldição de Blackwood", "Não Abra a Porta", "A Casa da Colina", "Sussurros no Porão", "O Chamado da Floresta",
     "A Boneca do Sótão", "O Último Hóspede", "Ela Está Atrás de Você", "Noite Sem Fim", "O Poço",
     "A Coisa no Quarto", "Hospedaria Ravenmoor", "Os Olhos na Janela", "Não Apague a Luz", "A Visita",
-    "O Sino da Meia-Noite", "Hollow Creek", "Ninguém Sai Vivo", "O Corredor", "Vozes da Parede",
+    "O Sino da Meia-Noite", "O Riacho dos Ossos", "Ninguém Sai Daqui", "O Corredor", "Vozes da Parede",
     "A Babá da Meia-Noite", "Pesadelo na Rua Doze",
   ],
   romance: [
     "Um Verão em Positano", "Amor em Paris", "Cartas de Você", "Encontro Marcado", "Tudo Por um Beijo",
-    "Até o Último Pôr do Sol", "O Casamento da Minha Melhor Amiga", "Duas Passagens Para Roma", "Para Sempre Talvez",
+    "Até o Último Pôr do Sol", "A Madrinha Arrependida", "Duas Passagens Para Roma", "Para Sempre Talvez",
     "Nosso Último Inverno", "O Livro dos Nossos Dias", "Amor de Primavera", "Um Café em Nova York",
     "A Lista de Desejos", "Quando Você Voltar", "Coração Fora de Rota", "Meu Primeiro Amor",
     "Simplesmente Destino", "Apaixonados em Lisboa", "Promessa de Verão",
@@ -341,55 +341,73 @@ type Signature = { genres: string[]; t: string[]; A: string[]; B: string[] };
 const SIGNATURES: Record<string, Signature[]> = {
   // Épicos sombrios de herói e ação, títulos curtos e graves.
   "Titan Crown Pictures": [
-    { genres: ["super", "acao"], t: ["{A} das {B}", "{A}: Ano Um", "A Noite do {A}", "{A} Contra {B}", "O Silêncio do {A}"], A: ["Cavaleiro", "Vigia", "Corvo", "Guardião", "Carrasco", "Lobo Cinzento"], B: ["Sombras", "Cinzas", "Tempestades", "Ruínas", "Profundezas", "Máscaras"] },
+    { genres: ["super", "acao"], t: ["O Cavaleiro das Cinzas", "Vigília: Ano Um", "A Noite do Corvo", "O Silêncio do Guardião", "Carrasco", "O Último Vigia", "Máscara de Ferro", "O Juízo do Corvo", "Sentinela Sombria", "A Cidade Sem Sol", "O Peso da Capa", "Réquiem para um Herói"], A: [], B: [] },
+    { genres: ["monstro", "ficcao", "fantasia"], t: ["O Rei Abissal", "Fendas", "A Terra dos Colossos", "Rugido Sob o Gelo", "Abismo Vivo"], A: [], B: [] },
   ],
+  // Espionagem, aviação e robôs gigantes: ação de alta octanagem.
   "Meridian Paramount Films": [
-    { genres: ["acao", "ficcao"], t: ["Esquadrão {A}: {B}", "Ases do {A}", "Protocolo {B}", "Gigantes de {A}", "Rota {B}", "Operação {B}"], A: ["Céu", "Horizonte", "Trovão", "Deserto", "Ártico", "Cromo"], B: ["Contra-Ataque", "Nação Sombra", "Ponto Zero", "Último Voo", "Cerco Final", "Ômega", "Vértice"] },
+    { genres: ["acao", "ficcao", "thriller"], t: ["Esquadrão Horizonte", "Ases do Ártico", "Protocolo Vértice", "Ponto Zero", "Cerco Final", "Operação Ômega", "Voo Cego", "Nação Sombra", "Altitude Máxima", "Agente Duplo Zero", "Missão: Linha Fantasma", "Corredor Aéreo 7"], A: [], B: [] },
   ],
+  // Monstros, dinossauros e velocidade: cinema-pipoca de parque temático.
   "Universal Crest Studios": [
-    { genres: ["fantasia", "acao", "monstro", "aventura", "ficcao", "super"], t: ["Ilha dos {A}", "O Retorno dos {A}", "{B} em Alta Velocidade", "Reserva {B}", "A Era dos {A}", "Rugido: {B}"], A: ["Raptores", "Titãs", "Colossos", "Dragões", "Gigantes", "Mamutes"], B: ["Cretáceo", "Família Acima de Tudo", "Fúria Selvagem", "Instinto", "Contra-Relógio", "Turbo"] },
+    { genres: ["aventura", "monstro", "acao", "fantasia", "ficcao", "super"], t: ["Ilha dos Raptores", "O Retorno dos Mamutes", "Reserva Cretácea", "A Era das Garras", "Rugido Selvagem", "Motor e Sangue", "Turbo: Laços de Família", "Vale Jurássico", "O Último Predador", "Instinto Primitivo", "Corrida Contra o Tempo"], A: [], B: [] },
+    { genres: ["terror", "horror"], t: ["A Noiva do Pântano", "O Homem Sem Rosto", "A Múmia de Cobre", "O Lobo de Ashgrove"], A: [], B: [] },
   ],
+  // Fábulas musicais e animação para a família inteira.
   "Zenith Entertainment Group": [
-    { genres: ["animacao", "musical", "fantasia"], t: ["{A}", "A Pequena {B}", "O Reino de {A}", "{A} e o Segredo do {B}", "{A}: Uma Aventura Mágica", "Os Guardiões do {B}"], A: ["Lumina", "Coralina", "Tikki", "Kalani", "Nimbo", "Pipo", "Aurelina", "Mabelê"], B: ["Vulcão", "Recife", "Cometa", "Floresta", "Lanterna", "Arco-Íris"] },
+    { genres: ["animacao", "musical", "fantasia"], t: ["Lumina", "Coralina e o Vulcão", "O Reino de Nimbo", "Tikki e o Segredo do Cometa", "Kalani: A Canção do Recife", "Os Guardiões da Lanterna", "Pipo, o Pequeno Dragão", "Aurelina", "Mabelê e a Floresta Cantante", "O Farol das Estrelas", "A Princesa das Marés", "Bicho-Papão de Estimação"], A: [], B: [] },
   ],
+  // Comédias de ação barulhentas e aventuras com astro de carisma.
   "Continental Crown Pictures": [
-    { genres: ["comedia", "acao", "aventura"], t: ["Parceiros do {A}", "{A} em Dobro", "Jogo {B}", "Meu Parceiro é um {A}", "Bem-Vindos à {B}"], A: ["Caos", "Perigo", "Problema", "Furacão", "Desastre"], B: ["Selvagem", "Proibido", "Sem Regras", "Zona Vermelha", "Ilha do Tabuleiro"] },
+    { genres: ["comedia", "acao", "aventura"], t: ["Parceiros do Caos", "Furacão em Dobro", "Jogo Sem Regras", "Meu Parceiro é um Desastre", "Bem-Vindos à Zona Vermelha", "Dois Tiras e um Papagaio", "Férias Explosivas", "Sequestro em Família", "O Guarda-Costas da Vovó", "Caos em Las Vegas"], A: [], B: [] },
   ],
+  // Thrillers de reviravolta e mágicos, golpistas e jogos mentais.
   "Silverline Pictures": [
-    { genres: ["suspense", "drama", "thriller", "crime"], t: ["A Ilusão {A}", "O Jogo do {B}", "{A} Perfeito", "Quem Enganou o {B}?", "A Última {A}"], A: ["Dupla", "Mortal", "Final", "Aposta", "Cartada"], B: ["Silêncio", "Espelho", "Herdeiro", "Juiz", "Mágico"] },
+    { genres: ["suspense", "drama", "thriller", "crime"], t: ["A Ilusão Perfeita", "O Jogo do Espelho", "Crime Perfeito", "Quem Enganou o Juiz?", "A Última Cartada", "O Herdeiro", "Dupla Face", "O Truque Final", "Aposta Mortal", "O Silêncio do Mágico", "Xeque-Mate"], A: [], B: [] },
   ],
+  // Casos sobrenaturais 'baseados em fatos reais'.
   "Northbridge Motion Pictures": [
-    { genres: ["terror", "horror", "suspense", "slasher"], t: ["Os Casos de {B}", "Arquivos {A}", "O Sussurro de {B}", "{A}: O Despertar", "A Abadessa de {B}"], A: ["Proibidos", "Malditos", "Ocultos", "Selados"], B: ["Harrow", "Santa Inês", "Blackwood", "Vale Sombrio", "Rosário", "Ashgrove"] },
+    { genres: ["terror", "horror", "suspense", "slasher"], t: ["Os Casos de Harrow", "Arquivos Proibidos", "O Sussurro de Santa Inês", "Selados: O Despertar", "A Abadessa de Rosário", "A Casa de Vale Sombrio", "Exorcismo em Ashgrove", "A Boneca de Porcelana", "O Demônio de Blackwood", "Os Arquivos Malditos"], A: [], B: [] },
   ],
+  // Comédias românticas e dramas jovens.
   "Cobalt Meridian Media": [
-    { genres: ["romance", "comedia"], t: ["Só Mais um {A}", "{A} e Outras {B}", "O Caderno de {C}", "Amor à {B}", "Como Desmarcar um {A}"], A: ["Encontro", "Noivado", "Casamento", "Destino"], B: ["Catástrofes", "Mentiras", "Segunda Vista", "Moda Antiga", "Desventuras"] },
+    { genres: ["romance", "comedia"], t: ["Só Mais um Encontro", "Noivado e Outras Catástrofes", "O Caderno de Julieta", "Amor à Moda Antiga", "Como Desmarcar um Casamento", "Destino em Lisboa", "Três Dias Para o Sim", "O Ex da Minha Melhor Amiga", "Quase Para Sempre", "Cupido Desempregado"], A: [], B: [] },
   ],
+  // Cinebiografias de prestígio e dramas de época.
   "Ashcroft Prestige Pictures": [
-    { genres: ["biografico", "drama"], t: ["A Equação de {A}", "O Maestro de {B}", "{A}: Uma Vida", "As Cartas de {A}", "A Voz do {B}"], A: ["Helena", "Valentina", "Amadeu", "Florence", "Rosalind", "Teodoro"], B: ["Varsóvia", "Porto", "Exílio", "Império", "Front"] },
+    { genres: ["biografico", "drama"], t: ["A Equação de Helena", "O Maestro de Varsóvia", "Florence: Uma Vida", "As Cartas de Amadeu", "A Voz do Exílio", "Rosalind", "O Relojoeiro do Império", "Valentina no Front", "A Rainha de Papel", "O Último Discurso"], A: [], B: [] },
   ],
+  // Ficção científica épica e monstros colossais.
   "Blue Harbor Studios": [
-    { genres: ["ficcao", "fantasia", "monstro", "acao"], t: ["Muralha de {A}", "{B}: Rei do Abismo", "Areias de {A}", "Titãs de {B}", "A Fenda do {A}"], A: ["Fogo", "Arrakai", "Pacífico", "Trovão", "Cristal"], B: ["Leviatã", "Behemoth", "Aço", "Ferro", "Coral"] },
+    { genres: ["ficcao", "fantasia", "monstro", "acao"], t: ["Muralha de Fogo", "Rei do Abismo", "Areias de Kharon", "Titãs de Coral", "A Fenda do Pacífico", "Planeta Ferrugem", "Os Herdeiros de Vega", "Duna Vermelha de Zarah", "Cristal Negro", "Maré de Aço"], A: [], B: [] },
   ],
+  // Terror e drama autoral de títulos enigmáticos.
   "Lumen Independent": [
-    { genres: ["drama", "terror", "horror", "suspense"], t: ["{A}", "{A}.", "{B}"], A: ["Solstício", "Fiandeira", "Cinzento", "Vigília", "Herança", "Ranço"], B: ["O Faroleiro", "A Benzedeira", "Sob a Neblina", "Depois do Sol", "Luz de Março"] },
+    { genres: ["drama", "terror", "horror", "suspense"], t: ["Solstício", "Fiandeira", "Vigília", "Herança.", "O Faroleiro", "A Benzedeira", "Sob a Neblina", "Depois do Sol", "Luz de Março", "Quaresma"], A: [], B: [] },
   ],
+  // Dramas de cidade pequena e mistérios humanos.
   "Ember Independent Pictures": [
-    { genres: ["suspense", "drama", "crime"], t: ["{A} em {B}", "Os {A}", "{B}"], A: ["Segredos", "Inocentes", "Lamentos", "Fantasmas"], B: ["Inishmara", "Porto Velho", "Twin Falls", "Vidas Paralelas", "Vila Esquecida"] },
+    { genres: ["suspense", "drama", "crime"], t: ["Segredos em Inishmara", "Os Inocentes de Porto Velho", "Lamentos", "Vila Esquecida", "Vidas Paralelas", "Os Fantasmas de Twin Falls", "Três Invernos", "A Balsa"], A: [], B: [] },
   ],
+  // Romances musicais e melancólicos.
   "Driftwood Art House": [
-    { genres: ["romance", "musical", "drama"], t: ["Me Chame Quando {A}", "{B} em Dó Menor", "Antes do {A}", "{B}"], A: ["Chover", "Amanhecer", "Último Trem", "Inverno"], B: ["Canção", "Valsa", "Retrato de Verão", "Carmela", "Duas Estações"] },
+    { genres: ["romance", "musical", "drama"], t: ["Me Chame Quando Chover", "Valsa em Dó Menor", "Antes do Último Trem", "Retrato de Verão", "Carmela", "Duas Estações", "Canção Para Ninguém", "Bossa ao Entardecer"], A: [], B: [] },
   ],
+  // Fábulas excêntricas e simétricas.
   "Paper Moon Pictures": [
-    { genres: ["fantasia", "biografico", "drama"], t: ["O Labirinto das {A}", "A Forma da {B}", "{A}: Uma Fábula", "O Grande Hotel {C}"], A: ["Mariposas", "Corujas", "Marionetes", "Sereias"], B: ["Neblina", "Saudade", "Memória", "Chuva"] },
+    { genres: ["fantasia", "biografico", "drama"], t: ["O Labirinto das Mariposas", "A Forma da Neblina", "Corujas: Uma Fábula", "O Grande Hotel Sereia", "O Museu das Coisas Perdidas", "A Ilha das Marionetes", "O Colecionador de Chuva"], A: [], B: [] },
   ],
+  // Terror social de premissa forte.
   "Nightjar Independent Studios": [
-    { genres: ["terror", "suspense", "horror"], t: ["Fuja, {A}!", "Não {B}", "{A} no Porão", "Eles {B}"], A: ["Clara", "Jordan", "Abigail", "Logan"], B: ["Pisque", "Respire", "Sabem", "Dormem"] },
+    { genres: ["terror", "suspense", "horror"], t: ["Fuja, Clara!", "Não Pisque", "Abigail no Porão", "Eles Sabem", "Nós Somos a Casa", "O Convite", "Feriado em Família", "Não Atenda", "A Visita"], A: [], B: [] },
   ],
+  // Terror barato de premissa simples — e franquia instantânea.
   "Dreadhouse Productions": [
-    { genres: ["terror", "horror", "slasher", "suspense"], t: ["Atividade {A}", "Noite {A}: Sem Lei", "O Rádio {C}", "Além do Véu: {B}", "A Entidade {A}"], A: ["Noturna", "Sinistra", "Profana", "Oculta"], B: ["A Origem", "O Último Capítulo", "A Porta Azul", "Ecos"] },
+    { genres: ["terror", "horror", "slasher", "suspense"], t: ["Atividade Sinistra", "O Rádio Oculto", "Além do Véu", "A Entidade", "A Babá Eletrônica", "Não Desligue a Luz", "Toque de Recolher", "Inquilino 13", "Noite de Visitas", "O Jogo do Copo", "Sinal de Ocupado"], A: [], B: [] },
   ],
+  // Horror elevado e dramas estranhos, aclamados pela crítica.
   "Hollow Oak Films": [
-    { genres: ["horror", "drama", "suspense", "terror"], t: ["{A}", "Santa {B}", "A {A}"], A: ["Solstício de Verão", "Feiticeira", "Maré Alta", "Ovelha", "Comunhão"], B: ["Maud", "Agnes", "Clara", "Cinza"] },
+    { genres: ["horror", "drama", "suspense", "terror"], t: ["Comunhão", "Santa Agnes", "Maré Alta", "A Feiticeira do Bosque", "O Rebanho", "Sol da Meia-Noite", "Cântico", "A Coroa de Flores", "Herege", "Os Desaparecidos de Clara"], A: [], B: [] },
   ],
 };
 
@@ -400,7 +418,7 @@ export function studioSignatureTitle(studio: string | undefined, genreId: string
   if (!sig) return null;
   const pick = (a: string[]) => a[Math.floor(rnd() * a.length) % a.length];
   for (let n = 0; n < 24; n++) {
-    const t = pick(sig.t).replace("{A}", pick(sig.A)).replace("{B}", pick(sig.B)).replace("{C}", pick(sig.A)).replace(/\s+/g, " ").trim();
+    const t = pick(sig.t).replace("{A}", sig.A.length ? pick(sig.A) : "").replace("{B}", sig.B.length ? pick(sig.B) : "").replace("{C}", sig.A.length ? pick(sig.A) : "").replace(/\s+/g, " ").trim();
     if (t && !taken(t)) return t;
   }
   return null;
