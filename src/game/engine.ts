@@ -571,6 +571,16 @@ function isBigPresaleFilm(genre: string, budget: number) {
   return isBigTrailerFilm(genre, budget) || (!isSmallTrailerFilm(genre, budget) && Number(budget || 0) >= 80e6);
 }
 
+/**
+ * Força da marca do estúdio do jogador: cresce com os anos de mercado e a
+ * reputação. Um estúdio recém-fundado vende bem menos ingressos que um
+ * veterano com o mesmo filme (~47% no 1º ano, pleno após ~5 anos de sucesso).
+ */
+export function brandStrength(st: GameState) {
+  const years = Math.max(0, st.ano - st.startYear) + (st.week || 1) / 52;
+  return clamp(years / 6 + (st.rep || 0) / 140, 0, 1);
+}
+
 /** Semanas de pré-venda antes da estreia, pelo orçamento de produção. */
 export function presaleWindow(budget: number) {
   const b = Number(budget || 0);
@@ -1098,7 +1108,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
       trendPct: st.genreTrends[p.genre] || 50, inSeason, sequel: p.sequel,
       eventMult: vfxLift, distributionLevel: facilityLevel(st, "distribution"),
       intlCampaign: (p.marketingSelections || []).includes("international"), tier, genreId: p.genre, rating: p.rating,
-      decemberSeason: zone.nome === "Natal", studioMaturity: maturity, cinemaScore: reviews.cinema, ...swRivals,
+      decemberSeason: zone.nome === "Natal", studioMaturity: maturity, brandStrength: brandStrength(st), cinemaScore: reviews.cinema, ...swRivals,
     });
     const dis = franchiseDisappointment(st, p, reviews);
     if (dis.d > 0) { o.openingUS *= dis.openMult; o.openingIntl *= dis.openMult; o.dropFactor = secondWeekendBand(o.dropFactor + dis.dropAdd, reviews.cinema, p.rating, p.genre); o.sleeper = false; }
@@ -1666,6 +1676,7 @@ function activateScheduledReleases(st: GameState) {
       cinemaScore: reviews.cinema,
       ...secondWeekendRivals(st, p.releaseYear, p.releaseWeek, p.id),
       studioMaturity: Math.min(1, 0.68 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.045 + st.rep * 0.0015),
+      brandStrength: brandStrength(st),
     });
     {
       const dis = franchiseDisappointment(st, p, reviews);

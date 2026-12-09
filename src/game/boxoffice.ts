@@ -347,6 +347,11 @@ export function computeOpening(opts: {
   rating?: string;
   decemberSeason?: boolean;
   studioMaturity?: number;
+  /**
+   * Força da marca do estúdio do jogador (0 = recém-fundado, 1 = consolidado).
+   * Estúdio novo ainda não tem salas, parceiros e público fiel: a demanda cai.
+   */
+  brandStrength?: number;
   /** Nível da Rede de Distribuição Internacional (instalação do estúdio). */
   distributionLevel?: number;
   /** Campanha internacional contratada. */
@@ -446,7 +451,9 @@ export function computeOpening(opts: {
   // Parte do P&A se converte diretamente em awareness e compra de ingressos
   // na estreia; qualidade continua determinando se o público sustenta a procura.
   const awareness = mkt * (0.075 + q * 0.075) * (0.58 + impact / 150);
-  const rawUS = Math.max(0.45e6, fromProduction + awareness);
+  const brand = opts.brandStrength == null ? 1 : clamp(opts.brandStrength, 0, 1);
+  const brandScale = 0.45 + 0.55 * brand;
+  const rawUS = Math.max(0.45e6, (fromProduction + awareness) * brandScale);
   // Teto por escala. Aberturas de US$150M+ são tratadas como raras;
   // especialmente nos primeiros anos do estúdio. O teto cresce com maturidade
   // e evita que vários filmes diferentes fiquem artificialmente colados em 190M.
