@@ -291,14 +291,35 @@ export function feeTotal(p: { cast: { cache: number }[]; writer?: { cache: numbe
  * capítulo da franquia encarece (+12%) até chegar ao preço cheio.
  */
 export const LOW_COST_GENRES = ["terror", "horror", "slasher"];
+/** Gêneros "de baixo custo" de elenco: drama, thriller, comédia, suspense e crime. */
+export const LEAN_GENRES = ["drama", "thriller", "comedia", "suspense", "crime"];
+/** Custo do orçamento dos estúdios rivais (modelo antigo, mantido para o mercado). */
 export function genreCostFactor(genre?: string, chapter = 1) {
   if (!LOW_COST_GENRES.includes(String(genre || ""))) return 1;
   return Math.min(1, 0.4 + Math.max(0, chapter - 1) * 0.12);
 }
+/**
+ * Fator de cachê dos talentos (diretor, roteirista e elenco) do jogador.
+ * Terror/horror/slasher e drama, thriller, comédia, suspense e crime pagam
+ * cachês minúsculos no primeiro filme (menos de US$ 1M até para estrelas).
+ * Em qualquer gênero, cada sequência encarece o elenco: a franquia valoriza
+ * quem já está nela.
+ */
+export function talentCostFactor(genre?: string, chapter = 1) {
+  const g = String(genre || "");
+  const n = Math.max(0, chapter - 1);
+  if (LOW_COST_GENRES.includes(g)) return Math.min(1, 0.026 * Math.pow(1.9, n));
+  if (LEAN_GENRES.includes(g)) return Math.min(1, 0.028 * Math.pow(1.9, n));
+  return Math.min(1.6, 1 + n * 0.12);
+}
 
 /** Crew, sets, VFX — scales with talent spend so opening isn't based on marketing alone. */
 export function belowTheLine(fees: number, genre?: string) {
-  return Math.max(LOW_COST_GENRES.includes(String(genre || "")) ? 3e6 : 8e6, fees * 0.95);
+  return Math.max(minBelowTheLine(genre), fees * 0.95);
+}
+function minBelowTheLine(genre?: string) {
+  const g = String(genre || "");
+  return LOW_COST_GENRES.includes(g) ? 3e6 : LEAN_GENRES.includes(g) ? 5e6 : 8e6;
 }
 
 export function calculateFilmBudgetFromParts(p: {
@@ -327,7 +348,7 @@ export function realisticTheatricalCeiling(production: number, tier: "indie" | "
 
 export function productionBudget(p: Production) {
   const fees = feeTotal(p);
-  return Math.max(LOW_COST_GENRES.includes(String(p.genre || "")) ? 3e6 : 8e6, fees + belowTheLine(fees, p.genre));
+  return Math.max(minBelowTheLine(p.genre), fees + belowTheLine(fees, p.genre));
 }
 
 export function personCost(p: Person) {

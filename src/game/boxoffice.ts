@@ -17,9 +17,9 @@ const HORROR_GENRES = new Set(["terror", "horror", "slasher"]);
 const LEGS: Record<"family" | "pg13" | "r" | "horror", number[]> = {
   //          A+    A     A-    B+    B     B-    C+    C     C-    D+    D     D-    F
   family:  [0.16, 0.22, 0.30, 0.42, 0.66, 0.70, 0.73, 0.76, 0.79, 0.82, 0.84, 0.86, 0.88],
-  pg13:    [0.18, 0.25, 0.33, 0.44, 0.61, 0.65, 0.69, 0.73, 0.76, 0.79, 0.82, 0.85, 0.88],
-  r:       [0.18, 0.25, 0.33, 0.40, 0.45, 0.50, 0.56, 0.63, 0.67, 0.72, 0.77, 0.82, 0.87],
-  horror:  [0.10, 0.20, 0.32, 0.40, 0.46, 0.52, 0.57, 0.64, 0.68, 0.73, 0.78, 0.83, 0.88],
+  pg13:    [0.17, 0.23, 0.30, 0.40, 0.61, 0.65, 0.69, 0.73, 0.76, 0.79, 0.82, 0.85, 0.88],
+  r:       [0.16, 0.22, 0.28, 0.35, 0.43, 0.50, 0.56, 0.63, 0.67, 0.72, 0.77, 0.82, 0.87],
+  horror:  [0.10, 0.16, 0.24, 0.32, 0.42, 0.52, 0.57, 0.64, 0.68, 0.73, 0.78, 0.83, 0.88],
 };
 /** A partir de qual nota a recepção é considerada ruim para cada régua. */
 const POOR_FROM: Record<keyof typeof LEGS, number> = { family: 4, pg13: 4, r: 7, horror: 7 };
@@ -108,6 +108,8 @@ export function adjustSecondWeekend(d: number, opts: { cinemaScore: string; rati
     if (pressure != null) d += Math.min(0.10, pressure);
   } else {
     if (opts.critics >= 90 && gi <= 1) d -= 0.03; else if (opts.critics < 50) d += 0.04;
+    // Crítica e público aprovando juntos: o boca a boca segura o filme em cartaz.
+    if (opts.critics >= 75 && gi <= 3) d -= 0.03;
     if (pressure != null) d += pressure === 0 ? -0.03 : Math.min(0.08, pressure * 0.6);
     // Estreias pequenas com público apaixonado seguram muito melhor.
     if (gi <= 1 && opts.openingUS < 25e6) d -= 0.04;
@@ -180,7 +182,7 @@ export function weeklyDrop(opts: {
   // Filmes rejeitados continuam afundando: o platô deles é bem mais alto.
   // Do 3º fim de semana em diante: a queda converge para um platô que depende
   // de quão bem o filme segurou o 2º FDS (22% para fenômenos, ~56% para fracassos).
-  const plateau = clamp(0.16 + d2 * 0.42, 0.22, 0.56);
+  const plateau = clamp(0.13 + d2 * 0.42, 0.19, 0.56);
   const k = Math.max(0, opts.weekend - 2);
   let drop = plateau + (d2 - plateau) * Math.pow(0.58, k);
   // Fim da janela: salas saem de cartaz, a queda volta a acelerar de leve.
@@ -445,14 +447,18 @@ export function computeOpening(opts: {
   const genreScale = genreDemand[genre] ?? 1;
   // Filmes baratos rendem mais por dólar investido (terror, comédia, indie):
   // até +60% para produções bem pequenas, sumindo em US$ 40M.
-  const smallBudgetEfficiency = 1 + clamp((40e6 - production) / 40e6, 0, 1) * 0.6;
+  // Terror é o gênero mais fácil de se pagar: público fiel ao gênero, que vai
+  // ao cinema pela premissa e não pelas estrelas ou pela marca do estúdio.
+  const isHorror = HORROR_GENRES.has(genre);
+  const isLean = ["drama", "thriller", "comedia", "suspense", "crime"].includes(genre);
+  const smallBudgetEfficiency = 1 + clamp((40e6 - production) / 40e6, 0, 1) * (isHorror ? 3.0 : isLean ? 1.0 : 0.6);
   const fromProduction =
     smallBudgetEfficiency * production * qualityShare * scaleByTier * productionScale * totalBudgetScale * genreScale * mktBoost * trendBoost * seasonBoost * decemberBoost * sequelBoost * luck * breakout * opts.eventMult;
   // Parte do P&A se converte diretamente em awareness e compra de ingressos
   // na estreia; qualidade continua determinando se o público sustenta a procura.
-  const awareness = mkt * (0.075 + q * 0.075) * (0.58 + impact / 150);
+  const awareness = mkt * (0.075 + q * 0.075) * (0.58 + impact / 150) * (isHorror ? 1.8 : isLean ? 1.15 : 1);
   const brand = opts.brandStrength == null ? 1 : clamp(opts.brandStrength, 0, 1);
-  const brandScale = 0.45 + 0.55 * brand;
+  const brandScale = isHorror ? 0.8 + 0.2 * brand : isLean ? 0.6 + 0.4 * brand : 0.45 + 0.55 * brand;
   const rawUS = Math.max(0.45e6, (fromProduction + awareness) * brandScale);
   // Teto por escala. Aberturas de US$150M+ são tratadas como raras;
   // especialmente nos primeiros anos do estúdio. O teto cresce com maturidade

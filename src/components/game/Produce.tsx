@@ -529,10 +529,10 @@ export function ProductionScreen({ st, dispatch, p }: { st: GameState; dispatch:
       {!p.acquiredReady && <ProdStepper p={p} />}
       {!p.acquiredReady && productionCostFactor(st, p) < 1 && (
         <div className="genre-cost-note">
-          <span>🩸</span>
+          <span>{["terror", "horror", "slasher"].includes(String(p.genre)) ? "🩸" : "💰"}</span>
           <span>
-            <b>{`Terror sai barato: cachês e produção a ${Math.round(productionCostFactor(st, p) * 100)}% do preço normal`}</b>
-            <small>{productionChapter(st, p) > 1 ? `Capítulo ${productionChapter(st, p)} da franquia. Cada sequência encarece um pouco, até o preço cheio no 6º filme.` : "Filme original. Se a franquia crescer, as sequências vão encarecendo até o preço cheio no 6º filme."}</small>
+            <b>{`Gênero barato: cachês a ${Math.max(1, Math.round(productionCostFactor(st, p) * 100))}% do preço normal`}</b>
+            <small>{productionChapter(st, p) > 1 ? `Capítulo ${productionChapter(st, p)} da franquia. O elenco fica mais caro a cada sequência.` : "Filme original: diretor, roteiro e elenco saem por menos de US$ 1M. Nas sequências, os cachês sobem."}</small>
           </span>
         </div>
       )}

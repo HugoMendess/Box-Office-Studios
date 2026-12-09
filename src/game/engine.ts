@@ -48,6 +48,8 @@ import {
   realisticTheatricalCeiling,
   weeksBetween, marketEra, saturationScale, maxIntlRatioFor,
   genreCostFactor,
+  talentCostFactor,
+  LOW_COST_GENRES,
 } from "./helpers";
 import { PLATFORMS, VOD_PLATFORMS, mixedScores, processMarket, seedMarket } from "./market";
 import { ageUpPeople, initPeople } from "./people";
@@ -2279,14 +2281,19 @@ function acquiredProductionValue(p: Production) {
 }
 
 export function effectiveProduction(st: GameState, p: Production) {
-  const f = Math.max(0.01, productionCostFactor(st, p));
-  return Number(p.producao || productionBudget(p) || 0) / Math.sqrt(f);
+  // Cachê baixo não significa filme pequeno: o mesmo talento custa menos, mas
+  // o "valor de produção" equivalente é limitado (até 2,5x no terror, 2x nos
+  // gêneros de elenco barato) para não virar blockbuster de graça.
+  const f = productionCostFactor(st, p);
+  const cap = LOW_COST_GENRES.includes(String(p.genre || "")) ? 2.5 : 2;
+  const lift = f >= 1 ? 1 / Math.sqrt(f) : Math.min(cap, 1 / Math.sqrt(f));
+  return Number(p.producao || productionBudget(p) || 0) * lift;
 }
 
 /** Fator de custo (cachês e produção) da produção — terror sai mais barato. */
 export function productionCostFactor(st: GameState, p?: Production | null) {
   if (!p) return 1;
-  return genreCostFactor(p.genre || p.tipoFilme, productionChapter(st, p));
+  return talentCostFactor(p.genre || p.tipoFilme, productionChapter(st, p));
 }
 
 function managedProduction(st: GameState) {
@@ -2350,7 +2357,7 @@ export function sequelTeam(st: GameState, sourceId: string) {
   const chapter = inFranchise.size + 1;
   const demand = sequelDemandMultiplier(source, true);
   // Cachês estimados com o custo do gênero no capítulo da sequência.
-  const costFactor = genreCostFactor(source.genre || source.genreId || source.tipoFilme, chapter);
+  const costFactor = talentCostFactor(source.genre || source.genreId || source.tipoFilme, chapter);
   members.forEach((m) => { m.fee = Math.round(m.fee * costFactor); });
   return { source, members, franchise, chapter, demand, costFactor };
 }
@@ -2468,7 +2475,7 @@ function assembleTeam(st: GameState, franchise: string, films: any[], inProgress
   // Gênero: o mais frequente da franquia (empate: o do filme mais recente).
   const last = films[films.length - 1];
   const genre = dominantGenre(films);
-  const costFactor = genreCostFactor(genre, chapter);
+  const costFactor = talentCostFactor(genre, chapter);
   members.forEach((m) => { m.fee = Math.round(m.fee * costFactor); });
   const best = Math.max(...films.map((f) => Number(f.theatricalGlobal || f.theatrical || 0)));
   return { franchise, films, members, chapter, genre, last, best, costFactor, inProgress };
