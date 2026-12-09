@@ -1,7 +1,8 @@
 import { ReunionModal } from "./FranchisesScreen";
 import { reunionTeam } from "@/game/engine";
 import { auctionCost, auctionMinIncrement, auctionTotal, PLAYER_BIDDER } from "@/game/auctions";
-import { useEffect, useRef, useState, type Dispatch } from "react";
+import { memo, useEffect, useRef, useState, type Dispatch } from "react";
+import { PosterArt } from "./PosterArt";
 import {
   AUTHOR,
   BUDGET_TIERS,
@@ -44,6 +45,38 @@ import { AchievementsBox, Avatar, HistoryTable, MenuPage, Opt, PageHead, Pager, 
 import { PersonDossier, PersonHeader } from "./PersonDossier";
 import { CAST_ROLE_TXT, TalentCard } from "./Casting";
 import { genreFit, predictFilm, scoreCandidates, sortCandidates } from "@/game/casting";
+
+/** Pôsteres do jogo deslizando ao fundo do menu, como o saguão de um cinema. */
+const WALL_FILMS: [string, string][] = [
+  ["Égide: Sob Céu de Ferro", "super"], ["Leviatã", "monstro"], ["Meridiano: Êxodo Solar", "ficcao"], ["O Reino Vazio", "fantasia"],
+  ["Lua Vermelha", "terror"], ["Destino em Lisboa", "romance"], ["Protocolo Noturno", "acao"], ["Turma do Sótão", "animacao"],
+  ["Ilha Primordial", "aventura"], ["Porto Negro", "thriller"], ["Férias Explosivas", "comedia"], ["A Equação de Helena", "biografico"],
+];
+const MenuWall = memo(function MenuWall({ rows }: { rows: number }) {
+  // Desenha depois que o menu já respondeu (não pesa na abertura do jogo).
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    if (w.requestIdleCallback) { const id = w.requestIdleCallback(() => setReady(true), { timeout: 900 }); return () => (window as any).cancelIdleCallback?.(id); }
+    const t = window.setTimeout(() => setReady(true), 300);
+    return () => window.clearTimeout(t);
+  }, []);
+  if (!ready) return null;
+  return (
+    <div className="mm-wall" aria-hidden>
+      {Array.from({ length: rows }, (_, r) => {
+        const list = WALL_FILMS.slice(r * 4).concat(WALL_FILMS.slice(0, r * 4)).slice(0, 6);
+        return (
+          <div key={r} className={"mm-wall-row" + (r % 2 ? " rev" : "")}>
+            {[...list, ...list].map(([title, genreId], i) => (
+              <div key={i} className="mm-wall-p"><PosterArt info={{ title, genreId, studio: "Box Office Studios", year: 2027 }} detail="title" /></div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+});
 
 export function MainMenu({
   hasSave,
@@ -121,6 +154,7 @@ export function MainMenu({
     const small = items.filter((i) => i.id === "settings" || i.id === "about" || i.id === "exit");
     return (
       <div className="mm mm-mobile mm-v3">
+        <MenuWall rows={2} />
         <div className="menu-beams" aria-hidden><i /><i /></div>
         <header className="mm-m-top">
           {logo}
@@ -149,14 +183,15 @@ export function MainMenu({
               </button>
             ))}
           </div>
+          <footer className="menu-credits">Simulador de estúdio · v2 “Premiere”</footer>
         </div>
-        <footer className="menu-credits">Simulador de estúdio · v2 “Premiere”</footer>
       </div>
     );
   }
 
   return (
     <div className="mm mm-desktop">
+      <MenuWall rows={3} />
       <div className="menu-beams" aria-hidden><i /><i /></div>
       <section className="mm-d-hero">
         {logo}
@@ -182,8 +217,8 @@ export function MainMenu({
           </button>
         ))}
         <div className="mm-d-hint"><kbd>↑</kbd><kbd>↓</kbd> navegar · <kbd>Enter</kbd> selecionar</div>
+        <footer className="menu-credits mm-d-credits">Simulador de estúdio · v2 “Premiere”</footer>
       </nav>
-      <footer className="menu-credits mm-d-credits">Simulador de estúdio · v2 “Premiere”</footer>
     </div>
   );
 }

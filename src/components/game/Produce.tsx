@@ -2,6 +2,7 @@ import { ReunionModal, myFranchises } from "./FranchisesScreen";
 import { useEffect, useRef, useState, type Dispatch } from "react";
 import { CROWD_NAME, FILM_TYPES, G, MARKETING_OPTIONS, RATINGS, STORY_STYLES, TIERS } from "@/game/constants";
 import { PLATFORMS } from "@/game/market";
+import { pickGenreTitle } from "@/game/titles";
 import {
   feeTotal,
   filmTitle,
@@ -394,7 +395,11 @@ export function ProductionScreen({ st, dispatch, p }: { st: GameState; dispatch:
     body = (
       <>
         <label>Nome do filme</label>
-        <input type="text" value={p.title} onChange={(e) => dispatch({ type: "SET_PROD_TEXT", field: "title", value: e.target.value })} placeholder="Ex.: O Último Horizonte" />
+        <div className="nf-title-row">
+          <input type="text" value={p.title} onChange={(e) => dispatch({ type: "SET_PROD_TEXT", field: "title", value: e.target.value })} placeholder="Ex.: O Último Horizonte" />
+          <button type="button" className="ghost nf-dice" title="Sugerir um título" onClick={() => dispatch({ type: "SET_PROD_TEXT", field: "title", value: pickGenreTitle(p.genre || "drama", Math.random, (t) => t === p.title) })}>🎲 Sugerir</button>
+        </div>
+        <small className="nf-tip">Dica: use “:” ou “-” para ter subtítulo no pôster (ex.: “Égide: O Juramento”).</small>
         <div className="grid">
           <div>
             <label>Duração (minutos)</label>
@@ -570,6 +575,11 @@ function releaseOrder(st: GameState, p: Production) {
   return 2000 + eta.weeks;
 }
 
+const NEXT_LABEL: Record<string, string> = {
+  setup: "📝 Concluir conceito", writer: "✍️ Escolher roteirista", director: "🎬 Escolher direção", cast: "🌟 Montar elenco",
+  writing: "Acompanhar", filming: "Acompanhar",
+};
+
 export function ProductionsListScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
   const items: Production[] = [...st.productions, ...st.scheduledReleases]
     .sort((a, b) => releaseOrder(st, a) - releaseOrder(st, b));
@@ -589,7 +599,7 @@ export function ProductionsListScreen({ st, dispatch }: { st: GameState; dispatc
           const eta = releaseEta(st, p);
           const etaTone = scheduled ? (eta.weeks <= 2 ? "soon" : "sched") : ready ? "ready" : "prod";
           return (
-            <div key={p.id} className="prodcard clickable" onClick={() => dispatch({ type: "VIEW_FILM", id: p.id })}>
+            <div key={p.id} className={"prodcard clickable" + (NEEDS_ACTION.includes(p.stage) ? " act" : "")} onClick={() => dispatch({ type: "VIEW_FILM", id: p.id })}>
               <div className={`prod-eta ${etaTone}`}>
                 <b>{scheduled ? (eta.weeks <= 0 ? "Esta semana" : eta.weeks === 1 ? "1 semana" : `${eta.weeks} semanas`) : ready ? "Sem data" : `~${eta.weeks} semanas`}</b>
                 <span>{scheduled ? "para a estreia" : ready ? "escolha a estreia" : "até ficar pronto"}</span>
@@ -604,7 +614,7 @@ export function ProductionsListScreen({ st, dispatch }: { st: GameState; dispatc
                     else dispatch({ type: "MANAGE_PRODUCTION", id: p.id });
                   }}
                 >
-                  {scheduled ? "Ver ficha" : ready ? "🚀 Lançar" : "Gerenciar"}
+                  {scheduled ? "Ver ficha" : ready ? "🚀 Definir estreia" : NEXT_LABEL[p.stage] || "Acompanhar"}
                 </button>
               </div>
               <div style={{ color: "var(--sub)", fontSize: ".74rem", marginTop: 2 }}>
@@ -632,68 +642,142 @@ export function ProductionsListScreen({ st, dispatch }: { st: GameState; dispatc
   );
 }
 
+/** Tipo de filme (categoria ampla) a partir do gênero escolhido. */
+const TYPE_OF_GENRE: Record<string, string> = {
+  acao: "acao", super: "acao", aventura: "acao", ficcao: "acao", monstro: "acao", western: "acao", crime: "acao", thriller: "acao", fantasia: "acao",
+  comedia: "comedia", holiday: "comedia", romance: "romance", musical: "romance", animacao: "animacao",
+  terror: "terror", horror: "terror", slasher: "terror", suspense: "terror", documentario: "documentario",
+};
+const typeOfGenre = (g: string) => TYPE_OF_GENRE[g] || "drama";
+
+const STYLE_HINT: Record<string, string> = {
+  "rags-to-riches": "Da pobreza à glória",
+  "riches-to-rags": "A queda de quem tinha tudo",
+  "man-in-a-hole": "Cai no buraco e dá a volta por cima",
+  icarus: "Sobe alto demais e despenca",
+  cinderela: "Sonho, tropeço e final feliz",
+  oedipus: "Tragédia sem saída",
+};
+
+/** Melhor aposta agora: gênero em alta (de preferência na temporada) + estilo mais em alta. */
+function ideaOfTheMoment(st: GameState) {
+  const ranked = G.slice().sort((a, b) => {
+    const sa = (st.genreTrends[a.id] || 0) + (isInSeason(a.id, st.week, st.ano) ? 12 : 0);
+    const sb = (st.genreTrends[b.id] || 0) + (isInSeason(b.id, st.week, st.ano) ? 12 : 0);
+    return sb - sa;
+  });
+  const genre = ranked[0];
+  const style = STORY_STYLES.slice().sort((a, b) => b.tendencia - a.tendencia)[0];
+  return { genre, style, season: isInSeason(genre.id, st.week, st.ano), trend: st.genreTrends[genre.id] || 0 };
+}
+
 export function NoProductionScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
   const np = st.newProd;
+  const idea = ideaOfTheMoment(st);
+  const pickGenre = (id: string) => {
+    dispatch({ type: "SET_NEWPROD_GENRE", genre: id });
+    dispatch({ type: "SET_NEWPROD_FIELD", field: "tipoFilme", value: typeOfGenre(id) });
+  };
+  const useIdea = () => {
+    pickGenre(idea.genre.id);
+    dispatch({ type: "SET_NEWPROD_FIELD", field: "roteiroEstilo", value: idea.style.id });
+    dispatch({ type: "START_PROD" });
+  };
+  const g = np.genre ? genreById(np.genre) : null;
+  const style = STORY_STYLES.find((x) => x.id === np.roteiroEstilo);
+  const ready = !!np.genre && !!np.roteiroEstilo;
+  const step = !np.genre ? 2 : !np.roteiroEstilo ? 3 : 4;
   return (
-    <div className="card">
-      <h3>🎬 Criar Novo Filme</h3>
-      <button type="button" className="prod-shortcut" onClick={() => dispatch({ type: "SET_VIEW", view: "scripts" })}>
-        <span>📜</span>
-        <span><b>Atalho: comprar um roteiro pronto</b><small>{(st.scriptMarket || []).length} roteiros à venda · pule as 4 semanas de escrita</small></span>
-        <span>→</span>
+    <div className="card nf">
+      <div className="nf-head">
+        <div>
+          <span className="gs-kicker">Novo filme</span>
+          <h3>Do conceito à estreia</h3>
+        </div>
+        <ol className="nf-steps">
+          {["Formato", "Gênero", "Roteiro"].map((l, i) => (
+            <li key={l} className={i + 1 < step ? "done" : i + 1 === step ? "now" : ""}><span>{i + 1 < step ? "✓" : i + 1}</span>{l}</li>
+          ))}
+        </ol>
+      </div>
+
+      <button type="button" className="nf-idea" onClick={useIdea}>
+        <span className="nf-idea-ico">{idea.genre.icone}</span>
+        <span className="nf-idea-copy">
+          <small>⚡ Ideia do momento · 1 toque</small>
+          <b>{idea.genre.nome} · {idea.style.nome}</b>
+          <em>{idea.season ? "Na temporada do gênero" : `Tendência ${idea.trend.toFixed(0)}%`} · roteiro com {idea.style.tendencia}% de apelo</em>
+        </span>
+        <span className="nf-idea-go">Começar →</span>
       </button>
-      <button type="button" className="prod-shortcut" onClick={() => { dispatch({ type: "SET_STUDIO_TAB", tab: "leiloes" }); dispatch({ type: "SET_VIEW", view: "studios" }); }}>
-        <span>🎟️</span>
-        <span><b>Comprar um filme pronto em leilão</b><small>{(st.auctions || []).length} filme(s) de baixo orçamento à venda · só distribuir, sem filmar</small></span>
-        <span>→</span>
-      </button>
-      <div className="modebtns">
-        <button className={np.modo === "cinema" ? "on" : ""} onClick={() => dispatch({ type: "SET_NEWPROD_MODE", modo: "cinema" })}>
-          🎬 Cinema
-        </button>
-        <button className={np.modo === "streaming" ? "on" : ""} onClick={() => dispatch({ type: "SET_NEWPROD_MODE", modo: "streaming" })}>
-          📺 Direto Streaming
+
+      <div className="nf-sec">
+        <div className="nf-sec-h"><span className="nf-n">1</span><b>Onde estreia?</b></div>
+        <div className="nf-mode">
+          <button className={np.modo === "cinema" ? "on" : ""} onClick={() => dispatch({ type: "SET_NEWPROD_MODE", modo: "cinema" })}>
+            <span>🎬</span><b>Cinema</b><small>Bilheteria, recordes e janela de streaming depois</small>
+          </button>
+          <button className={np.modo === "streaming" ? "on" : ""} onClick={() => dispatch({ type: "SET_NEWPROD_MODE", modo: "streaming" })}>
+            <span>📺</span><b>Direto no streaming</b><small>Royalties semanais por visualização, sem risco de fracasso</small>
+          </button>
+        </div>
+      </div>
+
+      <div className="nf-sec">
+        <div className="nf-sec-h"><span className="nf-n">2</span><b>Gênero</b><small>do mais em alta ao menos</small></div>
+        <div className="genre-grid nf-genres">
+          {G.slice().sort((a, b) => (st.genreTrends[b.id] || 0) - (st.genreTrends[a.id] || 0)).map((x) => {
+            const trend = st.genreTrends[x.id] || 0;
+            const inSeason = isInSeason(x.id, st.week, st.ano);
+            return (
+              <button type="button" key={x.id} className={"genre-card" + (np.genre === x.id ? " sel" : "")} onClick={() => pickGenre(x.id)}>
+                <span className="genre-card-icon">{x.icone}</span>
+                <span className="genre-card-name">{x.nome}</span>
+                <span className="gs-progress"><i style={{ width: trend + "%" }} /></span>
+                <span className="genre-card-foot"><b>{trend.toFixed(0)}%</b>{inSeason ? <em>temporada</em> : trend >= 95 ? <em>em alta</em> : null}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className={"nf-sec" + (np.genre ? "" : " dim")}>
+        <div className="nf-sec-h"><span className="nf-n">3</span><b>Arco do roteiro</b><small>quanto mais em alta, mais o público gosta</small></div>
+        <div className="nf-styles">
+          {STORY_STYLES.slice().sort((a, b) => b.tendencia - a.tendencia).map((x) => (
+            <button type="button" key={x.id} className={"nf-style" + (np.roteiroEstilo === x.id ? " sel" : "")} onClick={() => dispatch({ type: "SET_NEWPROD_FIELD", field: "roteiroEstilo", value: x.id })}>
+              <b>{x.nome}</b>
+              <small>{STYLE_HINT[x.id] || ""}</small>
+              <span className="gs-progress"><i style={{ width: x.tendencia + "%" }} /></span>
+              <em>{x.tendencia}%</em>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="nf-bar">
+        <div className="nf-bar-sum">
+          <span>{np.modo === "streaming" ? "📺" : "🎬"}</span>
+          <span>{g ? `${g.icone} ${g.nome}` : "Escolha o gênero"}</span>
+          {style && <span>✍️ {style.nome}</span>}
+        </div>
+        <button className="launch" disabled={!ready} onClick={() => { if (!np.tipoFilme && np.genre) dispatch({ type: "SET_NEWPROD_FIELD", field: "tipoFilme", value: typeOfGenre(np.genre) }); dispatch({ type: "START_PROD" }); }}>
+          {ready ? "Iniciar pré-produção →" : step === 2 ? "Escolha um gênero" : "Escolha o arco do roteiro"}
         </button>
       </div>
-      <h3>🎞️ Tipo de Filme</h3>
-      <div className="opts">
-        {FILM_TYPES.map((t) => (
-          <Opt key={t.id} sel={np.tipoFilme === t.id} onClick={() => dispatch({ type: "SET_NEWPROD_FIELD", field: "tipoFilme", value: t.id })}>
-            {t.nome}
-          </Opt>
-        ))}
+
+      <div className="nf-alt">
+        <button type="button" className="prod-shortcut" onClick={() => dispatch({ type: "SET_VIEW", view: "scripts" })}>
+          <span>📜</span>
+          <span><b>Comprar um roteiro pronto</b><small>{(st.scriptMarket || []).length} à venda · pula as 4 semanas de escrita</small></span>
+          <span>→</span>
+        </button>
+        <button type="button" className="prod-shortcut" onClick={() => { dispatch({ type: "SET_STUDIO_TAB", tab: "leiloes" }); dispatch({ type: "SET_VIEW", view: "studios" }); }}>
+          <span>🎟️</span>
+          <span><b>Filme pronto em leilão</b><small>{(st.auctions || []).length} à venda · só distribuir</small></span>
+          <span>→</span>
+        </button>
       </div>
-      {np.tipoFilme && (
-        <>
-          <h3 style={{ marginTop: 14 }}>🎭 Gênero</h3>
-          <p style={{ color: "var(--sub)", fontSize: ".76rem" }}>Ordenados da maior para a menor tendência.</p>
-          <div className="genre-grid">
-            {G.slice().sort((a,b) => (st.genreTrends[b.id] || 0) - (st.genreTrends[a.id] || 0)).map((g) => {
-              const trend = st.genreTrends[g.id] || 0;
-              const inSeason = isInSeason(g.id, st.week, st.ano);
-              return (
-                <button type="button" key={g.id} className={"genre-card" + (np.genre === g.id ? " sel" : "")} onClick={() => dispatch({ type: "SET_NEWPROD_GENRE", genre: g.id })}>
-                  <span className="genre-card-icon">{g.icone}</span>
-                  <span className="genre-card-name">{g.nome}</span>
-                  <span className="gs-progress"><i style={{ width: trend + "%" }} /></span>
-                  <span className="genre-card-foot"><b>{trend.toFixed(0)}%</b>{inSeason ? <em>em temporada</em> : trend >= 95 ? <em>em alta</em> : null}</span>
-                </button>
-              );
-            })}
-          </div>
-          <h3 style={{ marginTop: 14 }}>✍️ Estilo do roteiro</h3>
-          <div className="opts">
-            {STORY_STYLES.slice().sort((a,b) => b.tendencia-a.tendencia).map((style) => (
-              <Opt key={style.id} sel={np.roteiroEstilo === style.id} onClick={() => dispatch({ type: "SET_NEWPROD_FIELD", field: "roteiroEstilo", value: style.id })}>
-                {style.nome}<small>{style.tendencia}% de tendência</small>
-              </Opt>
-            ))}
-          </div>
-        </>
-      )}
-      <button className="launch" disabled={!np.tipoFilme || !np.genre || !np.roteiroEstilo} onClick={() => dispatch({ type: "START_PROD" })}>
-        Iniciar Pré-produção
-      </button>
     </div>
   );
 }
@@ -731,22 +815,35 @@ export function ActiveReleasesBox({ st, dispatch }: { st: GameState; dispatch: D
   );
 }
 
+const NEEDS_ACTION = ["setup", "writer", "director", "cast", "ready"];
+
 export function MovieScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
   const managed = st.productions.find((x) => x.id === st.managingProduction);
+  const inProd = st.productions.length + st.scheduledReleases.length;
+  const pending = st.productions.filter((p) => NEEDS_ACTION.includes(p.stage)).length;
+  const [tab, setTab] = useState<"new" | "prod" | "rel">(pending > 0 ? "prod" : "new");
   if (managed) {
     return (
       <ProductionScreen st={st} dispatch={dispatch} p={managed} />
     );
   }
+  const cur = tab === "prod" && !inProd ? "new" : tab === "rel" && !st.activeReleases.length ? "new" : tab;
   return (
     <div className="screen">
-      <PageHead kicker="Estúdio" icon="🎬" title="Produzir" desc="Desenvolva novos filmes, acompanhe a linha de produção e lance seus projetos prontos.">
+      <PageHead kicker="Estúdio" icon="🎬" title="Produzir" desc="Crie filmes, acompanhe a linha de produção e lance seus projetos prontos.">
         <div className="head-stat"><span>Em produção</span><b>{st.productions.length}</b></div>
         <div className="head-stat"><span>Agendados</span><b>{st.scheduledReleases.length}</b></div>
       </PageHead>
-      <ProductionsListScreen st={st} dispatch={dispatch} />
-      <NoProductionScreen st={st} dispatch={dispatch} />
-      <ActiveReleasesBox st={st} dispatch={dispatch} />
+      <div className="nf-tabs" role="tablist">
+        <button className={cur === "new" ? "on" : ""} onClick={() => setTab("new")}>✨ Novo filme</button>
+        <button className={cur === "prod" ? "on" : ""} disabled={!inProd} onClick={() => setTab("prod")}>
+          🎬 Em produção <i>{inProd}</i>{pending > 0 && <em title="Precisam da sua decisão">{pending}</em>}
+        </button>
+        <button className={cur === "rel" ? "on" : ""} disabled={!st.activeReleases.length} onClick={() => setTab("rel")}>🎞️ Lançados <i>{st.activeReleases.length}</i></button>
+      </div>
+      {cur === "new" && <NoProductionScreen st={st} dispatch={dispatch} />}
+      {cur === "prod" && <ProductionsListScreen st={st} dispatch={dispatch} />}
+      {cur === "rel" && <ActiveReleasesBox st={st} dispatch={dispatch} />}
     </div>
   );
 }

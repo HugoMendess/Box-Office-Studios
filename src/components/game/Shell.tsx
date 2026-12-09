@@ -320,40 +320,55 @@ export function Ticker({ st }: { st: GameState }) {
 /* Relatório do fim de semana                                          */
 /* ------------------------------------------------------------------ */
 
+function weekendLine(m: NonNullable<NonNullable<GameState["lastWeekend"]>["mine"]>[number]): { tone: "gold" | "up" | "down" | "out"; text: string } {
+  const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
+  if (m.rank == null) return { tone: "out", text: `Saiu dos cinemas com ${fmt(m.totalGlobal)} no mundo` };
+  if (m.rank === 1) {
+    if (m.weeksAtTop >= 2) return { tone: "gold", text: `${plural(m.weeksAtTop, "fim de semana", "fins de semana")} no topo da bilheteria nos EUA` };
+    return { tone: "gold", text: m.isNew ? "Estreou em 1º lugar nos EUA!" : "Assumiu o 1º lugar nas bilheterias dos EUA!" };
+  }
+  if (m.rank <= 10) {
+    if (m.isNew) return { tone: "up", text: `Estreou em ${m.rank}º lugar nos EUA` };
+    const streak = m.weeksInTop10 >= 3 ? ` · ${m.weeksInTop10} semanas no top 10` : "";
+    if (m.prevRank != null && m.prevRank !== m.rank) return { tone: m.rank < m.prevRank ? "up" : "down", text: `${m.rank < m.prevRank ? "Subiu" : "Caiu"} de ${m.prevRank}º para ${m.rank}º${streak}` };
+    return { tone: "up", text: `Segue em ${m.rank}º lugar${streak}` };
+  }
+  if (m.prevRank != null && m.prevRank <= 10) return { tone: "down", text: m.weeksInTop10 > 0 ? `Caiu do top 10 após ${plural(m.weeksInTop10, "semana", "semanas")}` : "Caiu do top 10" };
+  return { tone: "out", text: m.isNew ? `Estreou fora do top 10 (${m.rank}º)` : `Fora do top 10 (${m.rank}º lugar)` };
+}
+
 export function WeekendModal({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
   const wk = st.lastWeekend;
   const reports = st.boxOfficeModal || [];
   if (!reports.length) return null;
   const total = reports.reduce((a, r) => a + r.global, 0);
+  const mine = wk?.mine || [];
   const close = () => dispatch({ type: "CLEAR_BOXMODAL" });
   return (
     <div className="modalwrap" id="bomModal" onClick={(e) => { if ((e.target as HTMLElement).id === "bomModal") close(); }}>
-      <div className="modalcard gs-weekend">
+      <div className="modalcard gs-weekend wk-lite">
         <button className="modal-x" onClick={close} aria-label="Fechar">✕</button>
-        <div className="gs-weekend-head">
-          <span className="gs-kicker">Relatório do fim de semana</span>
-          <h3>{wk ? gameDateLabel(wk.year, wk.week) : "Bilheteria"}</h3>
-          <div className="gs-weekend-sum">
-            <div><span>Seus filmes · período</span><b className="gs-num">{fmt(total)}</b></div>
-            {wk && <div><span>Variação do caixa</span><b className={"gs-num " + (wk.cashDelta >= 0 ? "pos" : "neg")}>{(wk.cashDelta >= 0 ? "+" : "") + fmt(wk.cashDelta)}</b></div>}
-            {reports.length > 1 && <div><span>Semanas avançadas</span><b className="gs-num">{reports.length}</b></div>}
-            {st.stock && (() => { const h = st.stock.history; const base = h[Math.max(0, h.length - 1 - reports.length)] || st.stock.price; const c = st.stock.price / base - 1; return <div><span>Ação {st.stock.ticker}</span><b className={"gs-num " + (c >= 0 ? "pos" : "neg")}>US$ {st.stock.price.toFixed(2)} <small>{c >= 0 ? "+" : "−"}{Math.abs(c * 100).toFixed(1)}%</small></b></div>; })()}
-          </div>
+        <div className="wk-head">
+          <span className="gs-kicker">Fim de semana · {wk ? gameDateLabel(wk.year, wk.week) : "Bilheteria"}</span>
+          <b className="gs-num">{fmt(total)}</b>
+          <small>{reports.length > 1 ? `faturados em ${reports.length} semanas` : "faturados pelos seus filmes"}</small>
         </div>
-        {wk && wk.rows.length > 0 && (
-          <div className="gs-chart">
-            <div className="gs-chart-row head"><span>#</span><span>Filme</span><span>Fim de semana (EUA)</span><span>Variação</span><span>Total global</span></div>
-            {wk.rows.map((r, i) => (
-              <button key={r.id} className={"gs-chart-row" + (r.isPlayer ? " mine" : "")} onClick={() => { close(); dispatch({ type: "VIEW_FILM", id: r.id }); }}>
-                <span className="gs-rank-num">{i + 1}</span>
-                <span className="gs-chart-title"><b>{r.titulo}</b><small>{r.studioNome} · {r.weekend}º FDS</small></span>
-                <span className="gs-num">{fmt(r.us)}</span>
-                <span className={"gs-chg " + (r.isNew ? "new" : (r.change ?? 0) >= 0 ? "up" : "down")}>{r.isNew ? "ESTREIA" : r.change == null ? "—" : `${r.change >= 0 ? "+" : "−"}${Math.abs(r.change * 100).toFixed(0)}%`}</span>
-                <span className="gs-num">{fmt(r.totalGlobal)}</span>
+        <div className="wk-list">
+          {mine.length === 0 && <p className="wk-empty">Nenhum filme seu em cartaz nos cinemas agora.</p>}
+          {mine.map((m) => {
+            const l = weekendLine(m);
+            return (
+              <button key={m.id} className={"wk-film " + l.tone} onClick={() => { close(); dispatch({ type: "VIEW_FILM", id: m.id }); }}>
+                <span className="wk-rank">{m.rank != null && m.rank <= 10 ? <>#{m.rank}</> : m.rank == null ? "🎬" : "—"}</span>
+                <span className="wk-info">
+                  <b>{m.titulo}</b>
+                  <small>{l.tone === "gold" ? "🏆 " : l.tone === "down" ? "📉 " : l.tone === "up" ? "📈 " : ""}{l.text}</small>
+                </span>
+                {m.rank != null && <span className="wk-money"><b className="gs-num">{fmt(m.us)}</b><small>EUA · {fmt(m.global)} mundo</small></span>}
               </button>
-            ))}
-          </div>
-        )}
+            );
+          })}
+        </div>
         <button className="launch" onClick={close}>Continuar</button>
       </div>
     </div>

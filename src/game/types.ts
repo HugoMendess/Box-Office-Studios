@@ -296,10 +296,27 @@ export interface WeekendChartRow {
   isNew: boolean;
 }
 
+/** Resumo enxuto de um filme do jogador no fim de semana. */
+export interface MyWeekendRow {
+  id: string;
+  titulo: string;
+  us: number;
+  global: number;
+  totalGlobal: number;
+  /** Posição no ranking dos EUA (null = saiu dos cinemas). */
+  rank: number | null;
+  prevRank: number | null;
+  weekend: number;
+  weeksAtTop: number;
+  weeksInTop10: number;
+  isNew: boolean;
+}
+
 export interface WeekendChart {
   year: number;
   week: number;
   rows: WeekendChartRow[];
+  mine?: MyWeekendRow[];
   totalUS: number;
   totalGlobal?: number;
   playerGross: number;
@@ -322,6 +339,13 @@ export interface PresaleEntry {
 export interface ActiveRelease {
   id: string;
   titulo: string;
+  /** Posição atual no ranking semanal dos EUA. */
+  chartRank?: number | null;
+  prevChartRank?: number | null;
+  weeksAtTop?: number;
+  weeksInTop10?: number;
+  /** Já foi exibido como "saiu dos cinemas" no resumo semanal. */
+  chartGone?: boolean;
   title: string;
   genreId: string;
   genreNome: string;

@@ -33,6 +33,8 @@ import { MARKETING_OPTIONS } from "./constants";
 import type { CastRole, GameAction, GameState, RoleKey } from "./types";
 import { loadUISettings } from "./ui";
 
+import { pickGenreTitle } from "./titles";
+
 const UNTITLED: Record<string, string> = { "pt-BR": "Sem título", en: "Untitled", es: "Sin título" };
 
 /** Fecha o contrato da pessoa aberta no seletor. Retorna true se contratou (ou avançou para o papel). */
@@ -463,7 +465,10 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       break;
     case "START_PROD": {
       const id = "p" + Math.random().toString(36).slice(2, 9);
-      const title = st.newProd.title || UNTITLED[loadUISettings().language] || "Sem título";
+      const lang = loadUISettings().language;
+      const title = st.newProd.title || (lang === "pt-BR" || !lang
+        ? pickGenreTitle(st.newProd.genre || "drama", Math.random, (t) => [...st.productions, ...st.scheduledReleases, ...st.history].some((x) => (x.titulo || x.title) === t))
+        : UNTITLED[lang]) || "Sem título";
       st.productions.push({
         id,
         title,

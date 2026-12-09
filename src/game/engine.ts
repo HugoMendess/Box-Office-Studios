@@ -2719,6 +2719,25 @@ function processActiveRereleases(st: GameState) {
   });
 }
 
+/** Atualiza posição e sequências (nº 1 / top 10) dos filmes do jogador a cada semana. */
+function trackPlayerRanks(st: GameState) {
+  const all = [
+    ...st.activeReleases.filter((r) => r.stage === "cinema" && r.weeklyUS.length).map((r) => ({ id: r.id, us: Number(r.weeklyUS[r.weeklyUS.length - 1] || 0) })),
+    ...st.marketFilms.filter((f) => f.stage === "cinema" && f.weeklyUS.length).map((f) => ({ id: f.id, us: Number(f.weeklyUS[f.weeklyUS.length - 1] || 0) })),
+  ].sort((a, b) => b.us - a.us);
+  const pos = new Map(all.map((r, i) => [r.id, i + 1]));
+  st.activeReleases.forEach((r) => {
+    const cur = r.stage === "cinema" ? pos.get(r.id) ?? null : null;
+    if (cur == null && r.chartRank == null && r.prevChartRank == null) return;
+    r.prevChartRank = r.chartRank ?? null;
+    r.chartRank = cur;
+    if (cur != null) {
+      r.weeksAtTop = cur === 1 ? (r.weeksAtTop || 0) + 1 : r.weeksAtTop || 0;
+      r.weeksInTop10 = cur <= 10 ? (r.weeksInTop10 || 0) + 1 : r.weeksInTop10 || 0;
+    }
+  });
+}
+
 function buildWeekendChart(st: GameState, cashBefore: number): NonNullable<GameState["lastWeekend"]> {
   const rows: NonNullable<GameState["lastWeekend"]>["rows"] = [];
   const push = (f: { id: string; titulo: string; studioNome?: string; weeklyUS: number[]; weeklyGlobal: number[]; theatricalGlobal?: number; theatrical?: number }, isPlayer: boolean) => {
@@ -2737,8 +2756,27 @@ function buildWeekendChart(st: GameState, cashBefore: number): NonNullable<GameS
   st.marketFilms.filter((f) => f.stage === "cinema").forEach((f) => push(f, false));
   rows.sort((a, b) => b.us - a.us);
   const top = rows.slice(0, 10);
+  const mine: NonNullable<NonNullable<GameState["lastWeekend"]>["mine"]> = [];
+  st.activeReleases.forEach((r) => {
+    const inCinema = r.stage === "cinema" && r.weeklyUS.length > 0;
+    const justLeft = !inCinema && r.prevChartRank != null && !r.chartGone;
+    if (!inCinema && !justLeft) return;
+    if (justLeft) r.chartGone = true;
+    const n = r.weeklyUS.length;
+    mine.push({
+      id: r.id, titulo: r.titulo,
+      us: inCinema ? Number(r.weeklyUS[n - 1] || 0) : 0,
+      global: inCinema ? Number(r.weeklyGlobal[n - 1] || 0) : 0,
+      totalGlobal: Number(r.theatricalGlobal || r.theatrical || 0),
+      rank: inCinema ? r.chartRank ?? null : null,
+      prevRank: r.prevChartRank ?? null,
+      weekend: n, weeksAtTop: r.weeksAtTop || 0, weeksInTop10: r.weeksInTop10 || 0,
+      isNew: n === 1,
+    });
+  });
+  mine.sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
   return {
-    year: st.ano, week: st.week, rows: top,
+    year: st.ano, week: st.week, rows: top, mine,
     totalUS: rows.reduce((a, r) => a + r.us, 0),
     totalGlobal: rows.reduce((a, r) => a + r.global, 0),
     playerGross: rows.filter((r) => r.isPlayer).reduce((a, r) => a + r.global, 0),
@@ -2783,6 +2821,7 @@ export function advanceWeek(st: GameState, n = 1) {
     refreshScriptMarket(st);
     processConstruction(st);
     st.cashHistory = [...(st.cashHistory || []), st.money].slice(-52);
+    trackPlayerRanks(st);
   }
   st.lastWeekend = buildWeekendChart(st, cashBefore);
   trackWeekend(st);

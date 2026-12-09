@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode } from "react";
-import { CUSTOM_MARKETING_MAX, avatarHue, clamp, customMarketingImpact, fmt, rivalFormats } from "@/game/helpers";
+import { CUSTOM_MARKETING_MAX, avatarHue, clamp, customMarketingImpact, fmt, gameDateLabel, rivalFormats } from "@/game/helpers";
 import { MARKETING_OPTIONS } from "@/game/constants";
 import { MARKETING_UNLOCK, STUDIO_RANKS } from "@/game/progression";
 import type { GameAction, GameState } from "@/game/types";
@@ -288,6 +288,10 @@ export function posterInfoOf(f: any, fallback: PosterInfo = {}): PosterInfo {
     director: f.dirNome || f.dirName || undefined,
     rating: f.rating,
     year: f.releaseYear,
+    // Dia e mês da estreia no pôster ("18 de março"), quando a data já existe.
+    dateLabel: f.releaseYear && f.releaseWeek && f.releaseDateSelected !== false && f.stage !== "setup"
+      ? gameDateLabel(Number(f.releaseYear), Number(f.releaseWeek)).replace(/\s+de\s+\d{4}$/, "")
+      : undefined,
     formats: Array.isArray(f.formats) ? f.formats : Array.isArray(f.marketingSelections) ? f.marketingSelections.filter((x: string) => x === "imax" || x === "3d") : f.isPlayer ? undefined : rivalFormats(f),
     leads: ((Array.isArray(f.castIds) && f.castIds.length ? f.castIds : Array.isArray(f.cast) ? f.cast : []) as any[]).filter((c) => c && c.role === "protagonista").length || undefined,
   };
