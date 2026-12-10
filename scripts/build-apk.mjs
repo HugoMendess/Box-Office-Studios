@@ -19,6 +19,14 @@ if (!jdk) throw new Error("JDK 21 não encontrado (defina APK_JAVA_HOME)");
 const env = { ...process.env, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: sdk, JAVA_HOME: jdk, PATH: `${path.join(jdk, "bin")}${path.delimiter}${process.env.PATH}` };
 const run = (cmd, cwd = root) => { console.log(`\n> ${cmd}`); execSync(cmd, { cwd, env, stdio: "inherit" }); };
 
+// Versão: cada APK gerado sobe a versão (1.1, 1.2, 1.3...) para o Android
+// mostrar a atualização na instalação. Se o build falhar, a versão volta.
+const gradleFile = path.join(root, "android", "app", "build.gradle");
+const gradleSrc = fs.readFileSync(gradleFile, "utf8");
+const code = Number(/versionCode\s+(\d+)/.exec(gradleSrc)?.[1] || 1) + 1;
+const versionName = `1.${code - 1}`;
+fs.writeFileSync(gradleFile, gradleSrc.replace(/versionCode\s+\d+/, `versionCode ${code}`).replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`));
+process.on("exit", (c) => { if (c !== 0) fs.writeFileSync(gradleFile, gradleSrc); });
 fs.writeFileSync(path.join(root, "android", "local.properties"), `sdk.dir=${sdk.split(path.sep).join("/")}\n`);
 run("npx vite build -c vite.mobile.config.ts");
 run("npx cap sync android");
@@ -28,4 +36,4 @@ run(`"${gradlew}" assembleDebug`, path.join(root, "android"));
 const apk = path.join(root, "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
 const out = path.join(root, "BoxOfficeStudios.apk");
 fs.copyFileSync(apk, out);
-console.log(`\n✅ APK pronto: ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB)`);
+console.log(`\n✅ APK pronto: ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB) — versão ${versionName} (${code})`);
