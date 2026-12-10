@@ -1889,6 +1889,184 @@ function frontFaceArt(rng: Rng, pal: Pal, uid: string, n: number): ReactNode {
   );
 }
 
+/* ---------------- 3ª leva: equipe, comédia e animação ---------------- */
+/** Equipe em formação na avenida destruída, líder à frente com a mão brilhando. */
+function teamStreetArt(rng: Rng, pal: Pal, uid: string, n: number): ReactNode {
+  const side = (x0: number, x1: number, top: number, k: string) => (
+    <g key={k}>
+      <rect x={x0} y={top} width={x1 - x0} height={300 - top} fill={mix(pal.sil, pal.haze, 0.3)} />
+      {Array.from({ length: 40 }, (_, i) => <rect key={i} x={r1(x0 + 2 + (i % 5) * ((x1 - x0 - 4) / 5))} y={r1(top + 4 + Math.floor(i / 5) * 12)} width={r1((x1 - x0) / 9)} height={4} fill={rng() < 0.15 ? pal.glow : "#000000"} opacity={0.4} />)}
+    </g>
+  );
+  const slots = [
+    { x: 92, b: 248, h: 124, pose: "raise" as Pose, prop: "none" as Prop },
+    { x: 146, b: 238, h: 112, pose: "stand" as Pose, prop: "hammer" as Prop },
+    { x: 46, b: 236, h: 104, pose: "aim" as Pose, prop: "bow" as Prop },
+    { x: 120, b: 214, h: 80, pose: "power" as Pose, prop: "shield" as Prop },
+    { x: 70, b: 210, h: 74, pose: "walk" as Pose, prop: "gun" as Prop },
+    { x: 168, b: 206, h: 70, pose: "fight" as Pose, prop: "none" as Prop },
+  ].slice(0, Math.max(3, Math.min(6, n + 1)));
+  const lead = slots[0], u = lead.h / 100;
+  return (
+    <g key="ts">
+      <rect width={200} height={300} fill={mix(pal.top, "#0a2a30", 0.3)} />
+      <rect width={200} height={300} fill="#fff" filter={`url(#${uid}-clouds)`} opacity={0.4} style={{ mixBlendMode: "screen" }} />
+      {/* Torre ao fundo com feixe de energia para o céu. */}
+      <rect x={97} y={0} width={6} height={90} fill={pal.glow} opacity={0.5} filter={`url(#${uid}-soft)`} />
+      <rect x={99.3} y={0} width={1.4} height={90} fill="#ffffff" />
+      <path d="M92 150 L96 90 L104 90 L108 150 Z" fill={mix(pal.sil, pal.haze, 0.45)} />
+      {side(-4, 44, 40, "ts-l1")}{side(30, 62, 96, "ts-l2")}{side(156, 204, 30, "ts-r1")}{side(136, 168, 90, "ts-r2")}
+      {/* Explosão no prédio. */}
+      <g filter={`url(#${uid}-ember)`}><circle cx={172} cy={64} r={22} fill="#ff7a1a" opacity={0.5} filter={`url(#${uid}-blur)`} />{fire(172, 76, 10, pal, "ts-fire")}</g>
+      {Array.from({ length: 3 }, (_, i) => flyer(40 + i * 50 + rng() * 20, 50 + rng() * 40, 0.5, (rng() - 0.5) * 60, pal, "ts-fly" + i))}
+      {/* Avenida e escombros. */}
+      <path d="M60 300 L94 150 L106 150 L140 300 Z" fill={mix(pal.sil, pal.haze, 0.2)} opacity={0.7} />
+      <path d="M-10 300 L-10 250 L30 236 L60 262 L40 300 Z M210 300 L210 240 L176 232 L150 268 L164 300 Z" fill={pal.sil} />
+      {[...slots].reverse().map((s, i) => person({ x: s.x, base: s.b, h: s.h, pose: s.pose, prop: s.prop, flip: s.x > 100, cape: i === 1 && rng() < 0.6 ? pal.sil : undefined }, pal.sil, pal.glow, pal.accent, pal.sil, "ts" + i))}
+      {/* Mão do líder com propulsor aceso. */}
+      <circle cx={r1(lead.x + 19 * u)} cy={r1(lead.b - 110 * u)} r={14} fill={`url(#${uid}-glow)`} />
+      <circle cx={r1(lead.x + 19 * u)} cy={r1(lead.b - 110 * u)} r={3.4} fill="#ffffff" />
+      <circle cx={r1(lead.x + 0.5 * u)} cy={r1(lead.b - 70 * u)} r={3} fill={pal.glow} />
+      {Array.from({ length: 30 }, (_, i) => <circle key={"ts-sp" + i} cx={r1(rng() * 200)} cy={r1(150 + rng() * 140)} r={r1(0.4 + rng() * 0.8)} fill={pal.accent} opacity={r1(0.5 + rng() * 0.5)} />)}
+    </g>
+  );
+}
+
+/** Comédia: dupla de costas uma para a outra no fundo branco. */
+function comedyDuoArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const hairs = ["#2a1a10", "#4a2e1a", "#c99a5b", "#111111", "#8a4b2a"];
+  const shirts = ["#f4a261", "#2a9d8f", "#e9c46a", "#457b9d", "#e76f51", "#ffffff"];
+  const jackets = ["#264653", "#3d405b", "#6d597a", "#5e7a3a", "#1d3557"];
+  const mk = (i: number): BustOpts => ({
+    skin: pickOf(rng, SKIN), hair: pickOf(rng, hairs), style: (i === 0 ? pickOf(rng, [0, 1, 3]) : pickOf(rng, [2, 4])) as BustOpts["style"],
+    shirt: pickOf(rng, shirts), jacket: rng() < 0.6 ? pickOf(rng, jackets) : undefined,
+    expr: (i === 0 ? 0 : pickOf(rng, [0, 1, 2])) as BustOpts["expr"], gesture: pickOf(rng, [0, 2, 3]) as BustOpts["gesture"],
+    beard: i === 0 && rng() < 0.5, look: i === 0 ? -1.5 : 1.5,
+  });
+  return (
+    <g key="cd">
+      <rect width={200} height={300} fill={pal.top} />
+      <ellipse cx={100} cy={286} rx={80} ry={8} fill="#000000" opacity={0.08} />
+      {/* Cada um olha para fora, ombro com ombro. */}
+      <g filter={`url(#${uid}-sticker)`}>{bustArt(mk(1), 126, 282, 0.98, false, "cd-b")}</g>
+      <g filter={`url(#${uid}-sticker)`}>{bustArt(mk(0), 76, 284, 1.02, true, "cd-a")}</g>
+    </g>
+  );
+}
+
+/** Animação: elenco de criaturas expressivas lotando o quadro. */
+function aniCrowdArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  // Embaralhamento determinístico (sort com comparador aleatório varia entre motores).
+  const cols = ["#ffd23f", "#e63946", "#3a86ff", "#8338ec", "#2ec4b6", "#ff8fab", "#80c904", "#ff7a00"];
+  for (let i = cols.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [cols[i], cols[j]] = [cols[j], cols[i]]; }
+  const dark = "#1a1024";
+  const spots = [
+    { x: 30, y: 40, r: 46, b: 1, m: 1 }, { x: 170, y: 46, r: 50, b: 1, m: 2 }, { x: 100, y: 70, r: 40, b: -1, m: 3 },
+    { x: 34, y: 150, r: 42, b: 0, m: 0 }, { x: 166, y: 160, r: 46, b: -1, m: 2 }, { x: 62, y: 228, r: 44, b: 1, m: 3 },
+    { x: 150, y: 236, r: 48, b: -1, m: 1 }, { x: 100, y: 150, r: 52, b: 0, m: 0 },
+  ];
+  const ids: Record<string, string> = {};
+  cols.forEach((c, i) => { ids["c" + i] = c; });
+  return (
+    <g key="ac">
+      {toonDefs(uid, ids)}
+      <rect width={200} height={300} fill="#120c1c" />
+      {spots.map((s, i) => {
+        const c = cols[i % cols.length];
+        const ey = s.y - s.r * 0.15, ex = s.r * 0.34, er = s.r * 0.26;
+        return (
+          <g key={"cr" + i}>
+            <path d={`M${s.x - s.r} ${s.y + s.r * 1.4} Q${s.x - s.r * 1.1} ${s.y - s.r * 0.9} ${s.x} ${s.y - s.r} Q${s.x + s.r * 1.1} ${s.y - s.r * 0.9} ${s.x + s.r} ${s.y + s.r * 1.4} Z`} fill={`url(#${uid}-tc${i % cols.length})`} />
+            {Array.from({ length: 22 }, (_, j) => <circle key={j} cx={r1(s.x + (rng() - 0.5) * s.r * 1.8)} cy={r1(s.y + (rng() - 0.6) * s.r * 1.6)} r={0.6} fill="#ffffff" opacity={0.25} />)}
+            {i === 0 || i === 5 ? <path d={`M${s.x - s.r * 0.7} ${s.y - s.r * 0.8} Q${s.x} ${s.y - s.r * 1.4} ${s.x + s.r * 0.7} ${s.y - s.r * 0.8}`} stroke={mix(c, "#000000", 0.3)} strokeWidth={s.r * 0.25} fill="none" strokeLinecap="round" /> : null}
+            {toonEye(s.x - ex, ey, er, er * 1.15, (rng() - 0.5) * 1.4, s.b, dark, uid, "ce" + i + "a")}
+            {toonEye(s.x + ex, ey, er, er * 1.15, (rng() - 0.5) * 1.4, s.b, dark, uid, "ce" + i + "b")}
+            {s.m === 0 && <path d={`M${s.x - s.r * 0.3} ${s.y + s.r * 0.35} Q${s.x} ${s.y + s.r * 0.6} ${s.x + s.r * 0.3} ${s.y + s.r * 0.35} Z`} fill="#3a0d1a" />}
+            {s.m === 1 && <g><ellipse cx={s.x} cy={s.y + s.r * 0.5} rx={s.r * 0.42} ry={s.r * 0.3} fill="#3a0d1a" /><rect x={s.x - s.r * 0.32} y={s.y + s.r * 0.24} width={s.r * 0.64} height={s.r * 0.1} fill="#ffffff" /></g>}
+            {s.m === 2 && <path d={`M${s.x - s.r * 0.3} ${s.y + s.r * 0.5} Q${s.x} ${s.y + s.r * 0.3} ${s.x + s.r * 0.3} ${s.y + s.r * 0.5}`} stroke={dark} strokeWidth={2} fill="none" strokeLinecap="round" />}
+            {s.m === 3 && <g><rect x={s.x - s.r * 0.36} y={s.y + s.r * 0.3} width={s.r * 0.72} height={s.r * 0.2} rx={2} fill="#ffffff" stroke={dark} strokeWidth={0.8} /><path d={`M${s.x - s.r * 0.12} ${s.y + s.r * 0.3} L${s.x - s.r * 0.12} ${s.y + s.r * 0.5} M${s.x + s.r * 0.12} ${s.y + s.r * 0.3} L${s.x + s.r * 0.12} ${s.y + s.r * 0.5}`} stroke={dark} strokeWidth={0.6} /></g>}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Animação: personagem boiando na linha d'água, céu e mar divididos ao meio. */
+function aniWaterArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const skin = pickOf(rng, ["#f1c7a5", "#d9a27a", "#a8704a"]);
+  const tail = pickOf(rng, ["#3a7bd5", "#2ec4b6", "#7b5cff"]);
+  return (
+    <g key="aw">
+      {toonDefs(uid, { skin, tail })}
+      <defs>
+        <linearGradient id={`${uid}-awsky`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1e88e5" /><stop offset="1" stopColor="#8fd3ff" /></linearGradient>
+        <linearGradient id={`${uid}-awsea`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#38b6ff" /><stop offset="1" stopColor="#063a7a" /></linearGradient>
+      </defs>
+      <rect width={200} height={176} fill={`url(#${uid}-awsky)`} />
+      {blobs(rng, 5, [20, 190], [70, 140], [14, 26], "#ffffff", "aw-cl", [0.85, 1])}
+      <path d="M-4 176 L-4 150 Q10 136 22 142 L30 136 L40 150 L50 176 Z" fill="#8a7a5a" />
+      {Array.from({ length: 6 }, (_, i) => <rect key={"hs" + i} x={2 + i * 6} y={146 - (i % 3) * 4} width={5} height={8} fill={pickOf(rng, ["#ffd166", "#ff9f68", "#f4f1de", "#e76f51"])} />)}
+      <path d="M170 176 Q178 160 192 162 Q204 166 204 176 Z" fill="#5a7a3a" />
+      {Array.from({ length: 3 }, (_, i) => <path key={"gull" + i} d={`M${60 + i * 40} ${40 + i * 12} q3 -3 6 0 q3 -3 6 0`} stroke="#ffffff" strokeWidth={0.9} fill="none" />)}
+      <rect y={176} width={200} height={124} fill={`url(#${uid}-awsea)`} />
+      {/* Corpo submerso: escamas e nadadeiras sob a água. */}
+      <g opacity={0.8}>
+        <path d="M40 184 Q70 176 110 182 Q150 186 176 200 Q150 214 112 206 Q74 204 40 196 Z" fill={`url(#${uid}-ttail)`} />
+        {Array.from({ length: 14 }, (_, i) => <path key={"scale" + i} d={`M${54 + i * 8} ${190 + (i % 2) * 3} q3 4 6 0`} stroke="#ffffff" strokeWidth={0.6} fill="none" opacity={0.6} />)}
+        <path d="M168 196 Q190 186 196 204 Q186 214 168 206 Z" fill={mix(tail, "#a8ff60", 0.3)} />
+      </g>
+      {Array.from({ length: 14 }, (_, i) => <circle key={"bub" + i} cx={r1(30 + rng() * 150)} cy={r1(200 + rng() * 80)} r={r1(0.8 + rng() * 1.6)} fill="none" stroke="#ffffff" strokeWidth={0.5} opacity={0.6} />)}
+      {/* Cabeça boiando, olhando para o céu. */}
+      <g>
+        <ellipse cx={74} cy={172} rx={26} ry={11} fill="#5a3a1e" />
+        <ellipse cx={86} cy={168} rx={22} ry={14} fill={`url(#${uid}-tskin)`} />
+        {toonEye(84, 162, 4.2, 5, 0, 0, "#2a1a10", uid, "aw-e1")}
+        {toonEye(96, 164, 4.2, 5, 0, 0, "#2a1a10", uid, "aw-e2")}
+        <path d="M100 172 Q104 174 106 171" stroke="#2a1a10" strokeWidth={1} fill="none" />
+        <path d="M60 176 Q70 172 82 176 L120 177" stroke="#ffffff" strokeWidth={0.8} fill="none" />
+      </g>
+      <path d="M0 176 L200 176" stroke="#ffffff" strokeWidth={1.2} opacity={0.8} />
+    </g>
+  );
+}
+
+/** Animação: retrato grande de um personagem diante do céu de pôr do sol. */
+function aniPortraitArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const skin = pickOf(rng, ["#e8b98a", "#d9a27a", "#c98a5a", "#f1c7a5", "#9fd8ff"]);
+  const hat = pickOf(rng, ["#e9c46a", "#e63946", "#3a86ff", "#2a9d8f"]);
+  const tie = pickOf(rng, ["#3a86ff", "#e63946", "#ffd166"]);
+  const dark = "#1a1024";
+  return (
+    <g key="ap">
+      {toonDefs(uid, { skin, hat, tie })}
+      <defs>
+        <linearGradient id={`${uid}-apsky`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#1b2a6b" /><stop offset="0.55" stopColor="#4a5fb0" /><stop offset="1" stopColor="#ffb36b" /></linearGradient>
+      </defs>
+      <rect width={200} height={300} fill={`url(#${uid}-apsky)`} />
+      {stars(rng, 30, "#ffffff", "ap-st", 120)}
+      <path d="M24 30 L26 40 L36 42 L26 44 L24 54 L22 44 L12 42 L22 40 Z" fill="#ffffff" />
+      <path d="M-10 250 L30 200 L60 230 L100 190 L150 236 L210 200 L210 300 L-10 300 Z" fill="#2a3a6a" opacity={0.8} />
+      {/* Gola, gravata-borboleta e cabeça grande. */}
+      <path d="M40 300 Q46 220 100 214 Q154 220 160 300 Z" fill="#c0392b" />
+      <path d="M58 222 Q100 250 142 222 L132 212 Q100 236 68 212 Z" fill="#f4f1de" />
+      <path d="M86 232 L100 238 L114 232 L114 248 L100 242 L86 248 Z" fill={`url(#${uid}-ttie)`} />
+      <rect x={90} y={196} width={20} height={22} fill={`url(#${uid}-tskin)`} />
+      <circle cx={100} cy={136} r={62} fill={`url(#${uid}-tskin)`} />
+      <ellipse cx={40} cy={140} rx={10} ry={14} fill={`url(#${uid}-tskin)`} />
+      <path d="M38 104 Q48 52 104 50 Q160 52 166 104 Q130 86 100 88 Q66 86 38 104 Z" fill={`url(#${uid}-that)`} />
+      <path d="M36 106 Q100 82 168 106" stroke={mix(hat, "#000000", 0.3)} strokeWidth={5} fill="none" strokeLinecap="round" />
+      <path d="M58 64 Q46 30 66 20 Q62 40 72 56 Z" fill="#ff5a8a" />
+      {toonEye(80, 134, 13, 16, 0.6, 0, dark, uid, "ap-e1")}
+      {toonEye(118, 134, 13, 16, 0.6, 0, dark, uid, "ap-e2")}
+      <path d="M68 110 Q80 104 92 110 M106 110 Q118 104 130 110" stroke={dark} strokeWidth={2.4} fill="none" strokeLinecap="round" />
+      <ellipse cx={104} cy={160} rx={10} ry={8} fill={mix(skin, "#c0392b", 0.2)} />
+      <path d="M84 176 Q102 192 122 176" stroke={dark} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+      <ellipse cx={70} cy={168} rx={8} ry={4} fill="#ff8fab" opacity={0.45} /><ellipse cx={134} cy={168} rx={8} ry={4} fill="#ff8fab" opacity={0.45} />
+    </g>
+  );
+}
+
 /* ------------------------------ pôster ------------------------------ */
 
 function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "full" | "title" | "art" }) {
@@ -1915,7 +2093,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
   const crng = seededRand(hashStr(`${seed}|studio-comp`));
   crng(); crng();
   const cr = crng();
-  type StudioComp = "ensemble" | "embrace" | "hero" | "aniQuest" | "aniDuo" | "aniScreen" | "tower" | "minimal" | "redline" | "duel" | "tunnel" | "eye" | "backview" | "mask" | "faceicon" | "letters" | "skyduel" | "frontface";
+  type StudioComp = "ensemble" | "embrace" | "hero" | "aniQuest" | "aniDuo" | "aniScreen" | "tower" | "minimal" | "redline" | "duel" | "tunnel" | "eye" | "backview" | "mask" | "faceicon" | "letters" | "skyduel" | "frontface" | "team" | "comedyDuo" | "aniCrowd" | "aniWater" | "aniPortrait";
   // Faixas de sorteio por família para as composições extras (acima das já usadas).
   const EXTRA: Record<string, [number, number, StudioComp][]> = {
     super: [[0.3, 0.42, "tower"], [0.42, 0.54, "backview"], [0.54, 0.64, "letters"]],
@@ -1929,7 +2107,10 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
   };
   const extraComp = (EXTRA[family] || []).find(([a, b]) => cr >= a && cr < b)?.[2] ?? null;
   const studioComp: StudioComp | null = detail === "art" || plan.giants ? null
-    : family === "animacao" ? (cr < 0.17 ? "aniQuest" : cr < 0.34 ? "aniDuo" : cr < 0.52 ? "aniScreen" : null)
+    : family === "animacao" ? (cr < 0.13 ? "aniQuest" : cr < 0.26 ? "aniDuo" : cr < 0.39 ? "aniScreen" : cr < 0.54 ? "aniCrowd" : cr < 0.66 ? "aniWater" : cr < 0.78 ? "aniPortrait" : null)
+    : family === "comedia" ? (plan.n >= 2 && cr < 0.45 ? "comedyDuo" : null)
+    // Filmes de equipe (vários protagonistas): formação na avenida em ruínas.
+    : ["super", "acao", "ficcao"].includes(family) && plan.n >= 3 && cr < 0.6 ? "team"
     : ["super", "acao", "ficcao"].includes(family) && plan.n <= 2 && cr < 0.3 ? "hero"
     : ["romance", "drama", "musical", "biografico"].includes(family) && plan.n <= 2 && cr < 0.3 ? "embrace"
     : ["drama", "ficcao", "fantasia", "aventura", "noir", "biografico", "musical", "romance", "terror", "western"].includes(family) && plan.n >= 2 && cr < 0.36 ? "ensemble"
@@ -1941,7 +2122,9 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
     : studioComp === "duel" ? duelArt(crng, pal, uid) : studioComp === "tunnel" ? tunnelArt(crng, pal, uid) : studioComp === "eye" ? eyeArt(crng, pal, uid)
     : studioComp === "backview" ? backviewArt(crng, pal, uid, family === "super") : studioComp === "mask" ? maskArt(crng, pal, uid)
     : studioComp === "faceicon" ? faceIconArt(crng, pal, uid) : studioComp === "letters" ? bigLettersArt(crng, pal, uid, splitTitle(title)[0].split(/\s+/).sort((a, b) => b.length - a.length)[0] || title)
-    : studioComp === "skyduel" ? skyDuelArt(crng, pal, uid) : studioComp === "frontface" ? frontFaceArt(crng, pal, uid, plan.n) : null;
+    : studioComp === "skyduel" ? skyDuelArt(crng, pal, uid) : studioComp === "frontface" ? frontFaceArt(crng, pal, uid, plan.n)
+    : studioComp === "team" ? teamStreetArt(crng, pal, uid, plan.n) : studioComp === "comedyDuo" ? comedyDuoArt(crng, pal, uid)
+    : studioComp === "aniCrowd" ? aniCrowdArt(crng, pal, uid) : studioComp === "aniWater" ? aniWaterArt(crng, pal, uid) : studioComp === "aniPortrait" ? aniPortraitArt(crng, pal, uid) : null;
   SILHOUETTE = false;
   // Camada de atmosfera (raios, névoa, partículas) com sementes próprias,
   // para não alterar a composição sorteada de cada filme.
@@ -1949,7 +2132,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
   const lightX = 40 + prng() * 120;
   const style = TITLE_STYLE[family] || "serif";
   const layout0 = TITLE_LAYOUT[family] ?? Math.floor(rng() * 2);
-  const layout = studioComp ? (studioComp === "minimal" || studioComp === "redline" ? 1 : 0) : layout0;
+  const layout = studioComp ? (studioComp === "minimal" || studioComp === "redline" || studioComp === "comedyDuo" || studioComp === "aniWater" ? 1 : 0) : layout0;
   const tags = TAGLINES[genreId] || TAGLINES[family] || TAGLINES.drama;
   const tagline = tags[Math.floor(rng() * tags.length)];
   // Tipografia do título conforme gênero e palavras do título.
