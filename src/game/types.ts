@@ -342,6 +342,8 @@ export interface PresaleEntry {
 }
 
 export interface ActiveRelease {
+  /** Teto de carreira mundial (sequências): as quedas aceleram perto dele. */
+  globalCap?: number;
   id: string;
   titulo: string;
   /** Posição atual no ranking semanal dos EUA. */
