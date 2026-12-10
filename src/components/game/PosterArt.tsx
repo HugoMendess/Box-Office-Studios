@@ -1186,6 +1186,377 @@ const TITLE_LAYOUT: Record<string, number> = {
   comedia: 1, holiday: 1, animacao: 1, musical: 1, drama: 1, biografico: 1, romance: 1,
 };
 
+/* ---------------------- composições de "cartaz de estúdio" ---------------------- */
+/*
+ * Três composições clássicas de cartaz de cinema (originais, sem copiar filmes):
+ *  - "ensemble": retrato gigante no alto + elenco em cascata, horizonte e astro.
+ *  - "embrace":  casal em close no céu + objeto monumental subindo da base.
+ *  - "hero":     herói ajoelhado em primeiro plano, esquadrão voando ao fundo.
+ */
+type BustLook = { skin: string; hair: string; long: boolean; coat: string; shirt: string; tilt: number };
+
+function portraitLook(rng: Rng, pal: Pal, i: number): BustLook {
+  const skin = mix(SKIN[Math.floor(rng() * 4)], pal.glow, 0.18);
+  return {
+    skin,
+    hair: mix(["#1c130d", "#3a2414", "#7a5330", "#0d0d0f", "#a8875a"][Math.floor(rng() * 5)], pal.sil, 0.25),
+    long: (i + Math.floor(rng() * 3)) % 2 === 1,
+    coat: mix(pal.sil, pal.haze, 0.25 + rng() * 0.25),
+    shirt: mix(pal.ink, pal.haze, 0.35),
+    tilt: (rng() - 0.5) * 8,
+  };
+}
+
+/** Retrato de meio-corpo em 3/4, com luz de recorte (base em y = 0, topo ~ -150). */
+function portraitBust(o: BustLook, x: number, base: number, s: number, flip: boolean, uid: string, pal: Pal, k: string): ReactNode {
+  const head = "M-24 -120 C-26 -142 -6 -151 8 -147 C24 -143 31 -129 29 -113 L31 -105 Q30 -100 33 -95 L35.5 -88 Q34 -84.5 30 -85.5 Q30.5 -81 29.5 -78 Q29.5 -75.5 28 -74 Q27 -70 25 -68 Q19 -61 9 -61.5 Q-3 -63 -10 -72 L-14 -80 Q-24 -90 -26 -104 Z";
+  const neck = "M-11 -76 L12 -66 L15 -46 L-15 -46 Z";
+  const torso = "M-70 0 Q-68 -38 -38 -50 Q-20 -57 -9 -55 L17 -53 Q42 -51 58 -37 Q69 -24 71 0 Z";
+  const hairShort = "M-27 -104 C-32 -142 -4 -158 14 -149 C29 -143 33 -128 29 -116 Q22 -130 6 -127 Q-8 -122 -14 -108 Q-16 -96 -21 -90 Z";
+  const hairLong = "M-29 -108 C-34 -146 -2 -160 16 -150 C31 -143 34 -128 30 -114 Q22 -131 6 -128 Q-6 -124 -10 -110 Q-8 -88 -14 -70 Q-12 -52 -2 -44 L-40 -44 Q-36 -62 -36 -78 Q-34 -94 -29 -108 Z";
+  const shadeId = `${uid}-bshade`;
+  const parts = (fills: { skin: string; hair: string; coat: string; shirt: string }) => (
+    <>
+      {o.long && <path d={hairLong} fill={fills.hair} />}
+      <path d={torso} fill={fills.coat} />
+      <path d="M-9 -55 L4 -14 L17 -53 Z" fill={fills.shirt} />
+      <path d="M-9 -55 L-20 -30 L4 -14 M17 -53 L30 -28 L4 -14" fill="none" stroke={fills.coat === "none" ? "none" : mix(fills.coat, "#000000", 0.35)} strokeWidth={1.4} />
+      <path d={neck} fill={fills.skin} />
+      <path d={head} fill={fills.skin} />
+      <ellipse cx={-8} cy={-97} rx={4} ry={7} fill={fills.skin} />
+      {!o.long && <path d={hairShort} fill={fills.hair} />}
+      {o.long && <path d="M-27 -104 C-32 -142 -4 -158 14 -149 C29 -143 33 -128 29 -116 Q22 -130 6 -127 Q-8 -122 -14 -108 Q-18 -98 -24 -94 Z" fill={fills.hair} />}
+    </>
+  );
+  return (
+    <g key={k} transform={`translate(${r1(x)} ${r1(base)}) rotate(${r1(o.tilt)}) scale(${r1((flip ? -1 : 1) * s * 100) / 100} ${r1(s * 100) / 100})`}>
+      {/* Contraluz: halo suave do recorte. */}
+      <g opacity={0.5} filter={`url(#${uid}-rimglow)`}>{parts({ skin: pal.glow, hair: pal.glow, coat: pal.glow, shirt: pal.glow })}</g>
+      {parts(o)}
+      {/* Volume: rosto iluminado de frente/lado, nuca e ombro de trás na sombra. */}
+      <g style={{ mixBlendMode: "multiply" }}>{parts({ skin: `url(#${shadeId})`, hair: `url(#${shadeId})`, coat: `url(#${shadeId})`, shirt: `url(#${shadeId})` })}</g>
+      {/* Traços do rosto: sobrancelha, olho, sombra do nariz e boca. */}
+      <g stroke={mix(o.skin, "#000000", 0.62)} strokeLinecap="round" fill="none">
+        <path d="M14 -110 Q20 -113 27 -110" strokeWidth={2.2} />
+        <path d="M17 -103 Q21 -105.5 25.5 -103" strokeWidth={1.4} />
+        <path d="M30 -86 Q28 -84 25 -85" strokeWidth={1} opacity={0.7} />
+        <path d="M21 -76.5 Q25 -75.5 28.5 -77" strokeWidth={1.2} opacity={0.8} />
+      </g>
+      <circle cx={22} cy={-103.4} r={1.3} fill="#ffffff" opacity={0.6} />
+      {/* Fio de luz no perfil (lado da câmera). */}
+      <path d="M8 -147 C24 -143 31 -129 29 -113 L31 -105 Q30 -100 33 -95 L35.5 -88" fill="none" stroke={pal.glow} strokeWidth={1.3} opacity={0.75} />
+    </g>
+  );
+}
+
+/** Figura voando com propulsores (esquadrão ao fundo do cartaz de herói). */
+function flyer(x: number, y: number, s: number, rot: number, pal: Pal, k: string): ReactNode {
+  return (
+    <g key={k} transform={`translate(${r1(x)} ${r1(y)}) rotate(${r1(rot)})`}>
+      <path d={`M${r1(-2.2 * s)} 0 L${r1(-0.6 * s)} ${r1(26 * s)} L${r1(0.6 * s)} ${r1(26 * s)} L${r1(2.2 * s)} 0 Z`} fill={pal.glow} opacity={0.28} />
+      <ellipse cx={-1.4 * s} cy={2 * s} rx={1.2 * s} ry={4 * s} fill={pal.accent} opacity={0.95} />
+      <ellipse cx={1.4 * s} cy={2 * s} rx={1.2 * s} ry={4 * s} fill={pal.accent} opacity={0.95} />
+      <ellipse cx={0} cy={3 * s} rx={3.6 * s} ry={6 * s} fill={pal.glow} opacity={0.35} />
+      {person({ x: 0, base: 0, h: 22 * s, pose: "stand", flip: false }, pal.sil, pal.glow, pal.accent, pal.sil, k + "p")}
+    </g>
+  );
+}
+
+function ensembleArt(rng: Rng, pal: Pal, uid: string, n: number): ReactNode {
+  const looks = Array.from({ length: 6 }, (_, i) => portraitLook(rng, pal, i));
+  const flip0 = rng() < 0.5;
+  const sunX = flip0 ? 156 : 44;
+  const rows: { x: number; b: number; s: number }[] = [
+    { x: 58, b: 200, s: 0.5 }, { x: 144, b: 196, s: 0.52 },
+    { x: 100, b: 214, s: 0.46 }, { x: 34, b: 230, s: 0.4 }, { x: 168, b: 232, s: 0.4 },
+  ].slice(0, Math.max(3, Math.min(5, n + 1)));
+  return (
+    <g key="ens">
+      {stars(rng, 70, pal.ink, "ens-st", 150)}
+      {/* Astro/planeta no horizonte, com brilho e raios. */}
+      <circle cx={100} cy={250} r={150} fill={`url(#${uid}-glow)`} opacity={0.55} />
+      <circle cx={100} cy={262} r={112} fill={mix(pal.bot, pal.glow, 0.15)} opacity={0.5} />
+      <circle cx={100} cy={262} r={112} fill="none" stroke={pal.glow} strokeWidth={1} opacity={0.7} />
+      <circle cx={sunX} cy={30} r={46} fill={`url(#${uid}-glow)`} />
+      {shafts(sunX, 30, 12, Math.PI * 2, pal.glow, "ens-sun", 0.08)}
+      <circle cx={sunX} cy={30} r={3.4} fill="#ffffff" />
+      {/* Horizonte com marcos: casarão de um lado, veleiro do outro. */}
+      <rect x={0} y={176} width={200} height={124} fill={mix(pal.sil, pal.bot, 0.25)} opacity={0.85} />
+      <rect x={0} y={175.4} width={200} height={1} fill={pal.glow} opacity={0.55} />
+      <g fill={pal.sil} opacity={0.9}>
+        <path d={`M${flip0 ? 162 : 8} 176 l0 -14 l6 -6 l6 6 l0 -9 l5 -5 l5 5 l0 23 Z`} />
+        <path d={`M${flip0 ? 24 : 170} 176 l14 0 l-2 4 l-10 0 Z M${flip0 ? 31 : 177} 175 l0 -18 l7 15 Z M${flip0 ? 30 : 176} 174 l0 -13 l-5 12 Z`} />
+      </g>
+      {/* Elenco em cascata. */}
+      {rows.map((r, i) => portraitBust(looks[i + 1], r.x, r.b, r.s, r.x > 100, uid, pal, "eb" + i))}
+      {/* Retrato principal gigante no alto, dissolvendo no céu. */}
+      <g mask={`url(#${uid}-topfade)`}>{portraitBust({ ...looks[0], tilt: 0 }, flip0 ? 86 : 114, 168, 0.86, flip0, uid, pal, "eb-main")}</g>
+    </g>
+  );
+}
+
+function embraceArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const a = portraitLook(rng, pal, 0), b = portraitLook(rng, pal, 1);
+  const wood = rng() < 0.5;
+  return (
+    <g key="emb">
+      {blobs(rng, 9, [-20, 220], [20, 180], [30, 60], mix(pal.glow, "#ffffff", 0.35), "emb-cl", [0.18, 0.4])}
+      <g mask={`url(#${uid}-topfade)`}>
+        {portraitBust({ ...b, long: true, tilt: -12 }, 68, 168, 0.9, false, uid, pal, "emb-b")}
+        {portraitBust({ ...a, long: false, tilt: 14 }, 128, 162, 0.98, true, uid, pal, "emb-a")}
+      </g>
+      {/* Objeto monumental subindo da base: proa de navio vista de baixo. */}
+      <g>
+        {/* Casco: face esquerda iluminada, direita na sombra, quilha ao centro. */}
+        <path d="M100 132 L4 300 L100 300 Z" fill={wood ? mix(pal.sil, "#5a3a22", 0.35) : mix(pal.sil, "#3a4656", 0.45)} />
+        <path d="M100 132 L196 300 L100 300 Z" fill={mix(pal.sil, "#000000", 0.3)} />
+        <path d="M100 132 L100 300" stroke={pal.glow} strokeWidth={0.8} opacity={0.45} />
+        {/* Faixa dourada logo abaixo do convés. */}
+        <path d="M100 140 L196 300 M100 140 L4 300" stroke={pal.accent} strokeWidth={1.6} opacity={0.9} fill="none" />
+        {/* Amurada com balaústres no alto do casco. */}
+        <path d="M100 116 L-6 296 M100 116 L206 296" stroke={pal.ink} strokeWidth={0.9} opacity={0.85} fill="none" />
+        <path d="M100 124 L0 300 M100 124 L200 300" stroke={pal.ink} strokeWidth={0.45} opacity={0.6} fill="none" />
+        <g stroke={pal.ink} strokeWidth={0.5} opacity={0.75}>
+          {Array.from({ length: 16 }, (_, i) => { const t = 0.04 + i * 0.06; const y = 116 + 180 * t; return <g key={"bal" + i}><path d={`M${r1(100 - 106 * t)} ${r1(y)} L${r1(100 - 100 * t)} ${r1(y + 8 + t * 4)}`} /><path d={`M${r1(100 + 106 * t)} ${r1(y)} L${r1(100 + 100 * t)} ${r1(y + 8 + t * 4)}`} /></g>; })}
+        </g>
+        {/* Rebites/escotilhas e âncora. */}
+        {Array.from({ length: 14 }, (_, i) => { const t = 0.28 + i * 0.05; return <circle key={"port" + i} cx={r1(i % 2 ? 100 - 70 * t : 100 + 70 * t)} cy={r1(150 + t * 120)} r={0.9} fill={pal.glow} opacity={0.5} />; })}
+        <g transform="translate(78 214)" stroke={pal.ink} strokeWidth={0.8} fill="none" opacity={0.7}><path d="M0 -6 L0 6 M-4 -3 L4 -3 M-5 3 Q0 9 5 3" /><circle cx={0} cy={-7.6} r={1.6} /></g>
+      </g>
+      {/* Espuma do mar na base. */}
+      <g fill="#ffffff" opacity={0.5}>{Array.from({ length: 22 }, (_, i) => <ellipse key={i} cx={r1(rng() * 200)} cy={r1(286 + rng() * 14)} rx={r1(6 + rng() * 14)} ry={1.6} />)}</g>
+    </g>
+  );
+}
+
+function heroArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const flip = rng() < 0.5;
+  const hx = 100, hb = 252, hh = 196, u = hh / 100;
+  const chestX = hx + (flip ? -7 : 7) * u, chestY = hb - 45 * u;
+  return (
+    <g key="hero">
+      {blobs(rng, 10, [-10, 210], [10, 150], [26, 54], mix(pal.haze, pal.glow, 0.2), "hero-sm", [0.2, 0.45])}
+      {Array.from({ length: 6 }, (_, i) => {
+        const x = 18 + rng() * 164, y = 22 + rng() * 110, s = 0.6 + (y / 140) * 0.7;
+        return flyer(x, y, s, (x - 100) * 0.12 + (rng() - 0.5) * 16, pal, "fly" + i);
+      })}
+      {/* Destroço em chamas de um lado. */}
+      <g>
+        <path d={`M${flip ? 200 : 0} 222 L${flip ? 152 : 48} 214 Q${flip ? 140 : 60} 206 ${flip ? 146 : 54} 198 L${flip ? 200 : 0} 186 Z`} fill={pal.sil} />
+        {fire(flip ? 168 : 32, 208, 8, pal, "hero-f1")}
+        {fire(flip ? 182 : 18, 200, 6, pal, "hero-f2")}
+        {blobs(rng, 6, flip ? [150, 210] : [-10, 50], [150, 196], [10, 22], mix(pal.sil, pal.haze, 0.4), "hero-smk", [0.35, 0.6])}
+      </g>
+      {/* Mar revolto. */}
+      <rect x={0} y={232} width={200} height={68} fill={mix(pal.sil, pal.bot, 0.35)} />
+      {Array.from({ length: 16 }, (_, i) => <path key={"wv" + i} d={`M${r1(rng() * 200)} ${r1(234 + i * 4)} q8 -2 16 0`} stroke={pal.glow} strokeWidth={0.6} fill="none" opacity={0.4} />)}
+      {/* Herói em aterrissagem, com reator no peito. */}
+      {person({ x: hx, base: hb, h: hh, pose: "crouch", flip }, pal.sil, pal.glow, pal.accent, pal.sil, "hero-main")}
+      <circle cx={r1(chestX)} cy={r1(chestY)} r={16} fill={`url(#${uid}-glow)`} />
+      <circle cx={r1(chestX)} cy={r1(chestY)} r={4.4} fill={pal.glow} />
+      <circle cx={r1(chestX)} cy={r1(chestY)} r={2.2} fill="#ffffff" />
+      {/* Respingos do impacto. */}
+      <g fill="#ffffff">
+        {Array.from({ length: 18 }, (_, i) => { const a = -Math.PI * (0.1 + rng() * 0.8), d = 30 + rng() * 60; return <ellipse key={"sp" + i} cx={r1(hx + Math.cos(a) * d)} cy={r1(hb - 4 + Math.sin(a) * d * 0.35)} rx={r1(0.6 + rng() * 1.6)} ry={r1(1 + rng() * 3)} opacity={r1(0.25 + rng() * 0.5)} />; })}
+        <ellipse cx={hx} cy={hb + 2} rx={70} ry={4} opacity={0.35} />
+      </g>
+    </g>
+  );
+}
+
+/* ---------------- animação: composições de cartaz de estúdio ---------------- */
+function toonEye(cx: number, cy: number, rx: number, ry: number, look: number, brow: number, dark: string, uid: string, k: string): ReactNode {
+  return (
+    <g key={k}>
+      <ellipse cx={r1(cx)} cy={r1(cy)} rx={r1(rx)} ry={r1(ry)} fill="#ffffff" stroke={dark} strokeWidth={0.7} />
+      <circle cx={r1(cx + look * rx * 0.32)} cy={r1(cy + ry * 0.12)} r={r1(rx * 0.6)} fill={`url(#${uid}-tiris)`} />
+      <circle cx={r1(cx + look * rx * 0.32)} cy={r1(cy + ry * 0.12)} r={r1(rx * 0.3)} fill="#0c1020" />
+      <circle cx={r1(cx + look * rx * 0.32 - rx * 0.2)} cy={r1(cy - ry * 0.12)} r={r1(rx * 0.2)} fill="#ffffff" />
+      {brow !== 0 && <path d={`M${r1(cx - rx)} ${r1(cy - ry - (brow > 0 ? 3 : 1))} L${r1(cx + rx)} ${r1(cy - ry - (brow > 0 ? 1 : 4) + (brow < 0 ? 4 : 0))}`} stroke={dark} strokeWidth={r1(rx * 0.38)} strokeLinecap="round" />}
+    </g>
+  );
+}
+function toonDefs(uid: string, cols: Record<string, string>): ReactNode {
+  return (
+    <defs key="tdefs">
+      <radialGradient id={`${uid}-tiris`} cx="0.4" cy="0.35" r="0.7"><stop offset="0" stopColor="#8fdcff" /><stop offset="0.6" stopColor="#3a6fc0" /><stop offset="1" stopColor="#173a6a" /></radialGradient>
+      {Object.entries(cols).map(([id, c]) => (
+        <radialGradient key={id} id={`${uid}-t${id}`} cx="0.35" cy="0.3" r="0.8">
+          <stop offset="0" stopColor={mix(c, "#ffffff", 0.4)} /><stop offset="0.55" stopColor={c} /><stop offset="1" stopColor={mix(c, "#000000", 0.4)} />
+        </radialGradient>
+      ))}
+    </defs>
+  );
+}
+
+/** Aventureira com capa e chapéu cônico, orbe brilhante na mão (base em y = 0). */
+function toonAdventurer(x: number, base: number, s: number, flip: boolean, uid: string, cape: string, orb: string, k: string): ReactNode {
+  const dark = "#2a1a12";
+  return (
+    <g key={k} transform={`translate(${r1(x)} ${r1(base)}) scale(${(flip ? -1 : 1) * s} ${s})`}>
+      <ellipse cx={0} cy={1} rx={26} ry={4} fill="#000000" opacity={0.35} />
+      <path d="M-12 -80 Q-44 -56 -58 -6 Q-44 -12 -30 -10 Q-22 -40 -6 -60 Z" fill={`url(#${uid}-tcape)`} />
+      <path d="M-58 -6 Q-44 -12 -30 -10 Q-40 -2 -50 0 Z" fill={mix(cape, "#ffd166", 0.5)} />
+      <path d="M-7 -30 L-9 -2 L-2 -2 L-1 -30 Z M2 -30 L3 -2 L10 -2 L8 -30 Z" fill="#5a4630" />
+      <path d="M-11 -3 L-1 -3 L-1 1 L-13 1 Z M2 -3 L12 -3 L14 1 L2 1 Z" fill="#3a2a1a" />
+      <path d="M-14 -80 L14 -80 L19 -28 L-19 -28 Z" fill={`url(#${uid}-ttunic)`} />
+      <path d="M-14 -50 L14 -50 L15 -45 L-15 -45 Z" fill="#c99a3b" />
+      <path d="M12 -76 Q22 -60 22 -44" stroke={`url(#${uid}-tskin)`} strokeWidth={6} strokeLinecap="round" fill="none" />
+      <path d="M22 -44 L40 -8" stroke="#dfe6ee" strokeWidth={2.4} strokeLinecap="round" />
+      <path d="M-12 -76 Q-24 -62 -26 -50" stroke={`url(#${uid}-tskin)`} strokeWidth={6} strokeLinecap="round" fill="none" />
+      <circle cx={-27} cy={-47} r={14} fill={orb} opacity={0.25} />
+      <circle cx={-27} cy={-47} r={5} fill={orb} /><circle cx={-28.5} cy={-48.5} r={1.8} fill="#ffffff" />
+      <path d="M-18 -104 Q-24 -80 -16 -66 L16 -66 Q22 -84 18 -104 Z" fill="#1c120c" />
+      <rect x={-4} y={-84} width={8} height={7} fill={`url(#${uid}-tskin)`} />
+      <circle cx={0} cy={-96} r={16} fill={`url(#${uid}-tskin)`} />
+      {toonEye(-6, -95, 4.6, 5.6, 0.5, -1, dark, uid, k + "e1")}
+      {toonEye(6.5, -95, 4.6, 5.6, 0.5, -1, dark, uid, k + "e2")}
+      <path d="M-3 -85 Q1 -83 4 -85" stroke={dark} strokeWidth={1} fill="none" strokeLinecap="round" />
+      <path d="M-34 -104 L0 -126 L34 -104 Q0 -97 -34 -104 Z" fill="#d6ad62" stroke="#8a6a2a" strokeWidth={0.8} />
+      <path d="M-22 -110 L0 -124 M22 -110 L0 -124 M-10 -106 L0 -125 M10 -106 L0 -125" stroke="#a07c3a" strokeWidth={0.5} />
+    </g>
+  );
+}
+
+/** Selva enevoada, criatura gigante no nevoeiro e a heroína no caminho de pedras. */
+function aniQuestArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const cape = pickOf(rng, ["#c0392b", "#d35400", "#8e44ad", "#2471a3"]);
+  const orb = pickOf(rng, ["#7dfcff", "#a8ff60", "#ffd166", "#ff8fe0"]);
+  const leafC = ["#0f4a3a", "#14614a", "#1d7a55", "#0b3a2e"];
+  return (
+    <g key="aq">
+      {toonDefs(uid, { cape, tunic: mix(pal.accent, "#e9d8a6", 0.6), skin: "#c98a5a" })}
+      <rect width={200} height={300} fill="#103a33" />
+      <rect width={200} height={200} fill="#cfe9e2" opacity={0.55} />
+      <circle cx={100} cy={70} r={120} fill="#eafff8" opacity={0.35} filter={`url(#${uid}-blur)`} />
+      {/* Criatura colossal no nevoeiro. */}
+      <g opacity={0.42} fill="#0d3a30" filter={`url(#${uid}-soft)`}>
+        <path d="M30 150 Q20 90 70 60 Q100 42 140 52 Q176 62 184 94 Q170 84 150 88 Q170 104 160 126 Q140 110 118 112 Q90 116 80 150 Z" />
+        <path d="M120 50 Q132 20 150 14 Q140 34 138 54 Z M146 58 Q170 34 188 34 Q172 50 160 66 Z" />
+      </g>
+      <circle cx={142} cy={80} r={3} fill={orb} opacity={0.85} /><circle cx={142} cy={80} r={8} fill={orb} opacity={0.2} />
+      {shafts(100, -20, 9, 0.8, "#ffffff", "aq-sh", 0.12)}
+      {/* Árvores e folhagem em camadas. */}
+      <g fill="#1f5a4a" opacity={0.6}><rect x={14} y={60} width={10} height={200} /><rect x={170} y={40} width={14} height={220} /></g>
+      <path d="M-10 230 Q100 196 210 232 L210 300 L-10 300 Z" fill="#14473b" />
+      <path d="M70 300 Q86 260 96 232 L106 232 Q118 262 138 300 Z" fill="#6f7f6a" opacity={0.75} />
+      {Array.from({ length: 8 }, (_, i) => <ellipse key={"stone" + i} cx={r1(86 + rng() * 28 + i * 2)} cy={r1(240 + i * 8)} rx={r1(5 + i)} ry={r1(2 + i * 0.4)} fill="#9aa89a" opacity={0.6} />)}
+      {toonAdventurer(100, 244, 1.12, rng() < 0.5, uid, cape, orb, "aq-hero")}
+      {/* Folhas em primeiro plano emoldurando o cartaz. */}
+      {Array.from({ length: 26 }, (_, i) => {
+        const left = i % 2 === 0, y = 10 + rng() * 280;
+        return leaf(left ? rng() * 26 - 8 : 208 - rng() * 26, y, 0.35 + rng() * 0.4, left ? -40 + rng() * 60 : 140 + rng() * 60, pickOf(rng, leafC), "aql" + i);
+      })}
+      {Array.from({ length: 30 }, (_, i) => <path key={"rain" + i} d={`M${r1(rng() * 200)} ${r1(rng() * 260)} l-1 7`} stroke="#ffffff" strokeWidth={0.35} opacity={0.35} />)}
+    </g>
+  );
+}
+
+/** Fundo dividido em duas cores, personagem alto com engenhoca e parceiros miúdos. */
+function aniDuoArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const coat = pickOf(rng, ["#2b2f45", "#3b2a4a", "#1f3a4a"]);
+  const gadget = pickOf(rng, ["#3a8dff", "#ff5a7a", "#33d29a"]);
+  const buddy = pickOf(rng, ["#9b6bff", "#ff9f43", "#2ec4b6"]);
+  const dark = "#1a1424";
+  return (
+    <g key="ad">
+      {toonDefs(uid, { coat, head: pickOf(rng, ["#e0a878", "#c98a5a", "#f1c7a5"]), buddy, gad: gadget, baby: "#ffcf9e" })}
+      <defs>
+        <linearGradient id={`${uid}-split`} x1="0" y1="0.2" x2="1" y2="0.8">
+          <stop offset="0" stopColor="#2a2fd8" /><stop offset="0.48" stopColor="#4a35c8" /><stop offset="0.62" stopColor="#c8365a" /><stop offset="1" stopColor="#ff8a3a" />
+        </linearGradient>
+      </defs>
+      <rect width={200} height={300} fill={`url(#${uid}-split)`} />
+      <circle cx={170} cy={210} r={70} fill="#ffb36b" opacity={0.35} filter={`url(#${uid}-blur)`} />
+      {/* Estrada com rastros de luz. */}
+      {[0, 1, 2, 3].map((i) => <path key={"road" + i} d={`M${120 + i * 22} 300 L${200} ${226 + i * 14}`} stroke="#ffe0b0" strokeWidth={0.8} strokeDasharray="7 5" opacity={0.6} />)}
+      {/* Personagem alto: casaco de gola alta, careca, nariz pontudo. */}
+      <g>
+        <path d="M70 300 Q64 170 92 120 Q112 98 150 104 Q178 116 182 170 L188 300 Z" fill={`url(#${uid}-tcoat)`} />
+        <path d="M96 118 Q120 132 150 108 L156 126 Q122 146 92 132 Z" fill={mix(coat, "#000000", 0.35)} />
+        <ellipse cx={128} cy={74} rx={24} ry={32} fill={`url(#${uid}-thead)`} />
+        <path d="M108 50 L112 34 L118 46 L124 30 L130 45 L137 31 L141 46 L148 36 L148 52 Q128 42 108 50 Z" fill="#e0662f" />
+        <circle cx={154} cy={80} r={8} fill={`url(#${uid}-thead)`} />
+        <path d="M106 52 Q128 44 150 52" stroke="#5a3a1e" strokeWidth={3} fill="none" />
+        <circle cx={118} cy={50} r={5} fill="#9fd8ff" stroke="#5a3a1e" strokeWidth={1.4} /><circle cx={136} cy={49} r={5} fill="#9fd8ff" stroke="#5a3a1e" strokeWidth={1.4} />
+        {toonEye(124, 66, 5.4, 4, 1, 1, dark, uid, "ad-e1")}
+        {toonEye(140, 66, 5.4, 4, 1, 1, dark, uid, "ad-e2")}
+        <path d="M118 61 L130 59 M134 59 L147 62" stroke={dark} strokeWidth={2.2} strokeLinecap="round" />
+        <path d="M132 94 Q142 96 150 92" stroke={dark} strokeWidth={1.2} fill="none" strokeLinecap="round" />
+        <circle cx={112} cy={150} r={4} fill="#ffd166" />
+        {/* Engenhoca na mão. */}
+        <path d="M168 150 Q182 160 176 182" stroke={`url(#${uid}-tcoat)`} strokeWidth={13} strokeLinecap="round" fill="none" />
+        <g transform="rotate(-24 182 180)"><rect x={170} y={172} width={36} height={14} rx={5} fill={`url(#${uid}-tgad)`} /><rect x={204} y={168} width={10} height={22} rx={3} fill={mix(gadget, "#ffffff", 0.3)} /><rect x={176} y={184} width={7} height={12} rx={2} fill={mix(gadget, "#000000", 0.3)} /></g>
+        <circle cx={176} cy={182} r={6} fill="#e8d6c4" />
+      </g>
+      {/* Bebê no ombro. */}
+      <g transform="translate(82 104)">
+        <ellipse cx={0} cy={10} rx={11} ry={12} fill="#3a4a8a" />
+        <circle cx={0} cy={-8} r={13} fill={`url(#${uid}-tbaby)`} />
+        {toonEye(-4.6, -8, 3.4, 4, 0.4, 0, dark, uid, "ad-b1")}
+        {toonEye(4.6, -8, 3.4, 4, 0.4, 0, dark, uid, "ad-b2")}
+        <path d="M0 -21 Q2 -30 7 -31" stroke="#ff8a3a" strokeWidth={1.6} fill="none" strokeLinecap="round" />
+        <circle cx={0} cy={1} r={2.6} fill="#5ab0ff" />
+      </g>
+      {/* Parceiro baixinho e peludo na frente. */}
+      <g transform="translate(58 240) scale(0.9)">
+        <ellipse cx={0} cy={4} rx={30} ry={5} fill="#000000" opacity={0.3} />
+        <path d="M-26 0 Q-30 -46 0 -50 Q30 -46 26 0 Z" fill={`url(#${uid}-tbuddy)`} />
+        <path d="M-20 -44 L-26 -62 L-10 -48 Z M20 -44 L26 -62 L10 -48 Z" fill={`url(#${uid}-tbuddy)`} />
+        {toonEye(-8, -30, 7, 8, 0.6, -1, dark, uid, "ad-m1")}
+        {toonEye(9, -30, 7, 8, 0.6, -1, dark, uid, "ad-m2")}
+        <path d="M-6 -14 Q0 -12 6 -14" stroke={dark} strokeWidth={1.4} fill="none" strokeLinecap="round" />
+        <g transform="rotate(-18 24 -20)"><rect x={18} y={-26} width={22} height={8} rx={3} fill={`url(#${uid}-tgad)`} /><circle cx={40} cy={-22} r={5} fill={mix(gadget, "#ffffff", 0.35)} /></g>
+      </g>
+    </g>
+  );
+}
+
+/** Quarto escuro: turma de costas diante de uma tela com cara de vilão. */
+function aniScreenArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const frame = pickOf(rng, ["#4cc76b", "#ff7a4d", "#b07cff", "#35b6e8"]);
+  const dark = "#10121c";
+  const faces = [pickOf(rng, ["#ff9f68", "#ffd166"]), pickOf(rng, ["#7bdff2", "#c3f584"]), pickOf(rng, ["#ff8fab", "#b8a1ff"])];
+  return (
+    <g key="as">
+      {toonDefs(uid, { frame, f0: faces[0], f1: faces[1], f2: faces[2] })}
+      <rect width={200} height={300} fill="#0b1a3a" />
+      <circle cx={100} cy={140} r={150} fill="#3a7bd5" opacity={0.35} filter={`url(#${uid}-blur)`} />
+      {/* Aparelho com olhos-câmera e sobrancelhas de LED. */}
+      <g>
+        <circle cx={62} cy={70} r={22} fill={`url(#${uid}-tframe)`} /><circle cx={138} cy={70} r={22} fill={`url(#${uid}-tframe)`} />
+        {toonEye(62, 70, 15, 13, 0.3, 0, dark, uid, "as-e1")}
+        {toonEye(138, 70, 15, 13, -0.3, 0, dark, uid, "as-e2")}
+        <path d="M44 52 L80 62 M120 62 L156 52" stroke={dark} strokeWidth={6} strokeLinecap="round" />
+        <rect x={26} y={74} width={148} height={128} rx={18} fill={`url(#${uid}-tframe)`} />
+        <rect x={36} y={90} width={128} height={100} rx={6} fill="#0d2a52" />
+        <rect x={36} y={90} width={128} height={100} rx={6} fill="#7fd6ff" opacity={0.25} />
+        <circle cx={100} cy={82} r={2} fill="#9dff9d" />
+        {/* Turma assustada dentro da tela. */}
+        {faces.map((c, i) => {
+          const fx = 66 + i * 34, fy = 140 + (i === 1 ? 10 : 0);
+          return <g key={"face" + i}>
+            <circle cx={fx} cy={fy} r={17} fill={`url(#${uid}-tf${i})`} />
+            {toonEye(fx - 6, fy - 3, 5, 6.4, i === 0 ? 0.6 : -0.4, 1, dark, uid, "fe" + i + "a")}
+            {toonEye(fx + 6, fy - 3, 5, 6.4, i === 0 ? 0.6 : -0.4, 1, dark, uid, "fe" + i + "b")}
+            <ellipse cx={fx} cy={fy + 9} rx={3} ry={3.6} fill="#3a0d1a" />
+          </g>;
+        })}
+        <rect x={36} y={90} width={128} height={18} fill="#ffffff" opacity={0.08} />
+      </g>
+      {/* Plateia de costas em primeiro plano, com contorno de luz da tela. */}
+      {[{ x: 24, s: 1.15, ear: 1 }, { x: 176, s: 1.2, ear: 2 }, { x: 96, s: 0.9, ear: 0 }].map((p, i) => (
+        <g key={"back" + i} transform={`translate(${p.x} 300) scale(${p.s})`}>
+          <path d="M-46 0 Q-44 -42 -20 -50 L20 -50 Q44 -42 46 0 Z" fill={dark} stroke="#7fd6ff" strokeWidth={1} strokeOpacity={0.6} />
+          <circle cx={0} cy={-70} r={24} fill={dark} stroke="#7fd6ff" strokeWidth={1} strokeOpacity={0.7} />
+          {p.ear === 1 && <path d="M-34 -78 Q0 -86 34 -78 L30 -74 Q0 -80 -30 -74 Z M-16 -82 Q0 -104 16 -82 Z" fill={dark} stroke="#7fd6ff" strokeWidth={0.8} strokeOpacity={0.6} />}
+          {p.ear === 2 && <g fill={dark} stroke="#7fd6ff" strokeWidth={0.8} strokeOpacity={0.6}><ellipse cx={-12} cy={-104} rx={6} ry={16} /><ellipse cx={12} cy={-104} rx={6} ry={16} /></g>}
+        </g>
+      ))}
+    </g>
+  );
+}
+
 /* ------------------------------ pôster ------------------------------ */
 
 function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "full" | "title" | "art" }) {
@@ -1208,13 +1579,25 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
   const premium = family !== "comedia" && family !== "animacao";
   SILHOUETTE = premium;
   const art = illustration(family, genreId, rng, pal, uid, plan.n, plan.giants);
+  // Composições de "cartaz de estúdio" (sorteio próprio, não altera os demais).
+  const crng = seededRand(seed + 303);
+  const cr = crng();
+  const studioComp: "ensemble" | "embrace" | "hero" | "aniQuest" | "aniDuo" | "aniScreen" | null = detail === "art" || plan.giants ? null
+    : family === "animacao" ? (cr < 0.17 ? "aniQuest" : cr < 0.34 ? "aniDuo" : cr < 0.52 ? "aniScreen" : null)
+    : ["super", "acao", "ficcao"].includes(family) && plan.n <= 2 && cr < 0.3 ? "hero"
+    : ["romance", "drama", "musical", "biografico"].includes(family) && plan.n <= 2 && cr < 0.3 ? "embrace"
+    : ["drama", "ficcao", "fantasia", "aventura", "noir", "biografico", "musical", "romance", "terror", "western"].includes(family) && plan.n >= 2 && cr < 0.36 ? "ensemble"
+    : null;
+  const studioArt = studioComp === "hero" ? heroArt(crng, pal, uid) : studioComp === "embrace" ? embraceArt(crng, pal, uid) : studioComp === "ensemble" ? ensembleArt(crng, pal, uid, plan.n)
+    : studioComp === "aniQuest" ? aniQuestArt(crng, pal, uid) : studioComp === "aniDuo" ? aniDuoArt(crng, pal, uid) : studioComp === "aniScreen" ? aniScreenArt(crng, pal, uid) : null;
   SILHOUETTE = false;
   // Camada de atmosfera (raios, névoa, partículas) com sementes próprias,
   // para não alterar a composição sorteada de cada filme.
   const prng = seededRand(seed + 101);
   const lightX = 40 + prng() * 120;
   const style = TITLE_STYLE[family] || "serif";
-  const layout = TITLE_LAYOUT[family] ?? Math.floor(rng() * 2);
+  const layout0 = TITLE_LAYOUT[family] ?? Math.floor(rng() * 2);
+  const layout = studioComp ? 0 : layout0;
   const tags = TAGLINES[genreId] || TAGLINES[family] || TAGLINES.drama;
   const tagline = tags[Math.floor(rng() * tags.length)];
   // Tipografia do título conforme gênero e palavras do título.
@@ -1238,7 +1621,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
   const cartoon = family === "comedia" || family === "holiday" || family === "animacao";
   const exposureOk = ["drama", "terror", "noir", "romance", "ficcao", "biografico", "musical"].includes(family);
   const roll = rng();
-  const comp: "classic" | "symbol" | "exposure" = cartoon || detail === "art" || plan.giants || plan.n >= 3 ? "classic" : roll < 0.24 ? "symbol" : roll < 0.46 && exposureOk ? "exposure" : "classic";
+  const comp: "classic" | "symbol" | "exposure" | "studio" = studioComp ? "studio" : cartoon || detail === "art" || plan.giants || plan.n >= 3 ? "classic" : roll < 0.24 ? "symbol" : roll < 0.46 && exposureOk ? "exposure" : "classic";
   const symMotif = kwMotif || GENRE_MOTIF[genreId] || GENRE_MOTIF[family] || "star";
   const headFlip = rng() < 0.5;
   const full = detail === "full";
@@ -1248,7 +1631,8 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
     ...cast.map((c) => c.toUpperCase()),
     info.director ? `DIREÇÃO ${info.director.toUpperCase()}` : "",
   ].filter(Boolean).join("  ");
-  const lightBg = ["comedia", "animacao", "drama", "biografico"].includes(family);
+  // Cartazes de animação "de estúdio" têm fundo escuro/saturado: texto claro.
+  const lightBg = ["comedia", "animacao", "drama", "biografico"].includes(family) && !(family === "animacao" && studioComp);
   const darkInk = parseInt(pal.ink.slice(1, 3), 16) < 128;
   const showText = detail !== "art";
   const inkStroke = darkInk ? "rgba(255,255,255,.5)" : "rgba(0,0,0,.45)";
@@ -1432,6 +1816,20 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
           <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="b" />
           <feMerge><feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
+        {/* Retratos: lado do rosto aceso, nuca e ombro de trás na sombra. */}
+        <linearGradient id={`${uid}-bshade`} x1="0" y1="0" x2="1" y2="0.25">
+          <stop offset="0" stopColor={mix(pal.sil, "#000000", 0.2)} />
+          <stop offset="0.38" stopColor={mix(pal.haze, "#000000", 0.25)} />
+          <stop offset="0.7" stopColor="#ffffff" />
+          <stop offset="1" stopColor="#ffffff" />
+        </linearGradient>
+        <linearGradient id={`${uid}-topfadeG`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="300">
+          <stop offset="0.42" stopColor="#ffffff" />
+          <stop offset="0.6" stopColor="#000000" />
+        </linearGradient>
+        <mask id={`${uid}-topfade`} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="300">
+          <rect width="200" height="300" fill={`url(#${uid}-topfadeG)`} />
+        </mask>
         <clipPath id={`${uid}-head`}><path d={HEAD_PROFILE} transform={headTf} /></clipPath>
         {/* Céu/fumaça pintados: textura de nuvem nas cores da paleta (fundo). */}
         <filter id={`${uid}-clouds`} x="0" y="0" width="100%" height="100%">
@@ -1450,7 +1848,13 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
           <feComposite in2="SourceGraphic" operator="in" />
         </filter>
       </defs>
-      {comp === "exposure" ? (
+      {comp === "studio" ? (
+        <g>
+          <rect width="200" height="300" fill={`url(#${uid}-bg)`} />
+          {!lightBg && <rect width="200" height="300" fill="#fff" filter={`url(#${uid}-clouds)`} opacity={0.3} style={{ mixBlendMode: "screen" }} />}
+          {studioArt}
+        </g>
+      ) : comp === "exposure" ? (
         <g>
           <rect width="200" height="300" fill={lightBg ? mix(pal.top, "#ffffff", 0.55) : mix(pal.bot, "#000000", 0.45)} />
           {kwMotif && <g opacity={0.35}>{motifArt(kwMotif, headFlip ? 52 : 148, layout === 0 ? 40 : 262, 0.42, pal.glow, pal.accent, pal.bot, rng, "exm")}</g>}
@@ -1527,7 +1931,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
       {showText && full && <rect width="200" height="34" fill={`url(#${uid}-scrimT)`} />}
       {full && <rect width="200" height="300" fill={`url(#${uid}-sheen)`} style={{ mixBlendMode: "screen" }} />}
       {full && <rect x="3.5" y="3.5" width="193" height="293" fill="none" stroke={lightBg ? "rgba(0,0,0,.14)" : pal.glow} strokeOpacity={lightBg ? 1 : 0.16} strokeWidth="0.45" />}
-      {detail !== "art" && genreDecor(family, pal, seededRand(seed + 7), uid, titleTop)}
+      {detail !== "art" && !(family === "animacao" && studioComp) && genreDecor(family, pal, seededRand(seed + 7), uid, titleTop)}
       {showText && (
         <g>
           {full && cast.length > 0 && (() => {
