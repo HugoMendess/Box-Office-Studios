@@ -1211,6 +1211,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   const perkBonus = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p);
   const samples: { us: number; global: number; intl: number; drop: number; legs: number; drag: number }[] = [];
   let globalCap = Infinity;
+  let satBoost = 1;
   const swRivals = secondWeekendRivals(st, year, week, p.id);
   for (let i = 0; i < samplesN; i++) {
     const o = computeOpening({
@@ -1227,6 +1228,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
     let us = compressOpening(rawUS, false, marketEra(st));
     const anchor = franchiseAnchor(st, p, us, reviews);
     globalCap = Number((anchor as any).globalCap ?? Infinity);
+    satBoost = Number((anchor as any).satBoost ?? 1);
     us *= anchor.k;
     const kc = rawUS > 0 ? us / rawUS : 1;
     const drag = competitionDrag(us, sameWeek.map((c) => c.openingUS), holdovers.map((c) => c.openingUS));
@@ -1243,7 +1245,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   const at = (q: number) => samples[Math.min(samples.length - 1, Math.floor(q * samples.length))];
   const mid = at(0.5);
   // A projeção nunca conta com o fenômeno de boca a boca (é sempre surpresa).
-  const run = projectRun(mid.us, mid.intl, mid.drop, mid.legs, saturationScale(st), maxIntlRatioFor(st));
+  const run = projectRun(mid.us, mid.intl, mid.drop, mid.legs, saturationScale(st) * satBoost, maxIntlRatioFor(st));
   // Sequência: a carreira não passa do teto da franquia.
   const capK = run.us + run.intl > globalCap ? globalCap / (run.us + run.intl) : 1;
   const totalUS = run.us * capK;
@@ -1613,6 +1615,9 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
     prevGlobal: Number(source.theatricalGlobal || source.theatrical || 0), love, chapter, fatigue, mPrev, mNew,
     intlRatioCap: sequelIntlRatioCap(source),
     globalCap: sequelGlobalCap(source, love, mRatioRef),
+    // Franquia amada com campanha à altura: o público não "esgota" tão cedo
+    // (a base de fãs soma ao público novo), então a sequência pode superar o original.
+    satBoost: p.sequel && mRatioRef >= 0.95 && qNew >= qPrev - 3 ? 1 + 0.35 * love : 1,
   };
 }
 
@@ -1788,6 +1793,7 @@ function activateScheduledReleases(st: GameState) {
     const sequelLift = sequelDemandMultiplier(sequelSource, !!p.sequel, marketingTotal(p), productionChapter(st, p));
     const vfxLift = EVENT_GENRES.includes(p.genre) ? 1 + facilityLevel(st, "vfx") * 0.03 : 1;
     let sequelCap = Infinity;
+    let sequelSat = 1;
     let opening = computeOpening({
       production: productionValue,
       quality,
@@ -1828,6 +1834,7 @@ function activateScheduledReleases(st: GameState) {
     {
       const anchor = franchiseAnchor(st, p, opening.openingUS, reviews);
       sequelCap = Number((anchor as any).globalCap ?? Infinity);
+      sequelSat = Number((anchor as any).satBoost ?? 1);
       if (anchor.k !== 1) opening = { ...opening, openingUS: opening.openingUS * anchor.k, openingIntl: opening.openingIntl * anchor.k };
       // Gêneros-evento e filmes grandes: o exterior sempre supera os EUA.
       const minR = minIntlRatio(p.genre, tier, productionValue);
@@ -1906,6 +1913,7 @@ function activateScheduledReleases(st: GameState) {
       dropFactor: opening.dropFactor,
       sleeper: opening.sleeper || undefined,
       globalCap: Number.isFinite(sequelCap) ? sequelCap : undefined,
+      satBoost: sequelSat > 1 ? sequelSat : undefined,
       intlMult: opening.intlRatio,
       intlLegs: opening.intlLegs,
       quality,
@@ -2036,7 +2044,7 @@ function processReleases(st: GameState) {
         // estabiliza depois). EUA e internacional têm curvas próprias.
         const weekend = r.weeklyUS.length + 1;
         const legs = r.intlLegs ?? defaultIntlLegs(r.genreId);
-        const cumGlobal = Number(r.theatricalGlobal || r.theatrical || 0) / saturationScale(st);
+        const cumGlobal = Number(r.theatricalGlobal || r.theatrical || 0) / (saturationScale(st) * (r.satBoost || 1));
         let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "us", cumGlobal, sleeper: r.sleeper })) * rand(0.95, 1.04);
         let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: r.sleeper })) * rand(0.95, 1.04);
         // Sequência perto do teto da franquia: o público já esgotou, as quedas aceleram.
