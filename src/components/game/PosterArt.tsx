@@ -1074,20 +1074,22 @@ function genreDecor(family: string, pal: Pal, rng: Rng, uid: string, titleY: num
  * logotipos de cada formato premium (IMAX, 3D, PLF e 4DX), lado a lado.
  */
 const FORMAT_ORDER = ["imax", "plf", "4dx", "3d"];
-const FORMAT_W: Record<string, number> = { imax: 21, plf: 13, "4dx": 18, "3d": 11 };
-function formatLogo(id: string, x: number, uid: string, ink: string): ReactNode {
+const FORMAT_W: Record<string, number> = { imax: 24, plf: 13, "4dx": 18, "3d": 14 };
+function formatLogo(id: string, x: number, uid: string, ink: string, light = false): ReactNode {
   const cond = "'PF Anton', Impact, 'Arial Black', sans-serif";
   switch (id) {
     case "imax":
-      // Logotipo limpo: letras largas e sólidas, como nos cartazes IMAX.
+      // Orbitron larga com acabamento cromado: cara de tela gigante.
       return <g key={id} transform={`translate(${x} 0)`}>
-        <text x="10.5" y="7.3" textAnchor="middle" fontFamily="var(--font-ui), 'Arial Black', Arial, sans-serif" fontWeight={900} fontSize={7.6} letterSpacing={0.6} fill={ink} textLength={20.6} lengthAdjust="spacingAndGlyphs">IMAX</text>
+        <text x="12" y="7.6" textAnchor="middle" fontFamily="'PF Orbitron', 'Arial Black', sans-serif" fontWeight={700} fontSize={7.8} letterSpacing={0.4}
+          fill={light ? ink : `url(#${uid}-fmtchrome)`} stroke={light ? "none" : "rgba(0,0,0,.55)"} strokeWidth={0.35} style={{ paintOrder: "stroke" }} textLength={24} lengthAdjust="spacingAndGlyphs">IMAX</text>
       </g>;
     case "3d":
-      return <g key={id} transform={`translate(${x} 0)`} fontFamily={cond} fontSize={8} textAnchor="middle">
-        <text x="5" y="7.4" fill="#ff2a3d" opacity={0.9}>3D</text>
-        <text x="6.2" y="7.4" fill="#18d6ff" opacity={0.9}>3D</text>
-        <text x="5.6" y="7.4" fill={ink}>3D</text>
+      // Anaglifo: cópias vermelha e ciano deslocadas + letra cheia com contorno.
+      return <g key={id} transform={`translate(${x} 0)`} fontFamily="'PF Anton', Impact, 'Arial Black', sans-serif" fontSize={10.4} textAnchor="middle">
+        <text x="6" y="8.6" fill="#ff2a3d" opacity={0.95}>3D</text>
+        <text x="8.2" y="8.6" fill="#18d6ff" opacity={0.95}>3D</text>
+        <text x="7.1" y="8.6" fill={light ? ink : "#ffffff"} stroke={light ? "rgba(255,255,255,.7)" : "rgba(0,0,0,.6)"} strokeWidth={0.45} style={{ paintOrder: "stroke" }}>3D</text>
       </g>;
     case "plf":
       return <g key={id} transform={`translate(${x} 0)`}>
@@ -1095,7 +1097,7 @@ function formatLogo(id: string, x: number, uid: string, ink: string): ReactNode 
       </g>;
     case "4dx":
       return <g key={id} transform={`translate(${x} 0)`}>
-        <g stroke={`url(#${uid}-fmt4dx)`} strokeWidth={0.6} strokeLinecap="round">
+        <g stroke="#c17cff" strokeWidth={0.6} strokeLinecap="round">
           <line x1="0.4" y1="2.6" x2="3.2" y2="2.6" /><line x1="0" y1="4.4" x2="3.6" y2="4.4" /><line x1="0.4" y1="6.2" x2="3.2" y2="6.2" />
         </g>
         <text x="11" y="7.4" textAnchor="middle" fontFamily={cond} fontSize={8} fontStyle="italic" fill={`url(#${uid}-fmt4dx)`} transform="skewX(-8)">4DX</text>
@@ -1117,6 +1119,7 @@ function formatLine(formats: string[], uid: string, ink: string, light = false):
   return (
     <g key="fmt" transform={`translate(${r1(100 - (total * sc) / 2)} ${r1(296.6 - 10.4 * sc)}) scale(${r1(sc * 100) / 100})`}>
       <defs>
+        <linearGradient id={`${uid}-fmtchrome`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset=".5" stopColor="#e4ecf5" /><stop offset=".56" stopColor="#9fb0c4" /><stop offset="1" stopColor="#f4f8fc" /></linearGradient>
         <linearGradient id={`${uid}-fmt4dx`} x1="0" x2="1"><stop offset="0" stopColor="#b678ff" /><stop offset="1" stopColor="#ff5cb4" /></linearGradient>
       </defs>
       {/* Pílula translúcida: os selos ficam legíveis sobre qualquer arte. */}
@@ -1130,7 +1133,7 @@ function formatLine(formats: string[], uid: string, ink: string, light = false):
         x += FORMAT_W[id];
         return [
           <rect key={"s" + i} x={r1(at - gap / 2 - 0.15)} y="0.6" width="0.3" height="7.4" fill={ink} opacity={0.28} />,
-          formatLogo(id, r1(at), uid, ink),
+          formatLogo(id, r1(at), uid, ink, light),
         ];
       })}
     </g>
