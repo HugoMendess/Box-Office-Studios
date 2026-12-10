@@ -1592,48 +1592,41 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   // Crescimento realista: mesmo sequências amadas raramente passam de ~1,4x
   // a estreia anterior (um original de US$ 650M não vira US$ 1B só por ser sequência).
   hi = clamp(hi, 0.3, Math.min(eventG ? 1.45 : 1.35, 1.02 + 0.4 * love));
-  // Teto absoluto da franquia: o 1º filme é a referência. Sem isso, cada
-  // capítulo crescia um pouco sobre o anterior e o ganho se acumulava
-  // (2 → 3 → 4 subindo sem parar só com marketing pesado).
-  const datedFilms = [...franchiseFilms, source].filter((f: any) => Number(f.openingUS || f.weeklyUS?.[0] || 0) > 0)
-    .sort((a: any, b: any) => (Number(a.releaseYear || a.ano || 0) * 60 + Number(a.releaseWeek || a.week || 0)) - (Number(b.releaseYear || b.ano || 0) * 60 + Number(b.releaseWeek || b.week || 0)));
-  const firstOpening = Number(datedFilms[0]?.openingUS || datedFilms[0]?.weeklyUS?.[0] || prevOpening);
-  const franchiseCeiling = Math.max(prevOpening * 0.9, firstOpening * (1.12 + 0.33 * love) * (eventG ? 1.05 : 1));
-  const cap = Math.min(refOpening * hi, franchiseCeiling);
+  const cap = refOpening * hi;
   // Piso de fãs: mesmo um capítulo ruim é visto pelos fãs no 1º fim de semana
   // (desde que haja campanha). O estrago vem depois, no boca a boca.
   const mRatio = clamp(mRatioRef, 0.1, 1);
   const floor = p.sequel ? prevOpening * (0.4 + 0.25 * love) * Math.sqrt(mRatio) : 0;
   // Acima do teto passa só um resto pequeno, e nunca mais que 8% além dele.
-  let soft = openingUS > cap ? Math.min(cap * 1.03, cap + (openingUS - cap) * 0.04) : openingUS;
+  let soft = openingUS > cap ? Math.min(cap * 1.08, cap + (openingUS - cap) * 0.06) : openingUS;
   if (soft < floor) soft = floor;
   // Fãs que amaram o anterior puxam a estreia: com campanha à altura e um
   // filme pelo menos tão bom, a sequência se aproxima do teto da franquia
   // (como as franquias dos rivais, que crescem filme a filme).
   if (p.sequel && love >= 0.35 && mRatioRef >= 0.95 && qNew >= qPrev - 3) {
-    const target = cap * 0.88;
-    if (soft < target) soft += (target - soft) * clamp(0.2 + love * 0.3, 0, 0.5);
+    const target = cap * 0.92;
+    if (soft < target) soft += (target - soft) * clamp(0.35 + love * 0.4, 0, 0.75);
   }
   const fatigue = !p.sequel ? 1 : chapter <= 2 ? 1 : chapter === 3 ? 0.93 : 0.9 * Math.pow(0.96, Math.max(0, chapter - 4));
   return {
     k: openingUS > 0 ? soft / openingUS : 1, cap, floor, prevOpening, prevTitle: String(source.titulo || source.title || ""),
     prevGlobal: Number(source.theatricalGlobal || source.theatrical || 0), love, chapter, fatigue, mPrev, mNew,
     intlRatioCap: sequelIntlRatioCap(source),
-    globalCap: sequelGlobalCap(source, datedFilms, love),
+    globalCap: sequelGlobalCap(source, love, mRatioRef),
   };
 }
 
 /**
- * Teto de carreira mundial de uma sequência: no máximo ~1,1x a 1,4x o
- * filme anterior (conforme o amor do público) e sem acumular capítulo a
- * capítulo além de ~1,6x o primeiro filme. Marketing pesado não fura o teto.
+ * Teto de carreira mundial de uma sequência em relação ao filme anterior:
+ * franquias amadas com campanha à altura podem crescer até ~1,8x; com
+ * campanha fraca (só TV Spot) a sequência não passa muito do anterior.
+ * Evita o salto irreal de US$ 500M → US$ 1,5B sem esforço de marketing.
  */
-function sequelGlobalCap(source: any, films: any[], love: number) {
-  const g = (f: any) => Number(f?.theatricalGlobal || f?.theatrical || 0);
-  const prev = g(source);
+function sequelGlobalCap(source: any, love: number, mRatio: number) {
+  const prev = Number(source?.theatricalGlobal || source?.theatrical || 0);
   if (prev <= 0) return Infinity;
-  const first = g(films[0]) || prev;
-  return Math.min(prev * (1.1 + 0.3 * love), Math.max(prev, first * (1.25 + 0.35 * love)));
+  const growth = 1.2 + 0.6 * love;
+  return prev * growth * Math.pow(clamp(mRatio, 0.3, 1), 0.4);
 }
 
 /**
@@ -1646,7 +1639,7 @@ function sequelIntlRatioCap(source: any) {
   const global = Number(source?.theatricalGlobal || source?.theatrical || 0);
   const intl = Number(source?.theatricalIntl || Math.max(0, global - us));
   if (us <= 0 || intl <= 0) return Infinity;
-  return (intl / us) * 1.02;
+  return (intl / us) * 1.15;
 }
 
 function sequelCompetitionMultiplier(sameWeekend: any[], sequel: boolean) {
@@ -2050,8 +2043,8 @@ function processReleases(st: GameState) {
         if (r.globalCap && r.globalCap > 0) {
           const room = r.globalCap - Number(r.theatricalGlobal || r.theatrical || 0);
           const wk = us + intl;
-          const lim = Math.max(0, room) * 0.45;
-          if (wk > lim && wk > 0) { const k = Math.max(0.12, lim / wk); us *= k; intl *= k; }
+          const lim = Math.max(0, room) * 0.6;
+          if (wk > lim && wk > 0) { const k = Math.max(0.3, lim / wk); us *= k; intl *= k; }
         }
         if (r.sleeper && weekend === 3 && us > prevU) {
           const growth = Math.round((us / prevU - 1) * 100);

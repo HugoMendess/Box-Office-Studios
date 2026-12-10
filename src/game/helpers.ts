@@ -248,7 +248,7 @@ export function saturationScale(st: { ano: number; week?: number; startYear: num
   // Começo do jogo: o público "esgota" por volta de US$ 400M e 1B é façanha.
   // Com 15–20 anos de mercado, o ponto de saturação passa de US$ 900M e
   // fenômenos na casa dos US$ 2–3B voltam a ser possíveis (raros).
-  return 0.36 + 0.9 * recordEra(st);
+  return 0.46 + 0.85 * recordEra(st);
 }
 
 /** Teto da razão exterior/EUA no acumulado: o mundo cresce com o tempo. */
