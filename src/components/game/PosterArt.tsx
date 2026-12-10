@@ -1617,8 +1617,21 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
           )}
           {full && info.rating && (
             <g>
-              <rect x="8" y="285" width="20" height="10" rx="1.5" fill="none" stroke={lightBg && !darkInk ? pal.sil : pal.ink} strokeWidth="0.8" opacity="0.8" />
-              <text x="18" y="292.6" textAnchor="middle" fontSize="5.6" fontWeight="900" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.85" fontFamily="var(--font-ui), Arial, sans-serif">{info.rating}</text>
+              {(() => {
+                // Selo de classificação: bloco sólido + moldura dupla e sigla condensada alta.
+                const r = String(info.rating);
+                const w = Math.max(15, r.length * 3.9 + 6);
+                // Fundo na cor de destaque do pôster (a mesma da data), levemente escurecida.
+                const fillC = mix(pal.accent, "#000000", 0.12);
+                const [cr, cg, cb] = rgb01(fillC);
+                const inkDark = cr * 0.299 + cg * 0.587 + cb * 0.114 < 0.5;
+                return <g>
+                  <rect x="7.2" y="284.2" width={r1(w + 1.6)} height="12.2" rx="1.6" fill="none" stroke={pal.accent} strokeWidth="0.35" opacity="0.7" />
+                  <rect x="8" y="285" width={r1(w)} height="10.6" rx="1" fill={fillC} />
+                  <text x={r1(8 + w / 2)} y="293.7" textAnchor="middle" fontFamily="'PF Oswald', 'Arial Narrow', Impact, sans-serif" fontWeight={700} fontSize="8.4" letterSpacing="0.35"
+                    fill={inkDark ? "#ffffff" : mix(pal.accent, "#000000", 0.82)} {...(r.length >= 4 ? { textLength: r1(w - 4), lengthAdjust: "spacingAndGlyphs" as const } : {})}>{r}</text>
+                </g>;
+              })()}
             </g>
           )}
           {full && (info.formats || []).length > 0 && formatLine(info.formats || [], uid, lightBg && !darkInk ? pal.sil : pal.ink, lightBg)}
