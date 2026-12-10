@@ -161,6 +161,8 @@ export const MARKETING_OPTIONS = [
   { id: "viral", nome: "Viral Stunt", icone: "✹", valor: 13_000_000, impacto: 9 },
   { id: "imax", nome: "IMAX / Premium Format", icone: "▣", valor: 22_000_000, impacto: 10, nota: "Telas gigantes: ingresso mais caro (melhor em filmes-evento)" },
   { id: "3d", nome: "Lançamento em 3D", icone: "👓", valor: 15_000_000, impacto: 6, nota: "Conversão 3D: ingresso 3D mais caro em ação, fantasia, animação e sci-fi" },
+  { id: "plf", nome: "Salas PLF (Premium Large Format)", icone: "🎦", valor: 12_000_000, impacto: 6, nota: "Telas premium grandes com som imersivo: ingresso mais caro, rende mais em filmes-evento" },
+  { id: "4dx", nome: "Lançamento em 4DX", icone: "💺", valor: 9_000_000, impacto: 5, nota: "Poltronas que se mexem, vento e água: ótimo para ação, aventura e terror" },
 ];
 
 export const SKIN_TONES = ["#f4c9a5", "#e0ac7f", "#c68a5f", "#a56b40", "#7d4e2c", "#5a3620"];

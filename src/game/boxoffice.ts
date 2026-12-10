@@ -217,6 +217,21 @@ export function runWeeks(v: unknown) {
   return Math.max(3, Math.min(MAX_CINEMA_WEEKS, n));
 }
 
+/**
+ * Carreira projetada nos cinemas, semana a semana, com a saturação do público
+ * (a mesma do lançamento real). `scale` = saturationScale da era atual.
+ */
+export function projectRun(openUS: number, openIntl: number, drop: number, intlLegs: number | undefined, scale: number, maxIntlRatio = Infinity) {
+  let u = openUS, i = openIntl, cu = u, ci = i;
+  for (let w = 2; w <= CINEMA_WEEKS; w++) {
+    const cumGlobal = (cu + ci) / Math.max(0.1, scale);
+    u *= 1 - weeklyDrop({ secondWeekendDrop: drop, weekend: w, region: "us", cumGlobal });
+    i *= 1 - weeklyDrop({ secondWeekendDrop: drop, weekend: w, region: "intl", intlLegs, cumGlobal });
+    cu += u; ci += i;
+  }
+  return { us: cu, intl: Math.min(ci, cu * maxIntlRatio) };
+}
+
 /** Quantas vezes a estreia o filme deve fazer nos 15 fins de semana (sem saturação). */
 export function legsMultiplier(secondWeekendDrop: number, region: "us" | "intl" = "us", intlLegs?: number, sleeper = false) {
   let cur = 1, sum = 1;
@@ -237,7 +252,7 @@ export function saturationDrop(cumGlobal: number) {
   // acelera a queda semanal. Passar de US$ 2B exige um fenômeno de verdade.
   // Curva mais íngreme: 1,5B já é raro, 2B exige um fenômeno e 3B+ só
   // aparece depois de muitos anos de mercado crescendo (saturationScale).
-  return clamp((cumGlobal - 0.85e9) / 1e9 * 0.34, 0, 0.55);
+  return clamp((cumGlobal - 0.75e9) / 1e9 * 0.45, 0, 0.55);
 }
 
 /**
@@ -456,7 +471,12 @@ export function computeOpening(opts: {
     smallBudgetEfficiency * production * qualityShare * scaleByTier * productionScale * totalBudgetScale * genreScale * mktBoost * trendBoost * seasonBoost * decemberBoost * sequelBoost * luck * breakout * opts.eventMult;
   // Parte do P&A se converte diretamente em awareness e compra de ingressos
   // na estreia; qualidade continua determinando se o público sustenta a procura.
-  const awareness = mkt * (0.075 + q * 0.075) * (0.58 + impact / 150) * (isHorror ? 1.8 : isLean ? 1.15 : 1);
+  // Campanha vira ingresso: em gêneros baratos (terror acima de todos) cada
+  // dólar de marketing rende bem mais, e o gênero em alta amplifica o efeito.
+  // Acima de US$ 60M o retorno da verba extra diminui.
+  const awarenessSpend = mkt <= 60e6 ? mkt : 60e6 + (mkt - 60e6) * 0.45;
+  const trendAmp = 0.6 + clamp(opts.trendPct, 0, 100) / 125;
+  const awareness = awarenessSpend * (0.075 + q * 0.075) * (0.58 + impact / 150) * (isHorror ? 4.6 : isLean ? 4.3 : 1.15) * trendAmp;
   const brand = opts.brandStrength == null ? 1 : clamp(opts.brandStrength, 0, 1);
   const brandScale = isHorror ? 0.8 + 0.2 * brand : isLean ? 0.6 + 0.4 * brand : 0.45 + 0.55 * brand;
   const rawUS = Math.max(0.45e6, (fromProduction + awareness) * brandScale);

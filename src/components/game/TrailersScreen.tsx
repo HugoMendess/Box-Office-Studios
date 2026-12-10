@@ -12,7 +12,7 @@ import { findAnyFilm } from "@/game/lookup";
 
 type Upcoming = { filmId: string; titulo: string; studio: string; kind: TrailerKind; inWeeks: number; release: string; player: boolean; genre: string };
 
-const KIND_ICON: Record<TrailerKind, string> = { teaser: "👀", oficial: "🎬", final: "🔥", unico: "🎬" };
+const KIND_ICON: Record<TrailerKind, string> = { teaser: "👀", oficial: "🎬", final: "🔥", unico: "🎬", comiccon: "🎪" };
 
 function viewsLabel(v: number) {
   if (v >= 1000) return (v / 1000).toFixed(2).replace(".", ",") + " bi";

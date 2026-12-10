@@ -9,7 +9,7 @@ import { PageHead, Segmented } from "./bits";
 /* ranking das maiores pré-vendas da história.                          */
 /* ------------------------------------------------------------------ */
 
-type Live = { id: string; titulo: string; studio: string; open?: number; final?: number; acc: number; weeks: number; window: number; left: number; release: string; player: boolean };
+type Live = { id: string; titulo: string; studio: string; open?: number; final?: number; acc: number; global: number; weeks: number; window: number; left: number; release: string; player: boolean };
 
 /** Filmes com pré-venda aberta (ou fechada) que ainda não estrearam. */
 function livePresales(st: GameState): Live[] {
@@ -20,7 +20,7 @@ function livePresales(st: GameState): Live[] {
     const left = weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek);
     if (left < 0) return;
     const acc = Number(ps.final || ps.acc || ps.open || 0);
-    out.push({ id: String(f.id), titulo: filmTitle(f), studio, open: ps.open, final: ps.final, acc, weeks: Math.max(1, Number(ps.weeks || 1)), window: Number(ps.window || ps.weeks || 1), left, release: gameDateLabel(f.releaseYear, f.releaseWeek), player });
+    out.push({ id: String(f.id), titulo: filmTitle(f), studio, open: ps.open, final: ps.final, acc, global: acc * Number(ps.gmult || 1.8), weeks: Math.max(1, Number(ps.weeks || 1)), window: Number(ps.window || ps.weeks || 1), left, release: gameDateLabel(f.releaseYear, f.releaseWeek), player });
   };
   st.scheduledReleases.forEach((p) => add(p, true, st.studio));
   st.marketFilms.forEach((f) => { if (f.stage === "upcoming") add(f, false, f.studioNome); });
@@ -34,7 +34,7 @@ function presaleHistory(st: GameState): PresaleEntry[] {
   const add = (f: any, player: boolean, studio: string) => {
     if (!f?.presale?.final || seen.has(String(f.id))) return;
     seen.add(String(f.id));
-    out.push({ filmId: String(f.id), titulo: filmTitle(f), studio, genre: f.genreId || f.genre || "", value: f.presale.final, open: f.presale.open, projected: 0, year: Number(f.releaseYear || f.ano || st.ano), week: Number(f.releaseWeek || 1), player });
+    out.push({ filmId: String(f.id), titulo: filmTitle(f), studio, genre: f.genreId || f.genre || "", value: f.presale.final, global: f.presale.final * Number(f.presale.gmult || 1.8), open: f.presale.open, projected: 0, year: Number(f.releaseYear || f.ano || st.ano), week: Number(f.releaseWeek || 1), player });
   };
   ([...st.history, ...st.activeReleases, ...st.scheduledReleases] as any[]).forEach((f) => add(f, true, st.studio));
   ([...st.marketFilms, ...(st.releasedFilms || [])] as any[]).forEach((f) => add(f, !!f.isPlayer, f.studioNome || "—"));
@@ -60,7 +60,7 @@ export function PresaleScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
     <div className="screen trl-screen">
       <PageHead kicker="Mercado" icon="🎟️" title="Pré-venda" desc="Ingressos vendidos antes da estreia: o termômetro mais confiável do fim de semana de abertura." />
       <div className="trl-kpis">
-        <div className="trl-kpi gold"><small>Recorde histórico</small><b>{record ? fmt(record.value) : "—"}</b><span>{record ? `"${record.titulo}" · ${record.studio} · ${record.year}` : "Nenhuma pré-venda registrada"}</span></div>
+        <div className="trl-kpi gold"><small>Recorde histórico</small><b>{record ? fmt(record.value) : "—"}</b>{record && <em className="ps-kglobal">{`${fmt(Number(record.global || record.value * 1.8))} global`}</em>}<span>{record ? `"${record.titulo}" · ${record.studio} · ${record.year}` : "Nenhuma pré-venda registrada"}</span></div>
         <div className="trl-kpi"><small>{`Maior de ${st.ano}`}</small><b>{yearBest ? fmt(yearBest.value) : "—"}</b><span>{yearBest ? `"${yearBest.titulo}" · ${yearBest.studio}` : "Ainda sem balanço este ano"}</span></div>
         <div className="trl-kpi"><small>Em andamento</small><b>{live.length}</b><span>filmes vendendo ingressos</span></div>
       </div>
@@ -72,8 +72,9 @@ export function PresaleScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
             <button key={l.id} type="button" className={"trl-row" + (l.player ? " mine" : "")} onClick={() => open(l.id)}>
               <span className={"trl-when" + (l.left <= 1 ? " now" : "")}><b>{l.left}</b><small>{l.left === 1 ? "sem. p/ estreia" : "sem. p/ estreia"}</small></span>
               <span className="trl-copy"><b>{l.titulo}</b><small>{`${l.studio} · estreia ${l.release}`}</small></span>
-              <span className="trl-num">
-                <b>{fmt(l.acc)}</b>
+              <span className="trl-num ps-num">
+                <span className="ps-pair"><em>EUA</em><b>{fmt(l.acc)}</b></span>
+                <span className="ps-pair global"><em>Global</em><b>{fmt(l.global)}</b></span>
                 <small>{`${l.weeks} ${l.weeks === 1 ? "semana" : "semanas"}${l.final ? " · balanço final" : ` de ${l.window}`}`}</small>
               </span>
             </button>
@@ -91,7 +92,11 @@ export function PresaleScreen({ st, dispatch }: { st: GameState; dispatch: Dispa
               <button key={e.filmId} type="button" className={"trl-row" + (e.player ? " mine" : "")} onClick={() => open(e.filmId)}>
                 <span className={"trl-rank" + (i < 3 ? " podium" : "")}>{i + 1}</span>
                 <span className="trl-copy"><b>{e.titulo}</b><small>{`${e.studio} · ${gameDateLabel(e.year, e.week)}${op ? ` · estreou com ${fmt(op)}` : ""}`}</small></span>
-                <span className="trl-num"><b>{fmt(e.value)}</b><small>{e.open ? `1º dia: ${fmt(e.open)}` : "pré-venda"}</small></span>
+                <span className="trl-num ps-num">
+                  <span className="ps-pair"><em>EUA</em><b>{fmt(e.value)}</b></span>
+                  <span className="ps-pair global"><em>Global</em><b>{fmt(Number(e.global || e.value * 1.8))}</b></span>
+                  <small>{e.open ? `1º dia: ${fmt(e.open)}` : "pré-venda"}</small>
+                </span>
               </button>
             );
           })}

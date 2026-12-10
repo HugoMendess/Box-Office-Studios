@@ -491,7 +491,7 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
                 <em>EUA {fmt(g.us)} ({Math.round(g.shareUS * 100)}%) · Mundo {fmt(g.intl)} ({Math.round(g.shareIntl * 100)}%)</em>
               </div>
             );
-            return <>{pf.imax && cell("🎟️ Ingressos IMAX", "imax", pf.imax)}{pf.d3 && cell("🕶️ Ingressos 3D", "d3", pf.d3)}</>;
+            return <>{pf.imax && cell("🎟️ Ingressos IMAX", "imax", pf.imax)}{pf.d3 && cell("🕶️ Ingressos 3D", "d3", pf.d3)}{pf.plf && cell("🎦 Ingressos PLF", "plf", pf.plf)}{pf.d4x && cell("💺 Ingressos 4DX", "d4x", pf.d4x)}</>;
           })()}
           {(film.weeklyUS?.length || 0) > 0 && <div className="film-kpi"><small>1º lugar</small><b>{firstPlace.us} {firstPlace.us === 1 ? "FDS" : "FDS"}</b><em>nos EUA · {firstPlace.global} no mundo</em></div>}
         </section>

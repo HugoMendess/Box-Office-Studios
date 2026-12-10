@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode } from "react";
-import { CUSTOM_MARKETING_MAX, avatarHue, clamp, customMarketingImpact, fmt, gameDateLabel, rivalFormats } from "@/game/helpers";
+import { CUSTOM_MARKETING_MAX, avatarHue, clamp, customMarketingImpact, fmt, gameDateLabel, PREMIUM_FORMATS, rivalFormats } from "@/game/helpers";
 import { MARKETING_OPTIONS } from "@/game/constants";
 import { MARKETING_UNLOCK, STUDIO_RANKS } from "@/game/progression";
 import type { GameAction, GameState } from "@/game/types";
-import { PosterArt, downloadPosterPng, type PosterInfo } from "./PosterArt";
+import { PosterArt, PosterArtSvg, downloadPosterPng, type PosterInfo } from "./PosterArt";
 import { createPortal } from "react-dom";
 
 export { Avatar } from "./Avatar";
@@ -324,7 +324,7 @@ export function posterInfoOf(f: any, fallback: PosterInfo = {}): PosterInfo {
     dateLabel: f.releaseYear && f.releaseWeek && f.releaseDateSelected !== false && f.stage !== "setup"
       ? gameDateLabel(Number(f.releaseYear), Number(f.releaseWeek)).replace(/\s+de\s+\d{4}$/, "")
       : undefined,
-    formats: Array.isArray(f.formats) ? f.formats : Array.isArray(f.marketingSelections) ? f.marketingSelections.filter((x: string) => x === "imax" || x === "3d") : f.isPlayer ? undefined : rivalFormats(f),
+    formats: Array.isArray(f.formats) ? f.formats : Array.isArray(f.marketingSelections) ? f.marketingSelections.filter((x: string) => PREMIUM_FORMATS.includes(x)) : f.isPlayer ? undefined : rivalFormats(f),
     leads: ((Array.isArray(f.castIds) && f.castIds.length ? f.castIds : Array.isArray(f.cast) ? f.cast : []) as any[]).filter((c) => c && c.role === "protagonista").length || undefined,
   };
 }
@@ -344,7 +344,7 @@ export function Poster({ genreId, title, size = "md", studio, film }: { genreId?
         onClick={(e) => { e.stopPropagation(); e.preventDefault(); setOpen(true); }}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); setOpen(true); } }}
       >
-        <PosterArt info={info} detail={size === "sm" || !hasTitle ? "art" : size === "md" ? "title" : "full"} />
+        <PosterArt info={info} detail={size === "sm" || !hasTitle ? "art" : size === "md" ? "title" : "full"} live={size === "lg"} />
       </div>
       {open && <PosterModal info={info} onClose={() => setOpen(false)} />}
     </>
@@ -373,7 +373,7 @@ function PosterModal({ info, onClose }: { info: PosterInfo; onClose: () => void 
       <button className="poster-modal-x" aria-label="Fechar" onClick={(e) => { e.stopPropagation(); onClose(); }}>×</button>
       <div className="poster-modal-body" onClick={(e) => e.stopPropagation()}>
         <div className="poster-modal-frame" ref={frame}>
-          <PosterArt info={info} detail="full" />
+          <PosterArtSvg info={info} detail="full" />
         </div>
         <div className="poster-modal-bar">
           <b>{info.title}</b>

@@ -26,16 +26,21 @@ export function rivalFormats(f: { id?: string; titulo?: string; genreId?: string
   const out: string[] = [];
   if (budget >= 140_000_000 ? h % 10 < 8 : h % 10 < 4) out.push("imax");
   if (["animacao", "super", "ficcao", "fantasia", "monstro"].includes(g) && (h >> 4) % 10 < (budget >= 160_000_000 ? 6 : 3)) out.push("3d");
+  if (budget >= 120_000_000 && (h >> 8) % 10 < (budget >= 180_000_000 ? 7 : 4)) out.push("plf");
+  if (["super", "acao", "aventura", "monstro", "ficcao"].includes(g) && (h >> 12) % 10 < (budget >= 150_000_000 ? 5 : 2)) out.push("4dx");
   return out;
 }
 
 /** Formatos de exibição de qualquer filme (jogador: escolhidos no marketing; rivais: sorteados). */
 export function filmFormatsOf(f: any): string[] {
   if (Array.isArray(f?.formats)) return f.formats;
-  if (Array.isArray(f?.marketingSelections)) return f.marketingSelections.filter((x: string) => x === "imax" || x === "3d");
+  if (Array.isArray(f?.marketingSelections)) return f.marketingSelections.filter((x: string) => PREMIUM_FORMATS.includes(x));
   if (f?.isPlayer) return [];
   return rivalFormats(f || {});
 }
+
+/** Formatos premium de exibição (opções de marketing que viram selos no pôster). */
+export const PREMIUM_FORMATS = ["imax", "3d", "plf", "4dx"];
 
 export type FormatGross = { us: number; intl: number; global: number; shareUS: number; shareIntl: number };
 
@@ -43,7 +48,7 @@ export type FormatGross = { us: number; intl: number; global: number; shareUS: n
  * Quanto da bilheteria veio de ingressos IMAX e 3D. Filmes-evento concentram
  * mais salas premium; no exterior o 3D pesa mais que nos EUA. Determinístico por filme.
  */
-export function premiumFormatGross(f: any): { imax: FormatGross | null; d3: FormatGross | null } {
+export function premiumFormatGross(f: any): { imax: FormatGross | null; d3: FormatGross | null; plf: FormatGross | null; d4x: FormatGross | null } {
   const fm = filmFormatsOf(f);
   const g = String(f?.genreId || f?.genre || "");
   const us = Number(f?.theatricalUS || 0);
@@ -59,7 +64,9 @@ export function premiumFormatGross(f: any): { imax: FormatGross | null; d3: Form
   };
   const imax = fm.includes("imax") && global > 0 ? mk((ev ? 0.105 : horror ? 0.055 : 0.045) * j(0), (ev ? 0.07 : horror ? 0.04 : 0.03) * j(4)) : null;
   const d3 = fm.includes("3d") && global > 0 ? mk((g === "animacao" ? 0.26 : ev ? 0.21 : horror ? 0.13 : 0.07) * j(8), (g === "animacao" ? 0.38 : ev ? 0.33 : horror ? 0.18 : 0.1) * j(12)) : null;
-  return { imax, d3 };
+  const plf = fm.includes("plf") && global > 0 ? mk((ev ? 0.09 : horror ? 0.05 : 0.04) * j(16), (ev ? 0.05 : 0.03) * j(20)) : null;
+  const d4x = fm.includes("4dx") && global > 0 ? mk((ev ? 0.03 : horror ? 0.025 : 0.012) * j(24), (ev ? 0.045 : horror ? 0.035 : 0.015) * j(28)) : null;
+  return { imax, d3, plf, d4x };
 }
 
 export function hashStr(str: string) {
@@ -238,7 +245,10 @@ export function recordEra(st: { ano: number; week?: number; startYear: number })
 
 /** Escala do ponto de saturação (bilheteria acumulada) conforme a era. */
 export function saturationScale(st: { ano: number; week?: number; startYear: number }) {
-  return 0.62 + 0.48 * recordEra(st);
+  // Começo do jogo: o público "esgota" por volta de US$ 400M e 1B é façanha.
+  // Com 15–20 anos de mercado, o ponto de saturação passa de US$ 900M e
+  // fenômenos na casa dos US$ 2–3B voltam a ser possíveis (raros).
+  return 0.36 + 0.9 * recordEra(st);
 }
 
 /** Teto da razão exterior/EUA no acumulado: o mundo cresce com o tempo. */

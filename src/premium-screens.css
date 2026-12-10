@@ -1068,3 +1068,21 @@ html[data-theme="black"] .tp-facts div, html:not([data-theme]) .tp-facts div { b
   .bo-seg button { flex: 1 1 auto; }
 }
 .trl-num b em.trl-total { display: block; font-style: normal; font-size: .64rem; font-weight: 600; color: var(--sub); letter-spacing: 0; }
+
+/* Pré-venda: EUA + global lado a lado */
+.trl-num.ps-num { display: grid; justify-items: end; gap: 1px; }
+.ps-pair { display: inline-flex; align-items: baseline; gap: 6px; }
+.ps-pair em { font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted, #8a93a6); }
+.ps-pair b { font-variant-numeric: tabular-nums; }
+.ps-pair.global b { font-size: .86em; color: #f2c46d; }
+.ps-kglobal { display: block; font-style: normal; font-size: 12px; font-weight: 700; color: #f2c46d; margin-top: 2px; }
+.film-kpi.fmt-kpi.plf { border-color: rgba(242, 196, 109, .35); background: linear-gradient(135deg, rgba(242, 196, 109, .14), transparent 70%); }
+.film-kpi.fmt-kpi.plf b { color: #f6d58d; }
+.film-kpi.fmt-kpi.d4x { border-color: rgba(178, 120, 255, .35); background: linear-gradient(135deg, rgba(140, 80, 255, .14), rgba(255, 80, 180, .06) 70%); }
+.film-kpi.fmt-kpi.d4x b { color: #d8c2ff; }
+
+/* Pôster em cache (imagem): ocupa o mesmo espaço do SVG. */
+.poster-live { display: contents; }
+img.poster-bitmap { object-fit: cover; user-select: none; -webkit-user-drag: none; }
+img.poster-bitmap { width: 100%; height: 100%; display: block; }
+.poster.has-art img.poster-art { position: absolute; inset: 0; }

@@ -1,4 +1,4 @@
-import { memo, useId, type ReactNode } from "react";
+import { memo, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { hashStr, seededRand } from "@/game/helpers";
 import { CREDIT_FONTS, GENRE_MOTIF, HEAD_PROFILE, bustArt, motifArt, pickTitleType, titleMotif, type BustOpts } from "./posterKit";
 
@@ -153,6 +153,13 @@ function hex(c: string): [number, number, number] {
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 }
 /** Mistura duas cores hex (t = 0 → a, t = 1 → b). */
+/** Cor hex → [r, g, b] em 0..1 (matrizes de filtro SVG). */
+function rgb01(hex: string): [number, number, number] {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6), 16) || 0;
+  return [+(((n >> 16) & 255) / 255).toFixed(3), +(((n >> 8) & 255) / 255).toFixed(3), +((n & 255) / 255).toFixed(3)];
+}
+
 function mix(a: string, b: string, t: number) {
   const A = hex(a), B = hex(b);
   return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("");
@@ -1056,19 +1063,70 @@ function genreDecor(family: string, pal: Pal, rng: Rng, uid: string, titleY: num
 }
 
 /**
- * Formatos em texto, como nos cartazes brasileiros: "TAMBÉM EM IMAX E 3D",
- * com os nomes dos formatos grandes e pesados para ler de longe.
+ * Selos de formato no rodapé, como nos cartazes de cinema: "TAMBÉM EM" e os
+ * logotipos de cada formato premium (IMAX, 3D, PLF e 4DX), lado a lado.
  */
-function formatLine(formats: string[], ink: string, light = false): ReactNode {
-  const f = ["imax", "3d"].filter((x) => formats.includes(x));
+const FORMAT_ORDER = ["imax", "plf", "4dx", "3d"];
+const FORMAT_W: Record<string, number> = { imax: 21, plf: 17, "4dx": 18, "3d": 11 };
+function formatLogo(id: string, x: number, uid: string, ink: string): ReactNode {
+  const cond = "'PF Anton', Impact, 'Arial Black', sans-serif";
+  switch (id) {
+    case "imax":
+      return <g key={id} transform={`translate(${x} 0)`}>
+        <text x="10.5" y="6.3" textAnchor="middle" fontFamily="var(--font-ui), 'Arial Black', Arial, sans-serif" fontWeight={900} fontSize={6.6} letterSpacing={0.9} fill={ink} textLength={19.4} lengthAdjust="spacingAndGlyphs">IMAX</text>
+        <rect x="1" y="7.6" width="19" height="0.7" rx="0.35" fill={`url(#${uid}-fmtblue)`} />
+      </g>;
+    case "3d":
+      return <g key={id} transform={`translate(${x} 0)`} fontFamily={cond} fontSize={8} textAnchor="middle">
+        <text x="5" y="7.4" fill="#ff2a3d" opacity={0.9}>3D</text>
+        <text x="6.2" y="7.4" fill="#18d6ff" opacity={0.9}>3D</text>
+        <text x="5.6" y="7.4" fill={ink}>3D</text>
+      </g>;
+    case "plf":
+      return <g key={id} transform={`translate(${x} 0)`}>
+        <rect x="0.4" y="0.4" width="16.2" height="8" rx="1.2" fill="none" stroke={`url(#${uid}-fmtgold)`} strokeWidth={0.7} />
+        <text x="8.5" y="5.4" textAnchor="middle" fontFamily={cond} fontSize={5.2} letterSpacing={0.5} fill={ink}>PLF</text>
+        <text x="8.5" y="7.4" textAnchor="middle" fontFamily="var(--font-ui), Arial, sans-serif" fontWeight={800} fontSize={1.45} letterSpacing={0.25} fill={ink} opacity={0.8}>PREMIUM LARGE FORMAT</text>
+      </g>;
+    case "4dx":
+      return <g key={id} transform={`translate(${x} 0)`}>
+        <g stroke={`url(#${uid}-fmt4dx)`} strokeWidth={0.6} strokeLinecap="round">
+          <line x1="0.4" y1="2.6" x2="3.2" y2="2.6" /><line x1="0" y1="4.4" x2="3.6" y2="4.4" /><line x1="0.4" y1="6.2" x2="3.2" y2="6.2" />
+        </g>
+        <text x="11" y="7.4" textAnchor="middle" fontFamily={cond} fontSize={8} fontStyle="italic" fill={`url(#${uid}-fmt4dx)`} transform="skewX(-8)">4DX</text>
+      </g>;
+    default:
+      return null;
+  }
+}
+
+function formatLine(formats: string[], uid: string, ink: string): ReactNode {
+  const f = FORMAT_ORDER.filter((x) => formats.includes(x));
   if (!f.length) return null;
-  const big = (t: string, k: string) => <tspan key={k} fontFamily="'PF Anton', Impact, 'Arial Black', sans-serif" fontSize={8.4} letterSpacing={0.6} fill={light ? ink : "#ffffff"} fontWeight={400}>{t}</tspan>;
+  const gap = 4.2;
+  const label = 15;
+  const total = label + f.reduce((a, x) => a + FORMAT_W[x], 0) + gap * (f.length - 1);
+  let x = label;
+  const sc = Math.min(1.3, 160 / total);
   return (
-    <g key="fmt">
-      <text x="98" y="294.4" textAnchor="middle" fill={ink} fontFamily={CREDIT_FONTS.names} style={{ paintOrder: "stroke" }} stroke="rgba(0,0,0,.6)" strokeWidth={0.6}>
-        <tspan fontSize={3.6} fontWeight={700} letterSpacing={0.9}>TAMBÉM EM </tspan>
-        {f.map((x, i) => [i > 0 ? <tspan key={"e" + i} fontSize={4.4} fontWeight={700}>  E  </tspan> : null, big(x === "imax" ? "IMAX" : "3D", x)])}
+    <g key="fmt" transform={`translate(${r1(Math.max(31, 113 - total * sc / 2))} ${r1(296.4 - 8.6 * sc)}) scale(${r1(sc * 100) / 100})`}>
+      <defs>
+        <linearGradient id={`${uid}-fmtblue`} x1="0" x2="1"><stop offset="0" stopColor="#1e7bff" /><stop offset="1" stopColor="#5fd0ff" /></linearGradient>
+        <linearGradient id={`${uid}-fmtgold`} x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#fff1c4" /><stop offset=".5" stopColor="#d9a441" /><stop offset="1" stopColor="#8a5a14" /></linearGradient>
+        <linearGradient id={`${uid}-fmt4dx`} x1="0" x2="1"><stop offset="0" stopColor="#b678ff" /><stop offset="1" stopColor="#ff5cb4" /></linearGradient>
+      </defs>
+      <text x="0" y="5.6" fontFamily="var(--font-ui), Arial, sans-serif" fontWeight={800} fontSize={2.5} letterSpacing={0.55} fill={ink} opacity={0.75}>
+        <tspan x="0" dy="-1.6">TAMBÉM</tspan><tspan x="0" dy="3">EM</tspan>
       </text>
+      {f.map((id, i) => {
+        if (i) x += gap;
+        const at = x;
+        x += FORMAT_W[id];
+        return [
+          i > 0 ? <rect key={"s" + i} x={r1(at - gap / 2 - 0.15)} y="1" width="0.3" height="7" fill={ink} opacity={0.3} /> : null,
+          formatLogo(id, r1(at), uid, ink),
+        ];
+      })}
     </g>
   );
 }
@@ -1363,6 +1421,16 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
           <feMerge><feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
         <clipPath id={`${uid}-head`}><path d={HEAD_PROFILE} transform={headTf} /></clipPath>
+        {/* Céu/fumaça pintados: textura de nuvem nas cores da paleta (fundo). */}
+        <filter id={`${uid}-clouds`} x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.011 0.024" numOctaves="4" seed={seed % 113} />
+          <feColorMatrix type="matrix" values={`0 0 0 0 ${rgb01(pal.glow)[0]} 0 0 0 0 ${rgb01(pal.glow)[1]} 0 0 0 0 ${rgb01(pal.glow)[2]} 2.1 0 0 0 -0.82`} />
+          <feComposite in2="SourceGraphic" operator="in" />
+        </filter>
+        <filter id={`${uid}-ember`} x="-100%" y="-100%" width="300%" height="300%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="0.7" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
         <filter id={`${uid}-grain`} x="0" y="0" width="100%" height="100%">
           <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed={seed % 97} />
           <feColorMatrix type="saturate" values="0" />
@@ -1384,6 +1452,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
       ) : comp === "symbol" ? (
         <g>
           <rect width="200" height="300" fill={`url(#${uid}-bg)`} />
+          {!lightBg && detail !== "art" && <rect width="200" height="300" fill="#fff" filter={`url(#${uid}-clouds)`} opacity={0.3} style={{ mixBlendMode: "screen" }} />}
           {shafts(100, symCy - 8, 18, Math.PI * 2, pal.glow, "symrays", 0.06)}
           <circle cx={100} cy={symCy} r={130} fill={`url(#${uid}-glow)`} />
           {[46, 62, 80, 100, 122].map((r) => <circle key={"ring" + r} cx={100} cy={symCy} r={r} fill="none" stroke={pal.glow} strokeWidth={0.6} opacity={0.14} />)}
@@ -1395,6 +1464,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
       ) : (
         <g>
           <rect width="200" height="300" fill={`url(#${uid}-bg)`} />
+          {!lightBg && !cartoon && detail !== "art" && <rect width="200" height="300" fill="#fff" filter={`url(#${uid}-clouds)`} opacity={0.34} style={{ mixBlendMode: "screen" }} />}
           {kwMotif && !cartoon && <g opacity={0.55}>{motifArt(kwMotif, 100, layout === 0 ? 92 : 140, 0.72, pal.glow, pal.accent, pal.top, rng, "kwm")}</g>}
           {art}
           {family === "comedia" && full && <g><rect x={0} y={246} width={200} height={8} fill="#ffffff" opacity={0.7} /><rect x={0} y={253} width={200} height={47} fill="#ffffff" /></g>}
@@ -1422,6 +1492,15 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
             {Array.from({ length: 14 }, (_, i) => { const r = 0.8 + prng() * 3.4; return <circle key={i} cx={r1(prng() * 200)} cy={r1(40 + prng() * 200)} r={r1(r)} fill={prng() < 0.6 ? pal.glow : pal.accent} opacity={r1(0.18 + prng() * 0.4)} />; })}
           </g>
           {Array.from({ length: 26 }, (_, i) => <circle key={"d" + i} cx={r1(prng() * 200)} cy={r1(prng() * 260)} r={r1(0.25 + prng() * 0.45)} fill="#ffffff" opacity={r1(0.2 + prng() * 0.5)} />)}
+          {/* Brasas e faíscas subindo (gêneros de ação e evento). */}
+          {["acao", "super", "fantasia", "aventura", "ficcao", "monstro", "western"].includes(family) && (
+            <g filter={`url(#${uid}-ember)`}>
+              {Array.from({ length: 30 }, (_, i) => {
+                const x = r1(prng() * 200), y = r1(110 + prng() * 160), a = r1(-35 + prng() * 70);
+                return <ellipse key={"em" + i} cx={x} cy={y} rx={r1(0.22 + prng() * 0.35)} ry={r1(0.8 + prng() * 2.2)} transform={`rotate(${a} ${x} ${y})`} fill={prng() < 0.65 ? pal.accent : pal.glow} opacity={r1(0.45 + prng() * 0.5)} />;
+              })}
+            </g>
+          )}
           {/* Reflexo anamórfico na fonte de luz. */}
           <rect x={r1(lightX - 90)} y={r1(18 + prng() * 30)} width={180} height={0.7} fill={`url(#${uid}-flare)`} opacity={0.5} />
         </g>
@@ -1527,7 +1606,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
               <text x="18" y="292.6" textAnchor="middle" fontSize="5.6" fontWeight="900" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.85" fontFamily="var(--font-ui), Arial, sans-serif">{info.rating}</text>
             </g>
           )}
-          {full && (info.formats || []).length > 0 && formatLine(info.formats || [], lightBg && !darkInk ? pal.sil : pal.ink, lightBg)}
+          {full && (info.formats || []).length > 0 && formatLine(info.formats || [], uid, lightBg && !darkInk ? pal.sil : pal.ink)}
         </g>
       )}
     </svg>
@@ -1538,7 +1617,131 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
 const sameInfo = (a: PosterInfo, b: PosterInfo) =>
   a.title === b.title && a.genreId === b.genreId && a.studio === b.studio && a.director === b.director && a.auteur === b.auteur && a.rating === b.rating &&
   a.year === b.year && a.dateLabel === b.dateLabel && a.leads === b.leads && (a.formats || []).join() === (b.formats || []).join() && (a.cast || []).join("|") === (b.cast || []).join("|");
-export const PosterArt = memo(PosterArtImpl, (p, n) => p.detail === n.detail && sameInfo(p.info, n.info));
+/** Pôster em SVG "vivo" (tela cheia e download). */
+export const PosterArtSvg = memo(PosterArtImpl, (p, n) => p.detail === n.detail && sameInfo(p.info, n.info));
+
+/* ------------------------- cache em imagem ------------------------- */
+/*
+ * Desempenho (celular): o SVG do pôster tem dezenas de filtros e camadas, e o
+ * WebView o redesenha a cada rolagem/animação. Cada pôster é desenhado uma vez
+ * em SVG, convertido em imagem (WebP/PNG) em segundo plano e, dali em diante,
+ * exibido como <img> — leve para rolar, animar e reabrir telas.
+ */
+const RASTER_W: Record<string, number> = { art: 240, title: 400, full: 600 };
+const bitmapCache = new Map<string, string>();
+const fontCssCache = new Map<string, Promise<string>>();
+const jobs: (() => Promise<void>)[] = [];
+let pumping = false;
+const idle = () => new Promise<void>((res) => {
+  const ric = (globalThis as any).requestIdleCallback as ((cb: () => void, o?: { timeout: number }) => void) | undefined;
+  if (ric) ric(() => res(), { timeout: 400 }); else setTimeout(res, 24);
+});
+async function pump() {
+  pumping = true;
+  while (jobs.length) {
+    await idle();
+    const job = jobs.shift()!;
+    try { await job(); } catch { /* mantém o SVG */ }
+  }
+  pumping = false;
+}
+function enqueue(job: () => Promise<void>) {
+  jobs.push(job);
+  if (!pumping) void pump();
+}
+const infoKey = (i: PosterInfo, d: string) => [d, i.title, i.genreId, i.studio, i.director, i.auteur ? 1 : 0, i.rating, i.year, i.dateLabel, i.leads, (i.formats || []).join(), (i.cast || []).join("|")].join("§");
+
+function fontFaceCss(fam: string): Promise<string> {
+  let p = fontCssCache.get(fam);
+  if (!p) {
+    p = (async () => {
+      for (const sheet of Array.from(document.styleSheets)) {
+        let rules: CSSRuleList;
+        try { rules = sheet.cssRules; } catch { continue; }
+        for (const r of Array.from(rules)) {
+          if (!(r instanceof CSSFontFaceRule)) continue;
+          if (r.style.getPropertyValue("font-family").replace(/["']/g, "").trim() !== fam) continue;
+          const src = r.style.getPropertyValue("src").match(/url\(["']?([^"')]+)["']?\)/);
+          if (!src) continue;
+          const blob = await (await fetch(new URL(src[1], sheet.href || location.href).href)).blob();
+          const data = await new Promise<string>((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsDataURL(blob); });
+          return `@font-face{font-family:'${fam}';font-style:${r.style.getPropertyValue("font-style") || "normal"};font-weight:${r.style.getPropertyValue("font-weight") || "400"};src:url(${data}) format('woff2');}`;
+        }
+      }
+      return "";
+    })().catch(() => "");
+    fontCssCache.set(fam, p);
+  }
+  return p;
+}
+
+async function rasterize(svg: SVGSVGElement, w: number): Promise<string | null> {
+  const h = Math.round(w * 1.5);
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("width", String(w));
+  clone.setAttribute("height", String(h));
+  const used = new Set<string>();
+  clone.querySelectorAll("[font-family]").forEach((el) => {
+    const f = el.getAttribute("font-family") || "";
+    el.setAttribute("font-family", f.replace(/var\(--font-(display|ui)\),?\s*/g, "") || "Georgia, serif");
+    const m = f.match(/'(PF [^']+)'/);
+    if (m) used.add(m[1]);
+  });
+  const css = (await Promise.all([...used].map(fontFaceCss))).join("");
+  if (css) {
+    const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+    style.textContent = css;
+    clone.insertBefore(style, clone.firstChild);
+  }
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" }));
+  try {
+    const img = new Image();
+    await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error("svg")); img.src = url; });
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/webp", 0.9));
+    return blob ? URL.createObjectURL(blob) : null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * Pôster com cache em imagem. \`live\` força o SVG (ex.: página do filme,
+ * de onde o pôster é baixado).
+ */
+export function PosterArt({ info, detail = "full", live = false }: { info: PosterInfo; detail?: "full" | "title" | "art"; live?: boolean }) {
+  const key = infoKey(info, detail);
+  const [src, setSrc] = useState<string | null>(() => (live ? null : bitmapCache.get(key) || null));
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (live) return;
+    const hit = bitmapCache.get(key);
+    if (hit) { setSrc(hit); return; }
+    setSrc(null);
+    let alive = true;
+    enqueue(async () => {
+      if (!alive) return;
+      if (document.fonts?.status !== "loaded") await document.fonts?.ready;
+      const svg = box.current?.querySelector("svg.poster-art") as SVGSVGElement | null;
+      if (!svg) return;
+      const url = await rasterize(svg, RASTER_W[detail] || 400);
+      if (!url) return;
+      if (bitmapCache.size > 160) {
+        const first = bitmapCache.keys().next().value as string;
+        URL.revokeObjectURL(bitmapCache.get(first)!);
+        bitmapCache.delete(first);
+      }
+      bitmapCache.set(key, url);
+      if (alive) setSrc(url);
+    });
+    return () => { alive = false; };
+  }, [key, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (src) return <img className="poster-art poster-bitmap" src={src} alt={info.title || ""} draggable={false} decoding="async" />;
+  return <span ref={box} className="poster-live"><PosterArtSvg info={info} detail={detail} /></span>;
+}
 
 /* ---------------------------- download PNG ---------------------------- */
 

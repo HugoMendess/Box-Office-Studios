@@ -36,7 +36,7 @@ export const MARKETING_UNLOCK: Record<string, number> = {
   // livremente quanto investir em marketing.
   digital: 0, social: 0, "trailers-small": 0, "trailers-medium": 0, influencers: 0, press: 0,
   tv: 0, billboards: 0, "trailers-large": 0, premiere: 0,
-  brand: 0, "premium-trailers": 0, international: 0, viral: 0, imax: 0, "3d": 0,
+  brand: 0, "premium-trailers": 0, international: 0, viral: 0, imax: 0, "3d": 0, plf: 0, "4dx": 0,
 };
 
 export function lifetimeGross(st: GameState) {

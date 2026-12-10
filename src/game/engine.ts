@@ -1,4 +1,4 @@
-import { CINEMA_WEEKS, MAX_CINEMA_WEEKS, minIntlRatio, blurayFromTheatrical, competitionDrag, secondWeekendBand, competitiveOpeningCap, compressOpening, computeOpening, defaultIntlLegs, legsMultiplier, studioCut, vodFromTheatrical, weeklyDrop } from "./boxoffice";
+import { CINEMA_WEEKS, MAX_CINEMA_WEEKS, minIntlRatio, blurayFromTheatrical, competitionDrag, secondWeekendBand, competitiveOpeningCap, compressOpening, computeOpening, projectRun, INTL_SHARE, defaultIntlLegs, legsMultiplier, studioCut, vodFromTheatrical, weeklyDrop } from "./boxoffice";
 import {
   BASE_GENRE_TRENDS,
   EVENT_GENRES,
@@ -9,6 +9,7 @@ import {
   G,
   GENRE_TREND_PROFILES,
   PRESTIGE,
+  RIVAL_FRANCHISES,
   RIVAL_STUDIOS,
   RIVAL_TITLES,
   SCRIPT_LOGLINES,
@@ -49,6 +50,7 @@ import {
   weeksBetween, marketEra, saturationScale, maxIntlRatioFor,
   genreCostFactor,
   talentCostFactor,
+  gameDateLabel,
   LOW_COST_GENRES,
 } from "./helpers";
 import { PLATFORMS, VOD_PLATFORMS, mixedScores, processMarket, seedMarket } from "./market";
@@ -465,7 +467,7 @@ export function trailerPlan(small: boolean, lead: number, big = false, duo = fal
   return [{ kind: "unico", at: Math.min(lead, 2) }];
 }
 
-export const TRAILER_LABEL: Record<TrailerKind, string> = { teaser: "Teaser trailer", oficial: "Trailer oficial", final: "Trailer final", unico: "Trailer oficial" };
+export const TRAILER_LABEL: Record<TrailerKind, string> = { teaser: "Teaser trailer", oficial: "Trailer oficial", final: "Trailer final", unico: "Trailer oficial", comiccon: "Cenas da Comic Con" };
 
 /** Efeito dos trailers na estreia (1 = neutro). */
 export function trailerMult(p: { trailer?: Production["trailer"]; trailers?: Production["trailers"] }) {
@@ -484,9 +486,13 @@ function accrueTrailerViews(st: GameState, films: any[]) {
     for (const d of (f.trailers || []) as NonNullable<Production["trailers"]>) {
       const age = weeksBetween(d.year, d.week, st.ano, st.week);
       if (age < 1) continue;
-      const decay = (d.reception === "love" ? 0.62 : d.reception === "ok" ? 0.52 : 0.42) + (f.trailerViral ? 0.08 : 0);
-      const weekly = d.views * (age === 1 ? rand(1.4, 1.9) : 1.6 * Math.pow(decay, age - 1)) * rand(0.9, 1.1);
-      d.total = +((d.total ?? d.views) + weekly).toFixed(2);
+      // Como na vida real: o grosso das views vem nas primeiras 24h e na
+      // primeira semana; depois o trailer só cresce devagar. Um trailer
+      // termina com ~1,5x a 2,5x as views do primeiro dia.
+      const decay = (d.reception === "love" ? 0.55 : d.reception === "ok" ? 0.48 : 0.4) + (f.trailerViral ? 0.06 : 0);
+      const cap = d.views * ((d.reception === "love" ? 2.3 : d.reception === "ok" ? 1.9 : 1.55) + (f.trailerViral ? 0.35 : 0));
+      const weekly = d.views * (age === 1 ? rand(0.32, 0.48) : 0.3 * Math.pow(decay, age - 1)) * rand(0.9, 1.1);
+      d.total = +Math.min(cap, (d.total ?? d.views) + weekly).toFixed(2);
       const e = log.find((x) => x.filmId === String(f.id) && x.kind === d.kind && x.year === d.year && x.week === d.week);
       if (e) e.total = d.total;
     }
@@ -588,6 +594,84 @@ function processTrailers(st: GameState) {
   }
 }
 
+/** Semana da Comic Con de dezembro. */
+export const COMIC_CON_WEEK = 50;
+
+/**
+ * Comic Con (meados de dezembro): os estúdios sobem ao palco do Hall H para
+ * mostrar cenas dos filmes do ano seguinte. Todo filme seu em produção (ou
+ * agendado para o ano que vem) ganha um painel: as cenas viram vídeo, somam
+ * views, rendem notícias e um pequeno impulso (ou tropeço) na expectativa.
+ */
+function processComicCon(st: GameState) {
+  if (st.week !== COMIC_CON_WEEK || st.comicConYear === st.ano) return;
+  st.comicConYear = st.ano;
+  const next = st.ano + 1;
+  const panels: NonNullable<GameState["comicCon"]>[number]["panels"] = [];
+  const log = st.trailerLog || (st.trailerLog = []);
+  const fame = 0.6 + Math.min(1.2, st.rep / 100);
+  const mine: any[] = [
+    ...st.productions.filter((p) => p.stage !== "setup" || (p.title || p.titulo)),
+    ...st.scheduledReleases.filter((p) => p.modo !== "streaming" && Number(p.releaseYear) > st.ano),
+  ];
+  for (const p of mine) {
+    if ((p.trailers || []).some((t: any) => t.kind === "comiccon")) continue;
+    const title = filmTitle(p);
+    if (!title || title === "—") continue;
+    const budget = Number(p.producao || productionBudget(p) || 0);
+    const fr = franchiseName(p);
+    const franchiseF = p.reunion ? 2.4 : p.crossover?.length ? 2.1 : p.sequel ? 1.6 : fr && fr !== "Sem franquia" ? 1.25 : 1;
+    const genreF = EVENT_GENRES.includes(p.genre) ? 1.5 : HORROR_GENRES.includes(p.genre) ? 1.1 : 0.8;
+    const views = Math.max(0.3, (1.6 + budget / 1e6 * 0.05) * franchiseF * genreF * fame * rand(0.7, 1.3));
+    const feel = Number(p.quality || p.scriptQuality || 66) + rand(-14, 14);
+    const likes = Math.round(feel >= 76 ? rand(92, 99) : feel >= 56 ? rand(80, 91) : rand(52, 76));
+    const reception: "love" | "ok" | "hate" = likes >= 92 ? "love" : likes >= 78 ? "ok" : "hate";
+    const boost = +(reception === "love" ? 0.025 : reception === "ok" ? 0.008 : -0.015).toFixed(4);
+    const drop = { kind: "comiccon" as TrailerKind, views: +views.toFixed(1), likes, reception, boost, weeksLeft: p.releaseYear ? weeksBetween(st.ano, st.week, p.releaseYear, p.releaseWeek) : 0, year: st.ano, week: st.week };
+    p.trailers = [...(p.trailers || []), drop];
+    log.push({ filmId: String(p.id), titulo: title, studio: st.studio, genre: p.genre, kind: "comiccon", views: drop.views, likes, reception, year: st.ano, week: st.week, player: true });
+    const hall = views >= 12 ? "Hall H" : views >= 4 ? "Sala 6BCF" : "Sala 25ABC";
+    panels.push({ filmId: String(p.id), titulo: title, studio: st.studio, genre: p.genre, views: drop.views, likes, player: true, hall });
+    const v = views >= 10 ? Math.round(views) + " milhões" : views.toFixed(1).replace(".", ",") + " milhões";
+    pushNews(st, {
+      cat: "estreias", studio: st.studio, filmId: p.id, tone: reception === "hate" ? "down" : "up", weight: 4 + (reception === "love" ? 1 : 0),
+      headline: reception === "love" ? `Comic Con: cenas de "${title}" levam o ${hall} ao delírio` : reception === "ok" ? `Comic Con: ${st.studio} mostra as primeiras cenas de "${title}"` : `Comic Con: painel de "${title}" é recebido com frieza`,
+      body: (reception === "love" ? `O público aplaudiu de pé e o vídeo soma ${v} de views. ${likes}% de aprovação nas redes.`
+        : reception === "ok" ? `As cenas exibidas no ${hall} somam ${v} de views, com ${likes}% de aprovação.`
+        : `As imagens dividiram os fãs: só ${likes}% de aprovação e ${v} de views. O estúdio terá trabalho na campanha.`)
+        + (p.releaseYear ? ` A estreia está marcada para ${gameDateLabel(p.releaseYear, p.releaseWeek)}.` : " O filme ainda não tem data de estreia."),
+    });
+  }
+  // Rivais: os grandes estúdios mostram o próximo capítulo dos seus universos
+  // e os filmes já anunciados para o ano seguinte.
+  const rivals: { titulo: string; studio: string; genre: string; budget: number }[] = [];
+  st.marketFilms.filter((f) => f.stage === "upcoming" && Number(f.releaseYear) >= next)
+    .forEach((f) => rivals.push({ titulo: f.titulo, studio: f.studioNome, genre: f.genreId, budget: Number(f.filmBudget || 0) }));
+  const released = [...st.marketFilms, ...(st.releasedFilms || [])] as any[];
+  [...RIVAL_FRANCHISES].sort(() => Math.random() - 0.5).slice(0, 4).forEach((fr) => {
+    const n = released.filter((f) => (f.franchise || "") === fr.nome).length;
+    const titulo = fr.prefixos[Math.min(fr.prefixos.length - 1, n)];
+    if (!rivals.some((r) => r.titulo === titulo)) rivals.push({ titulo, studio: fr.studio, genre: fr.genre, budget: 180e6 });
+  });
+  rivals.sort((a, b) => b.budget - a.budget).slice(0, 5).forEach((r) => {
+    const views = Math.max(0.5, (2 + r.budget / 1e6 * 0.06) * (EVENT_GENRES.includes(r.genre) ? 1.5 : 0.9) * rand(0.7, 1.3));
+    const likes = Math.round(rand(72, 98));
+    panels.push({ titulo: r.titulo, studio: r.studio, genre: r.genre, views: +views.toFixed(1), likes, player: false, hall: views >= 12 ? "Hall H" : "Sala 6BCF" });
+  });
+  if (!panels.length) return;
+  st.comicCon = [...(st.comicCon || []).filter((c) => c.year !== st.ano), { year: st.ano, week: st.week, panels }].slice(-8);
+  const top = [...panels].sort((a, b) => b.views - a.views);
+  const myCount = panels.filter((x) => x.player).length;
+  const list = top.slice(0, 5).map((x) => `"${x.titulo}" (${x.studio})`).join(", ");
+  pushNews(st, {
+    cat: "estudio", studio: st.studio, tone: "up", weight: 9,
+    headline: `Comic Con ${st.ano}: os estúdios revelam os filmes de ${next}`,
+    body: `A convenção reuniu fãs do mundo inteiro e os estúdios mostraram cenas inéditas dos lançamentos de ${next}. Os painéis mais comentados: ${list}.`
+      + (myCount ? ` A ${st.studio} levou ${myCount} ${myCount === 1 ? "filme" : "filmes"} ao palco; o destaque foi "${top.find((x) => x.player)?.titulo}".` : ` A ${st.studio} não levou nenhum filme desta vez.`),
+  });
+  toast(st, `🎪 Comic Con ${st.ano}: ${myCount ? `${myCount} ${myCount === 1 ? "filme seu foi" : "filmes seus foram"} ao palco` : "os rivais mostraram os filmes de " + next}. Veja nas notícias.`, "ok");
+}
+
 /** Filme grande para a pré-venda: orçamento alto ou produção de gênero-evento acima de US$ 80M. */
 function isBigPresaleFilm(genre: string, budget: number) {
   return isBigTrailerFilm(genre, budget) || (!isSmallTrailerFilm(genre, budget) && Number(budget || 0) >= 80e6);
@@ -618,19 +702,21 @@ export function presaleWindow(budget: number) {
  * Seus filmes sempre viram notícia; dos rivais, o maior de cada fase.
  */
 function processPresales(st: GameState) {
-  type C = { f: any; id: string; titulo: string; studio: string; us: () => number; player: boolean; big: boolean; left: number; win: number };
+  type C = { f: any; id: string; titulo: string; studio: string; us: () => number; g: () => number; player: boolean; big: boolean; left: number; win: number };
   const list: C[] = [];
   st.scheduledReleases.forEach((p) => {
     if (p.modo === "streaming") return;
     const left = weeksBetween(st.ano, st.week, p.releaseYear, p.releaseWeek);
-    let cache = 0;
+    let cache = 0, gm = 0;
+    const calc = () => { const m = projectOpening(st, p, p.releaseYear, p.releaseWeek, 12).mid; cache = m.us; gm = m.us > 0 ? m.global / m.us : 2; };
     list.push({ f: p, id: p.id, titulo: filmTitle(p), studio: st.studio, player: true, left, big: isBigPresaleFilm(p.genre, Number(p.producao || 0)), win: presaleWindow(Number(p.producao || 0)),
-      us: () => cache || (cache = projectOpening(st, p, p.releaseYear, p.releaseWeek, 12).mid.us) });
+      us: () => (cache || calc(), cache), g: () => (gm || calc(), gm) });
   });
   st.marketFilms.forEach((f) => {
     if (f.stage !== "upcoming") return;
     const us = Number(f.openingUS || f.opening * 0.4 || 0);
-    list.push({ f, id: f.id, titulo: f.titulo, studio: f.studioNome, player: false, left: weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek), big: isBigPresaleFilm(f.genreId, Number(f.filmBudget || 0)), win: presaleWindow(Number(f.filmBudget || 0)), us: () => us });
+    const gm = us > 0 && Number(f.opening) > us ? Number(f.opening) / us : 1 / Math.max(0.3, 1 - (INTL_SHARE[f.genreId] ?? 0.5));
+    list.push({ f, id: f.id, titulo: f.titulo, studio: f.studioNome, player: false, left: weeksBetween(st.ano, st.week, f.releaseYear, f.releaseWeek), big: isBigPresaleFilm(f.genreId, Number(f.filmBudget || 0)), win: presaleWindow(Number(f.filmBudget || 0)), us: () => us, g: () => gm });
   });
   const rivalPick = (phase: "open" | "final") => list
     .filter((c) => !c.player && (phase === "open" ? c.win >= 2 && c.left === c.win && !c.f.presale?.target : c.left === 1 && !c.f.presale?.final) && c.us() >= 25e6)
@@ -646,6 +732,8 @@ function processPresales(st: GameState) {
     if (first) {
       ps.target = us * (c.big ? rand(0.25, 0.35) : rand(0.15, 0.25));
       ps.window = c.left;
+      // Lá fora a pré-venda é mais tímida que nos EUA (menos cultura de ingresso antecipado).
+      ps.gmult = 1 + (clamp(c.g(), 1, 4) - 1) * 0.85;
       // Saves antigos: a venda já tinha aberto com o valor do 1º dia.
       ps.acc = Number(ps.open || 0);
       ps.weeks = ps.open ? 1 : 0;
@@ -678,7 +766,7 @@ function processPresales(st: GameState) {
       const allTime = (st.presaleLog || []).slice().sort((a, b) => b.value - a.value);
       const recordAll = !allTime.length || value > allTime[0].value;
       st.presaleLog = [...(st.presaleLog || []).filter((e) => e.filmId !== c.id), {
-        filmId: c.id, titulo: c.titulo, studio: c.studio, genre: String(c.f.genre || c.f.genreId || ""), value, open: c.f.presale?.open,
+        filmId: c.id, titulo: c.titulo, studio: c.studio, genre: String(c.f.genre || c.f.genreId || ""), value, global: value * Number(ps.gmult || 1.8), open: c.f.presale?.open,
         projected: us, year: st.ano, week: st.week, player: c.player,
       }].sort((a, b) => b.value - a.value).slice(0, 60);
       if (recordAll && allTime.length >= 3) {
@@ -1153,8 +1241,9 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   const at = (q: number) => samples[Math.min(samples.length - 1, Math.floor(q * samples.length))];
   const mid = at(0.5);
   // A projeção nunca conta com o fenômeno de boca a boca (é sempre surpresa).
-  const totalUS = mid.us * legsMultiplier(mid.drop, "us");
-  const totalGlobal = Math.min(totalUS + mid.intl * legsMultiplier(mid.drop, "intl", mid.legs), (totalUS + mid.intl * legsMultiplier(mid.drop, "intl", mid.legs)) * (1 - Math.max(0, (totalUS - 1.5e9) / 1e10)));
+  const run = projectRun(mid.us, mid.intl, mid.drop, mid.legs, saturationScale(st), maxIntlRatioFor(st));
+  const totalUS = run.us;
+  const totalGlobal = run.us + run.intl;
   const strongest = sameWeek.find((c) => !c.mine);
   const pressure = !sameWeek.length && !holdovers.some((h) => h.openingUS >= mid.us * 0.5) ? "livre" : (strongest?.openingUS || 0) >= 90e6 ? "alta" : (strongest?.openingUS || 0) >= 40e6 ? "média" : "baixa";
   return {
@@ -1354,7 +1443,7 @@ function reunionAnchor(st: GameState, p: Production, openingUS: number, reviews?
   let hi = 1.06 + 0.3 * love + 0.025 * Math.min(6, Math.max(0, leads - 1));
   { const dq = clamp((qNew - qPrev) / 100, -0.3, 0.2); hi *= 1 + dq * (dq < 0 ? 1.3 : 0.7); }
   const mPrev = Math.max(...series.map((x) => x.mkt));
-  const mNew = Number(p.marketing || marketingTotal(p) || 0);
+  const mNew = marketingTotal(p);
   const mRef = Math.max(mPrev * 1.15, ref * 0.45);
   const mRatio = mRef > 0 ? mNew / mRef : 1;
   hi *= Math.pow(clamp(mRatio, 0.08, 1.6), mRatio < 1 ? 0.5 : 0.3);
@@ -1406,7 +1495,7 @@ function crossoverAnchor(st: GameState, p: Production, openingUS: number, review
   let hi = 1 + 0.32 * love + 0.04 * Math.min(4, series.length - 2);
   { const dq = clamp((qNew - qPrev) / 100, -0.3, 0.2); hi *= 1 + dq * (dq < 0 ? 1.2 : 0.7); }
   const mPrev = Math.max(...series.map((x) => x.mkt));
-  const mNew = Number(p.marketing || marketingTotal(p) || 0);
+  const mNew = marketingTotal(p);
   const mRef = Math.max(mPrev, ref * 0.4);
   const mRatio = mRef > 0 ? mNew / mRef : 1;
   hi *= Math.pow(clamp(mRatio, 0.08, 1.7), mRatio < 1 ? 0.5 : 0.35);
@@ -1451,6 +1540,8 @@ export function formatMult(p: { marketingSelections?: string[]; genre?: string }
   let m = 1;
   if (sel.includes("3d")) m *= ev ? 1.1 : horror ? 1.05 : 1;
   if (sel.includes("imax")) m *= ev ? 1.06 : 1.02;
+  if (sel.includes("plf")) m *= ev ? 1.05 : 1.02;
+  if (sel.includes("4dx")) m *= ev || horror ? 1.03 : 1.01;
   return m;
 }
 
@@ -1478,7 +1569,7 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   // Filme pior derruba bastante; filme melhor ajuda, mas com moderação.
   { const dq = clamp((qNew - qPrev) / 100, -0.3, 0.2); hi *= 1 + dq * (dq < 0 ? 1.2 : 0.7); }
   const mPrev = Number(source.marketing || 0);
-  const mNew = Number(p.marketing || marketingTotal(p) || 0);
+  const mNew = marketingTotal(p);
   // Campanha de referência: a do original OU a que um filme desse porte exige
   // (~40% da estreia anterior). Um original de US$ 1B lançado com pouco
   // marketing não autoriza a sequência a repetir o feito só com TV Spots.
@@ -1488,13 +1579,15 @@ export function franchiseAnchor(st: GameState, p: Production, openingUS: number,
   // Campanha menor derruba o teto; campanha maior ajuda só um pouco.
   // Gêneros de evento: uma campanha maior que a do anterior eleva a expectativa.
   const eventG = EVENT_GENRES.includes(String(p.genre));
-  if (mRef > 0) hi *= Math.pow(clamp(mRatioRef, 0.08, 1.7), mRatioRef < 1 ? 0.45 : eventG ? 0.32 : 0.2);
+  if (mRef > 0) hi *= Math.pow(clamp(mRatioRef, 0.08, 1.7), mRatioRef < 1 ? 0.5 : 0.12);
   // Escala do filme: sequência mais barata que o anterior não sustenta a
   // mesma demanda; mais cara ganha um teto um pouco maior.
   const bPrev = Number(source.productionBudget || source.filmBudget || 0);
   const bNew = effectiveProduction(st, p);
-  if (bPrev > 0 && bNew > 0) hi *= Math.pow(clamp(bNew / bPrev, 0.4, 1.8), bNew < bPrev ? 0.3 : 0.15);
-  hi = clamp(hi, 0.3, eventG ? 1.75 : 1.6);
+  if (bPrev > 0 && bNew > 0) hi *= Math.pow(clamp(bNew / bPrev, 0.4, 1.8), bNew < bPrev ? 0.3 : 0.08);
+  // Crescimento realista: mesmo sequências amadas raramente passam de ~1,4x
+  // a estreia anterior (um original de US$ 650M não vira US$ 1B só por ser sequência).
+  hi = clamp(hi, 0.3, Math.min(eventG ? 1.45 : 1.35, 1.02 + 0.4 * love));
   const cap = refOpening * hi;
   // Piso de fãs: mesmo um capítulo ruim é visto pelos fãs no 1º fim de semana
   // (desde que haja campanha). O estrago vem depois, no boca a boca.
@@ -1552,7 +1645,7 @@ export function streamRunFor(st: GameState, p: Production, platform: string, q: 
   const genreF = EVENT_GENRES.includes(p.genre) ? 1.25 : HORROR_GENRES.includes(p.genre) ? 1.1 : 1;
   const frF = p.reunion ? 1.8 : p.crossover?.length ? 1.7 : p.sequel ? 1.3 : franchiseName(p) !== "Sem franquia" ? 1.1 : 1;
   const qf = 0.4 + clamp(q, 0, 100) / 100;
-  const mk = Number(p.marketing || marketingTotal(p) || 0);
+  const mk = marketingTotal(p);
   const baseViews = (6 + (mk / 1e6) * 0.3 + (Number(p.producao || 0) / 1e6) * 0.07) * qf * genreF * frF
     * trailerMult(p) * clamp(pl?.mult || 1, 0.85, 1.25) * (0.85 + Math.min(0.4, st.rep / 250)) * rand(0.85, 1.15);
   return { platform, upfront, baseViews: +baseViews.toFixed(2), decay: +clamp(0.7 + (q / 100) * 0.2, 0.72, 0.9).toFixed(3), week: 0, weeks: 12, views: [], royalties: [], rate: 0.28 };
@@ -1674,7 +1767,7 @@ function activateScheduledReleases(st: GameState) {
     const ev = EVENTS.find((x) => x.id === st.event);
     const eventMult = 1 + (ev?.fx.grossBonus || 0) - (ev?.fx.grossPenalty || 0);
     const sequelSource = findSequelSource(st, p.sequelOfId, franchiseName(p));
-    const sequelLift = sequelDemandMultiplier(sequelSource, !!p.sequel, p.marketing || marketingTotal(p), productionChapter(st, p));
+    const sequelLift = sequelDemandMultiplier(sequelSource, !!p.sequel, marketingTotal(p), productionChapter(st, p));
     const vfxLift = EVENT_GENRES.includes(p.genre) ? 1 + facilityLevel(st, "vfx") * 0.03 : 1;
     let opening = computeOpening({
       production: productionValue,
@@ -2849,6 +2942,7 @@ export function advanceWeek(st: GameState, n = 1) {
   for (let i = 0; i < n; i++) {
     processTrailers(st);
     processPresales(st);
+    processComicCon(st);
     st.week++;
     if (st.week > 52) {
       closeYear(st);

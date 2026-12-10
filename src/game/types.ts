@@ -194,7 +194,7 @@ export interface RivalUniverseState {
   prox: number;
 }
 
-export type TrailerKind = "teaser" | "oficial" | "final" | "unico";
+export type TrailerKind = "teaser" | "oficial" | "final" | "unico" | "comiccon";
 export interface TrailerLogEntry { filmId: string; titulo: string; studio: string; genre: string; kind: TrailerKind; views: number; likes: number; reception: "love" | "ok" | "hate"; year: number; week: number; player: boolean; viral?: boolean; /** Views acumuladas (milhões) até a estreia. */ total?: number }
 export interface TrailerDrop { kind: TrailerKind; views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number; year: number; week: number; /** Views acumuladas (milhões) até a estreia. */ total?: number }
 
@@ -324,10 +324,12 @@ export interface WeekendChart {
 }
 
 /** Pré-venda de um filme: acumulado semana a semana até a estreia. */
-export interface PresaleState { open?: number; final?: number; acc?: number; target?: number; window?: number; weeks?: number; open_news?: boolean }
+export interface PresaleState { open?: number; final?: number; acc?: number; target?: number; window?: number; weeks?: number; open_news?: boolean; /** Global ÷ EUA da pré-venda. */ gmult?: number }
 
 export interface PresaleEntry {
   filmId: string;
+  /** Pré-venda somando todos os mercados. */
+  global?: number;
   titulo: string;
   studio: string;
   genre: string;
@@ -808,6 +810,10 @@ export interface GameState {
   newsFeed?: NewsItem[];
   /** Trailer mais visto em 24h (milhões de views). */
   trailerRecord?: { views: number; titulo: string; studio: string; year?: number };
+  /** Ano da última Comic Con realizada (evita repetir). */
+  comicConYear?: number;
+  /** Painéis da Comic Con por ano (seus filmes e os dos rivais). */
+  comicCon?: { year: number; week: number; panels: { filmId?: string; titulo: string; studio: string; genre: string; views: number; likes: number; player: boolean; hall: string }[] }[];
   /** Histórico de trailers lançados (para rankings e recordes). */
   trailerLog?: TrailerLogEntry[];
   /** Maior pré-venda de ingressos do ano (US$). */
