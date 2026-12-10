@@ -65,7 +65,8 @@ const MenuWall = memo(function MenuWall({ rows }: { rows: number }) {
   }, []);
   if (!ready) return null;
   return (
-    <div className="mm-wall" aria-hidden>
+    <div className="mm-wall-clip" aria-hidden>
+    <div className="mm-wall">
       {Array.from({ length: rows }, (_, r) => {
         const list = WALL_FILMS.slice(r * 4).concat(WALL_FILMS.slice(0, r * 4)).slice(0, 6);
         return (
@@ -76,6 +77,7 @@ const MenuWall = memo(function MenuWall({ rows }: { rows: number }) {
           </div>
         );
       })}
+    </div>
     </div>
   );
 });
@@ -1757,8 +1759,8 @@ export function AwardsScreen({ st, dispatch }: { st: GameState; dispatch: Dispat
 
 export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
   const years = Array.from({ length: Math.max(1, st.ano - st.startYear + 1) }, (_, i) => st.ano - i);
-  type Ranking = "year" | "weeklyUS" | "weeklyGlobal" | "openingUS" | "openingGlobal" | "usAllTime" | "intlAllTime" | "globalAllTime" | "previewUS" | "studioGlobal" | "studioUS" | "franchiseGlobal" | "franchiseUS" | "billionStudios" | "myOpenings" | "imaxAllTime";
-  type SortKey = "title" | "year" | "studio" | "opening" | "total" | "mult" | "preview" | "us" | "intl" | "global" | "weekly" | "studioGross" | "franchiseGross" | "billionCount" | "imax";
+  type Ranking = "year" | "weeklyUS" | "weeklyGlobal" | "openingUS" | "openingGlobal" | "usAllTime" | "intlAllTime" | "globalAllTime" | "previewUS" | "studioGlobal" | "studioUS" | "franchiseGlobal" | "franchiseUS" | "billionStudios" | "myOpenings" | "imaxAllTime" | "imaxUS";
+  type SortKey = "title" | "year" | "studio" | "opening" | "total" | "mult" | "preview" | "us" | "intl" | "global" | "weekly" | "studioGross" | "franchiseGross" | "billionCount" | "imax" | "imaxUS";
   const [selectedYear, setSelectedYear] = useState(st.boxOfficeSelectedYear || st.ano);
   const [selectedWeek, setSelectedWeek] = useState(st.boxOfficeSelectedWeek || st.week);
   const [ranking, setRanking] = useState<Ranking>((st.boxOfficeRanking as Ranking) || "year");
@@ -1796,7 +1798,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
     setPage(1);
     setSortDir("desc");
     setShowOpeningInsights(false);
-    setSortKey(next === "openingUS" ? "opening" : next === "openingGlobal" ? "opening" : next === "previewUS" ? "preview" : next === "usAllTime" ? "us" : next === "intlAllTime" ? "intl" : next === "globalAllTime" ? "global" : next === "weeklyUS" || next === "weeklyGlobal" ? "weekly" : next === "studioGlobal" || next === "studioUS" ? "studioGross" : next === "franchiseGlobal" || next === "franchiseUS" ? "franchiseGross" : next === "billionStudios" ? "billionCount" : next === "imaxAllTime" ? "imax" : "global");
+    setSortKey(next === "openingUS" ? "opening" : next === "openingGlobal" ? "opening" : next === "previewUS" ? "preview" : next === "usAllTime" ? "us" : next === "intlAllTime" ? "intl" : next === "globalAllTime" ? "global" : next === "weeklyUS" || next === "weeklyGlobal" ? "weekly" : next === "studioGlobal" || next === "studioUS" ? "studioGross" : next === "franchiseGlobal" || next === "franchiseUS" ? "franchiseGross" : next === "billionStudios" ? "billionCount" : next === "imaxAllTime" ? "imax" : next === "imaxUS" ? "imaxUS" : "global");
     // Ao escolher um ranking, leva o usuário diretamente para a tabela em
     // qualquer tamanho de tela. O pequeno atraso garante que a tabela já
     // esteja renderizada com o novo ranking.
@@ -1908,6 +1910,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
     if (key === "franchiseGross") return ranking === "franchiseUS" ? Number(r.franchiseGrossUS || 0) : Number(r.franchiseGrossGlobal || 0);
     if (key === "billionCount") return Number(r.billion1Count || 0);
     if (key === "imax") return premiumFormatGross(r).imax?.global || 0;
+    if (key === "imaxUS") return premiumFormatGross(r).imax?.us || 0;
     if (key === "us") return m.us;
     if (key === "intl") return m.intl;
     return m.global;
@@ -2002,7 +2005,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
       billion2Films: x.films2,
       releaseYear: st.startYear,
     }));
-  } else if (ranking === "imaxAllTime") {
+  } else if (ranking === "imaxAllTime" || ranking === "imaxUS") {
     sourceRows = unique.filter((r: any) => (premiumFormatGross(r).imax?.global || 0) > 0);
   } else sourceRows = unique.slice();
 
@@ -2038,7 +2041,8 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
     : ranking === "franchiseGlobal" ? "Top franquias — Global"
     : ranking === "franchiseUS" ? "Top franquias — EUA"
     : ranking === "billionStudios" ? "Estúdios com filmes bilionários"
-    : ranking === "imaxAllTime" ? "Maiores bilheterias em IMAX"
+    : ranking === "imaxAllTime" ? "Maiores bilheterias em IMAX — Global"
+    : ranking === "imaxUS" ? "Maiores bilheterias em IMAX — EUA"
     : ranking === "weeklyUS" ? `Bilheteria do ${selectedWeek}º fim de semana — EUA` : "Maiores pré-estreias nos EUA";
   const selectedUS = yearRows.reduce((a, r) => a + r.theatricalUS, 0);
   const selectedGlobal = yearRows.reduce((a, r) => a + r.theatricalGlobal, 0);
@@ -2115,6 +2119,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
     if (ranking === "intlAllTime") return film({ l: "Bilheteria internacional", v: m.intl }, [{ l: "EUA", v: fmt(m.us) }, { l: "Global", v: fmt(m.global) }]);
     if (ranking === "globalAllTime") return film({ l: "Bilheteria global", v: m.global }, [{ l: "EUA", v: fmt(m.us) }, { l: "Internacional", v: fmt(m.intl) }]);
     if (ranking === "imaxAllTime") { const im = premiumFormatGross(r).imax; return film({ l: "IMAX · global", v: im?.global || 0 }, [{ l: "IMAX EUA", v: fmt(im?.us || 0) }, { l: "Total global", v: fmt(m.global) }]); }
+    if (ranking === "imaxUS") { const im = premiumFormatGross(r).imax; return film({ l: "IMAX · EUA", v: im?.us || 0 }, [{ l: "IMAX global", v: fmt(im?.global || 0) }, { l: "Total EUA", v: fmt(m.us) }]); }
     if (ranking === "previewUS") return film({ l: "Pré-estreia EUA", v: m.previewUS }, [{ l: "Estreia EUA", v: fmt(m.openingUS) }, { l: "Total EUA", v: fmt(m.us) }]);
     // Ano: o valor principal segue a ordenação escolhida.
     const cols: { k: typeof yearSort; l: string; v: number }[] = [
@@ -2178,7 +2183,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
   const GROUPS: { id: string; icon: string; label: string; hint: string; items: [Ranking, string][] }[] = [
     { id: "season", icon: "📅", label: "Temporada", hint: "O ano e cada fim de semana", items: [["year", "Ano"], ["weeklyUS", "Fim de semana · EUA"], ["weeklyGlobal", "Fim de semana · Global"], ["previewUS", "Pré-estreias"]] },
     { id: "open", icon: "🚀", label: "Estreias", hint: "Maiores fins de semana de estreia", items: [["openingGlobal", "Global"], ["openingUS", "EUA"]] },
-    { id: "hist", icon: "🏛️", label: "Recordes", hint: "Maiores bilheterias de todos os tempos", items: [["globalAllTime", "Global"], ["usAllTime", "EUA"], ["intlAllTime", "Internacional"], ["imaxAllTime", "🎟️ IMAX"]] },
+    { id: "hist", icon: "🏛️", label: "Recordes", hint: "Maiores bilheterias de todos os tempos", items: [["globalAllTime", "Global"], ["usAllTime", "EUA"], ["intlAllTime", "Internacional"], ["imaxAllTime", "🎟️ IMAX Global"], ["imaxUS", "🎟️ IMAX EUA"]] },
     { id: "studio", icon: "🏢", label: "Estúdios", hint: "Quem domina o mercado", items: [["studioGlobal", "Global"], ["studioUS", "EUA"], ["billionStudios", "Clube do bilhão"]] },
     { id: "fr", icon: "🎬", label: "Franquias", hint: "As sagas mais lucrativas", items: [["franchiseGlobal", "Global"], ["franchiseUS", "EUA"]] },
     { id: "mine", icon: "👑", label: "Meu estúdio", hint: "Suas estreias comparadas", items: [["myOpenings", "Minhas estreias"]] },
@@ -2289,6 +2294,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
         {ranking === "globalAllTime" && <th><SortHead label="Global" sort="global" /></th>}
         {ranking === "previewUS" && <th><SortHead label="Prévia EUA" sort="preview" /></th>}
         {ranking === "imaxAllTime" && <><th><SortHead label="IMAX global" sort="imax" /></th><th>IMAX EUA</th><th>IMAX exterior</th><th>% do total</th></>}
+        {ranking === "imaxUS" && <><th><SortHead label="IMAX EUA" sort="imaxUS" /></th><th>IMAX global</th><th>Total EUA</th><th>% dos EUA</th></>}
         {ranking === "year" && <><th>EUA</th><th>Internacional</th><th>Global</th><th>Prév. EUA</th></>}
       </tr></thead><tbody>
         {rows.map((r: any, i) => {
@@ -2310,6 +2316,7 @@ export function BoxOfficeGlobalScreen({ st, dispatch }: { st: GameState; dispatc
             {ranking === "globalAllTime" && <td>{fmt(m.global)}</td>}
             {ranking === "previewUS" && <td>{fmt(m.previewUS)}</td>}
             {ranking === "imaxAllTime" && (() => { const im = premiumFormatGross(r).imax; return <><td><b>{fmt(im?.global || 0)}</b></td><td>{fmt(im?.us || 0)}</td><td>{fmt(im?.intl || 0)}</td><td>{m.global ? ((im?.global || 0) / m.global * 100).toFixed(1) + "%" : "—"}</td></>; })()}
+            {ranking === "imaxUS" && (() => { const im = premiumFormatGross(r).imax; return <><td><b>{fmt(im?.us || 0)}</b></td><td>{fmt(im?.global || 0)}</td><td>{fmt(m.us)}</td><td>{m.us ? ((im?.us || 0) / m.us * 100).toFixed(1) + "%" : "—"}</td></>; })()}
             {ranking === "year" && <><td>{fmt(m.us)}</td><td>{fmt(m.intl)}</td><td>{fmt(m.global)}</td><td>{fmt(m.previewUS)}</td></>}
           </tr>;
         })}

@@ -613,3 +613,6 @@ html[data-theme="light"] .page-head h2 { text-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Mural de pôsteres do menu: recortado na tela (não gera rolagem). */
+.mm-wall-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }

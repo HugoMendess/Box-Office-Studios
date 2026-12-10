@@ -1026,10 +1026,17 @@ function genreDecor(family: string, pal: Pal, rng: Rng, uid: string, titleY: num
     case "acao": {
       // Reflexo anamórfico de lente atravessando o pôster.
       const y = 120 + rng() * 60;
+      const cx = r1(60 + rng() * 80);
+      const gx = r1(200 - cx), gy = r1(y + 26);
       return <g key="decor" style={{ mixBlendMode: "screen" }}>
-        <rect x={-10} y={r1(y - 1.2)} width={220} height={2.4} fill={`url(#${uid}-flare)`} opacity={0.75} />
-        <ellipse cx={r1(60 + rng() * 80)} cy={r1(y)} rx={9} ry={9} fill={pal.glow} opacity={0.25} />
-        <ellipse cx={r1(30 + rng() * 140)} cy={r1(y + 8)} rx={3} ry={3} fill="#9fd8ff" opacity={0.3} />
+        {/* Halo largo e desfocado + núcleo fino: brilho de lente anamórfica. */}
+        <ellipse cx={cx} cy={r1(y)} rx={120} ry={3.6} fill={`url(#${uid}-flare)`} opacity={0.5} filter={`url(#${uid}-streak)`} />
+        <rect x={r1(cx - 85)} y={r1(y - 0.35)} width={170} height={0.7} fill={`url(#${uid}-flare)`} opacity={0.9} />
+        <circle cx={cx} cy={r1(y)} r={7} fill="#ffffff" opacity={0.35} filter={`url(#${uid}-streak)`} />
+        <circle cx={cx} cy={r1(y)} r={1.5} fill="#ffffff" opacity={0.95} />
+        {/* Reflexos "fantasma" na direção oposta, como numa lente de cinema. */}
+        <circle cx={gx} cy={gy} r={6} fill="none" stroke="#9fd8ff" strokeWidth={0.5} opacity={0.3} />
+        <circle cx={r1((cx + gx) / 2)} cy={r1(y + 13)} r={2.6} fill={pal.glow} opacity={0.22} />
       </g>;
     }
     case "drama":
@@ -1067,14 +1074,14 @@ function genreDecor(family: string, pal: Pal, rng: Rng, uid: string, titleY: num
  * logotipos de cada formato premium (IMAX, 3D, PLF e 4DX), lado a lado.
  */
 const FORMAT_ORDER = ["imax", "plf", "4dx", "3d"];
-const FORMAT_W: Record<string, number> = { imax: 21, plf: 17, "4dx": 18, "3d": 11 };
+const FORMAT_W: Record<string, number> = { imax: 21, plf: 13, "4dx": 18, "3d": 11 };
 function formatLogo(id: string, x: number, uid: string, ink: string): ReactNode {
   const cond = "'PF Anton', Impact, 'Arial Black', sans-serif";
   switch (id) {
     case "imax":
+      // Logotipo limpo: letras largas e sólidas, como nos cartazes IMAX.
       return <g key={id} transform={`translate(${x} 0)`}>
-        <text x="10.5" y="6.3" textAnchor="middle" fontFamily="var(--font-ui), 'Arial Black', Arial, sans-serif" fontWeight={900} fontSize={6.6} letterSpacing={0.9} fill={ink} textLength={19.4} lengthAdjust="spacingAndGlyphs">IMAX</text>
-        <rect x="1" y="7.6" width="19" height="0.7" rx="0.35" fill={`url(#${uid}-fmtblue)`} />
+        <text x="10.5" y="7.3" textAnchor="middle" fontFamily="var(--font-ui), 'Arial Black', Arial, sans-serif" fontWeight={900} fontSize={7.6} letterSpacing={0.6} fill={ink} textLength={20.6} lengthAdjust="spacingAndGlyphs">IMAX</text>
       </g>;
     case "3d":
       return <g key={id} transform={`translate(${x} 0)`} fontFamily={cond} fontSize={8} textAnchor="middle">
@@ -1084,9 +1091,7 @@ function formatLogo(id: string, x: number, uid: string, ink: string): ReactNode 
       </g>;
     case "plf":
       return <g key={id} transform={`translate(${x} 0)`}>
-        <rect x="0.4" y="0.4" width="16.2" height="8" rx="1.2" fill="none" stroke={`url(#${uid}-fmtgold)`} strokeWidth={0.7} />
-        <text x="8.5" y="5.4" textAnchor="middle" fontFamily={cond} fontSize={5.2} letterSpacing={0.5} fill={ink}>PLF</text>
-        <text x="8.5" y="7.4" textAnchor="middle" fontFamily="var(--font-ui), Arial, sans-serif" fontWeight={800} fontSize={1.45} letterSpacing={0.25} fill={ink} opacity={0.8}>PREMIUM LARGE FORMAT</text>
+        <text x="6.5" y="7.3" textAnchor="middle" fontFamily="var(--font-ui), 'Arial Black', Arial, sans-serif" fontWeight={900} fontSize={7.6} letterSpacing={0.5} fill={ink} textLength={12.6} lengthAdjust="spacingAndGlyphs">PLF</text>
       </g>;
     case "4dx":
       return <g key={id} transform={`translate(${x} 0)`}>
@@ -1100,30 +1105,31 @@ function formatLogo(id: string, x: number, uid: string, ink: string): ReactNode 
   }
 }
 
-function formatLine(formats: string[], uid: string, ink: string): ReactNode {
+function formatLine(formats: string[], uid: string, ink: string, light = false): ReactNode {
   const f = FORMAT_ORDER.filter((x) => formats.includes(x));
   if (!f.length) return null;
-  const gap = 4.2;
-  const label = 15;
+  const gap = 5;
+  const label = 19;
   const total = label + f.reduce((a, x) => a + FORMAT_W[x], 0) + gap * (f.length - 1);
+  // Cabe sempre: até ~124 unidades de largura (os 4 formatos juntos), centralizado.
+  const sc = Math.min(1.15, 124 / (total + 6));
   let x = label;
-  const sc = Math.min(1.3, 160 / total);
   return (
-    <g key="fmt" transform={`translate(${r1(Math.max(31, 113 - total * sc / 2))} ${r1(296.4 - 8.6 * sc)}) scale(${r1(sc * 100) / 100})`}>
+    <g key="fmt" transform={`translate(${r1(100 - (total * sc) / 2)} ${r1(296.6 - 10.4 * sc)}) scale(${r1(sc * 100) / 100})`}>
       <defs>
-        <linearGradient id={`${uid}-fmtblue`} x1="0" x2="1"><stop offset="0" stopColor="#1e7bff" /><stop offset="1" stopColor="#5fd0ff" /></linearGradient>
-        <linearGradient id={`${uid}-fmtgold`} x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#fff1c4" /><stop offset=".5" stopColor="#d9a441" /><stop offset="1" stopColor="#8a5a14" /></linearGradient>
         <linearGradient id={`${uid}-fmt4dx`} x1="0" x2="1"><stop offset="0" stopColor="#b678ff" /><stop offset="1" stopColor="#ff5cb4" /></linearGradient>
       </defs>
-      <text x="0" y="5.6" fontFamily="var(--font-ui), Arial, sans-serif" fontWeight={800} fontSize={2.5} letterSpacing={0.55} fill={ink} opacity={0.75}>
-        <tspan x="0" dy="-1.6">TAMBÉM</tspan><tspan x="0" dy="3">EM</tspan>
+      {/* Pílula translúcida: os selos ficam legíveis sobre qualquer arte. */}
+      <rect x="-3" y="-1.8" width={r1(total + 6)} height="12" rx="3" fill={light ? "rgba(255,255,255,.62)" : "rgba(4,6,10,.5)"} stroke={ink} strokeOpacity={0.22} strokeWidth={0.35} />
+      <text x="0" y="5.4" fontFamily="var(--font-ui), Arial, sans-serif" fontWeight={800} fontSize={2.7} letterSpacing={0.45} fill={ink} opacity={0.8}>
+        <tspan x="0" dy="-1.5">TAMBÉM</tspan><tspan x="0" dy="3.1">EM</tspan>
       </text>
       {f.map((id, i) => {
         if (i) x += gap;
         const at = x;
         x += FORMAT_W[id];
         return [
-          i > 0 ? <rect key={"s" + i} x={r1(at - gap / 2 - 0.15)} y="1" width="0.3" height="7" fill={ink} opacity={0.3} /> : null,
+          <rect key={"s" + i} x={r1(at - gap / 2 - 0.15)} y="0.6" width="0.3" height="7.4" fill={ink} opacity={0.28} />,
           formatLogo(id, r1(at), uid, ink),
         ];
       })}
@@ -1326,6 +1332,9 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
         <filter id={`${uid}-blur`} x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="5" />
         </filter>
+        <filter id={`${uid}-streak`} x="-30%" y="-400%" width="160%" height="900%">
+          <feGaussianBlur stdDeviation="1.8" />
+        </filter>
         <filter id={`${uid}-soft`} x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="2.2" />
         </filter>
@@ -1502,7 +1511,10 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
             </g>
           )}
           {/* Reflexo anamórfico na fonte de luz. */}
-          <rect x={r1(lightX - 90)} y={r1(18 + prng() * 30)} width={180} height={0.7} fill={`url(#${uid}-flare)`} opacity={0.5} />
+          {(() => { const fy = r1(18 + prng() * 30); return <g>
+            <ellipse cx={r1(lightX)} cy={fy} rx={80} ry={2.4} fill={`url(#${uid}-flare)`} opacity={0.32} filter={`url(#${uid}-streak)`} />
+            <rect x={r1(lightX - 55)} y={r1(fy - 0.25)} width={110} height={0.5} fill={`url(#${uid}-flare)`} opacity={0.6} />
+          </g>; })()}
         </g>
       )}
       {!lightBg && <rect width="200" height="300" fill={`url(#${uid}-leak)`} style={{ mixBlendMode: "screen" }} />}
@@ -1597,7 +1609,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
                 <text transform={`translate(100 ${layout === 0 ? 266 : 264}) scale(1 2.1)`} x="0" y="0" fontSize="3.1" fontWeight={300} letterSpacing="0.15" opacity="0.7"
                   {...(billing.length > 60 ? { textLength: 176, lengthAdjust: "spacingAndGlyphs" } : {})}>{billing.slice(0, 160)}</text>
               )}
-              <text x="100" y={layout === 0 ? 281 : 279} fontSize="8" fontWeight={800} letterSpacing="2.6" fill={pal.accent} fontFamily={style === "epic" && (family === "fantasia" || family === "aventura") ? CREDIT_FONTS.epic : CREDIT_FONTS.names}>{(info.dateLabel || (info.year ? String(info.year) : "EM BREVE")).toUpperCase()}</text>
+              <text x="100" y={(layout === 0 ? 281 : 279) - ((info.formats || []).length ? 2.5 : 0)} fontSize="8" fontWeight={800} letterSpacing="2.6" fill={pal.accent} fontFamily={style === "epic" && (family === "fantasia" || family === "aventura") ? CREDIT_FONTS.epic : CREDIT_FONTS.names}>{(info.dateLabel || (info.year ? String(info.year) : "EM BREVE")).toUpperCase()}<tspan fontSize="3.9" letterSpacing="1.4" fontWeight={700} fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity={0.85}>{"  NOS CINEMAS"}</tspan></text>
             </g>
           )}
           {full && info.rating && (
@@ -1606,7 +1618,7 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
               <text x="18" y="292.6" textAnchor="middle" fontSize="5.6" fontWeight="900" fill={lightBg && !darkInk ? pal.sil : pal.ink} opacity="0.85" fontFamily="var(--font-ui), Arial, sans-serif">{info.rating}</text>
             </g>
           )}
-          {full && (info.formats || []).length > 0 && formatLine(info.formats || [], uid, lightBg && !darkInk ? pal.sil : pal.ink)}
+          {full && (info.formats || []).length > 0 && formatLine(info.formats || [], uid, lightBg && !darkInk ? pal.sil : pal.ink, lightBg)}
         </g>
       )}
     </svg>
