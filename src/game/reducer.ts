@@ -13,6 +13,7 @@ import {
   upgradeFacility,
   makeReviews,
   testScreeningCost,
+  reshootCost,
   rereleaseCost,
   chooseContract,
   contractCost,
@@ -23,6 +24,7 @@ import {
   acquiredBudget,
   toast,
 } from "./engine";
+import { cinemaLetter, tomatoLabel } from "./helpers";
 import { calculateFilmBudgetFromParts, filmTitle, fmt, gameDateLabel, getPerson, isPersonBusy, marketingTotal, weeksBetween } from "./helpers";
 import { hydrateState } from "./save";
 import { buybackShares, issueShares, playerStockShock } from "./stocks";
@@ -811,6 +813,34 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       prod.cashSpent = Number(prod.cashSpent || 0) + cost;
       prod.testScreening = { critLo: cr.lo, critHi: cr.hi, audLo: au.lo, audHi: au.hi, cost, year: st.ano, week: st.week };
       st.toast = { msg: `🎟️ Sessão-teste concluída: plateia deu entre ${au.lo}% e ${au.hi}% de aprovação.`, kind: "ok", key: Math.random() };
+      break;
+    }
+    case "RESHOOT": {
+      const prod = st.productions.find((x) => x.id === st.managingProduction);
+      const kind = action.kind === "grande" ? "grande" : "pontual";
+      if (!prod || !prod.testScreening || prod.reshoot || !prod.reviews) break;
+      const cost = reshootCost(prod.producao, kind);
+      if (st.money < cost) { st.toast = { msg: `Caixa insuficiente: as refilmagens custam ${fmt(cost)}.`, kind: "err", key: Math.random() }; break; }
+      const r = prod.reviews;
+      // Quanto pior a sessão-teste, mais espaço para melhorar; filmes já ótimos quase não mudam.
+      const room = (v: number) => Math.max(0.15, (96 - v) / 40);
+      const big = kind === "grande";
+      // Refilmagem grande pode virar bagunça nos bastidores (12%): ganha pouco e vira notícia.
+      const trouble = big && Math.random() < 0.12;
+      const gain = (lo: number, hi: number, v: number) => Math.round((lo + Math.random() * (hi - lo)) * Math.min(1.4, room(v)));
+      let dAud = big ? gain(6, 12, r.audience) : gain(2, 6, r.audience);
+      let dCrit = big ? gain(4, 9, r.critics) : gain(1, 4, r.critics);
+      if (trouble) { dAud = Math.round(dAud * 0.25) - 1; dCrit = Math.round(dCrit * 0.2) - 3; }
+      r.audience = Math.max(5, Math.min(99, r.audience + dAud));
+      r.critics = Math.max(3, Math.min(99, r.critics + dCrit));
+      r.cinema = cinemaLetter(r.audience);
+      r.tomato = tomatoLabel(r.critics);
+      st.money -= cost;
+      prod.cashSpent = Number(prod.cashSpent || 0) + cost;
+      prod.reshoot = { kind, cost, dCrit, dAud, trouble };
+      st.toast = trouble
+        ? { msg: `🎬 Refilmagens conturbadas: a imprensa fala em caos nos bastidores e o filme quase não melhorou.`, kind: "err", key: Math.random() }
+        : { msg: `🎬 Refilmagens concluídas: a nova versão agradou mais (plateia ${dAud >= 0 ? "+" : ""}${dAud}).`, kind: "ok", key: Math.random() };
       break;
     }
     case "SCHEDULE_RELEASE": {

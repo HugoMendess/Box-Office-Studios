@@ -18,7 +18,7 @@ import {
   belowTheLine,
 } from "@/game/helpers";
 import { weeksLeftLabel } from "./FilmDetail";
-import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor, testScreeningCost } from "@/game/engine";
+import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor, reshootCost, testScreeningCost } from "@/game/engine";
 import { predictFilm } from "@/game/casting";
 import { TrackingPanel } from "./Tracking";
 import { SuggestionStrip, TeamBoard } from "./Casting";
@@ -176,6 +176,31 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
   );
 }
 
+/** Refilmagens depois da sessão-teste: gastar mais para melhorar a recepção. */
+function Reshoots({ st, p, dispatch }: { st: GameState; p: Production; dispatch: Dispatch<GameAction> }) {
+  const rs = p.reshoot;
+  if (rs) {
+    const sign = (v: number) => (v >= 0 ? `+${v}` : `${v}`);
+    return (
+      <div className={`reshoot-done${rs.trouble ? " bad" : ""}`}>
+        <b>{rs.trouble ? "🎬 Refilmagens conturbadas" : rs.kind === "grande" ? "🎬 Refilmagem grande concluída" : "🎬 Ajustes pontuais concluídos"}</b>
+        <small>{`Plateia ${sign(rs.dAud)} · Crítica ${sign(rs.dCrit)} · custo ${fmt(rs.cost)}`}</small>
+      </div>
+    );
+  }
+  const small = reshootCost(p.producao, "pontual");
+  const big = reshootCost(p.producao, "grande");
+  return (
+    <div className="reshoot">
+      <small>Não gostou da reação? Volte ao set antes da estreia. Quanto pior a sessão, mais dá para melhorar. A refilmagem grande rende mais, mas pode virar caos nos bastidores.</small>
+      <div className="reshoot-btns">
+        <button className="ghost" disabled={st.money < small} onClick={() => dispatch({ type: "RESHOOT", kind: "pontual" })}>{`✂️ Ajustes pontuais · ${fmt(small)}`}</button>
+        <button className="ghost" disabled={st.money < big} onClick={() => dispatch({ type: "RESHOOT", kind: "grande" })}>{`🎬 Refilmagem grande · ${fmt(big)}`}</button>
+      </div>
+    </div>
+  );
+}
+
 /** Sessão-teste: paga para ter uma faixa aproximada da recepção, sem quebrar o embargo. */
 function TestScreening({ st, p, dispatch }: { st: GameState; p: Production; dispatch: Dispatch<GameAction> }) {
   const t = p.testScreening;
@@ -190,6 +215,7 @@ function TestScreening({ st, p, dispatch }: { st: GameState; p: Production; disp
           <div><small>Críticos convidados</small><b>{`${t.critLo}–${t.critHi}%`}</b></div>
         </div>
         <small className="test-screen-note">Faixas aproximadas. A nota oficial da crítica só sai quando o embargo cair.</small>
+        <Reshoots st={st} p={p} dispatch={dispatch} />
       </div>
     );
   }

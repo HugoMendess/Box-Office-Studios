@@ -797,6 +797,13 @@ export function testScreeningCost(producao: number) {
   return Math.round(clamp(Number(producao || 0) * 0.01, 0.5e6, 4e6) / 1e5) * 1e5;
 }
 
+/** Refilmagens: ajustes pontuais (~5% da produção) ou refilmagem grande (~12%). */
+export function reshootCost(producao: number, kind: "pontual" | "grande") {
+  const pct = kind === "grande" ? 0.12 : 0.05;
+  const min = kind === "grande" ? 2e6 : 0.8e6;
+  return Math.round(Math.max(Number(producao || 0) * pct, min) / 1e5) * 1e5;
+}
+
 export function makeReviews(p: Production, st: GameState): Reviews {
   const dir = p.dir ? getPerson(st, "diretores", p.dir.id) : null;
   const writer = p.writer ? getPerson(st, "roteiristas", p.writer.id) : null;

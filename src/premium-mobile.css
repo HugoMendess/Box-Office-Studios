@@ -616,3 +616,10 @@ html[data-theme="light"] .page-head h2 { text-shadow: none; }
 
 /* Mural de pôsteres do menu: recortado na tela (não gera rolagem). */
 .mm-wall-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.reshoot { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px dashed rgba(233,195,124,.25); }
+.reshoot > small { color: var(--sub); font-size: .74rem; line-height: 1.4; }
+.reshoot-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.reshoot-done { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgba(120,200,140,.08); border: 1px solid rgba(120,200,140,.3); }
+.reshoot-done.bad { background: rgba(230,100,90,.08); border-color: rgba(230,100,90,.35); }
+.reshoot-done b { font-size: .85rem; }
+.reshoot-done small { color: var(--sub); font-size: .74rem; }
