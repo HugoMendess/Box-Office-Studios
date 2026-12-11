@@ -1,7 +1,7 @@
 import { downloadPosterPng } from "./PosterArt";
 import { useMemo, useState, type Dispatch } from "react";
 import { CRITICS_NAME, CROWD_NAME, G, STORY_STYLES } from "@/game/constants";
-import { contractCost, isBigTrailerFilm, isDuoTrailerFilm, isSmallTrailerFilm, projectOpening, sequelTeam, stageLabel, talentLocked, trailerPlan, TRAILER_LABEL } from "@/game/engine";
+import { contractCost, extendedCutOffer, isBigTrailerFilm, isDuoTrailerFilm, isSmallTrailerFilm, projectOpening, sequelTeam, stageLabel, talentLocked, trailerPlan, TRAILER_LABEL } from "@/game/engine";
 import { cinemaLetter, durationLabel, fmt, gameDateLabel, premiumFormatGross, genreById, weeksBetween, futureReleaseOptions, getPerson, isPersonBusy } from "@/game/helpers";
 import { criticsVisibleAt, findAnyFilm, weeksUntilRelease, type AnyFilm } from "@/game/lookup";
 import type { ActiveRelease, GameAction, GameState, Production, TrailerDrop, TrailerKind } from "@/game/types";
@@ -330,6 +330,32 @@ export function PersonFilmographyScreen({ st, dispatch }: { st: GameState; dispa
   );
 }
 
+/** Versão do diretor / edição estendida para o home video. */
+function ExtendedCutCard({ r, dispatch }: { r: ActiveRelease; dispatch: Dispatch<GameAction> }) {
+  if (r.extendedCut) {
+    return (
+      <div className="fest-card done good" style={{ margin: "12px 0" }}>
+        <div className="test-screen-head"><span>🎞️</span><div><b>Versão do diretor encomendada</b><small>{`Cenas inéditas e extras: VOD +${Math.round(r.extendedCut.boost * 50)}% e Blu-ray +${Math.round(r.extendedCut.boost * 100)}%.`}</small></div></div>
+      </div>
+    );
+  }
+  const offer = extendedCutOffer(r as any);
+  if (!offer) return null;
+  const good = offer.gain > offer.cost * 1.2;
+  return (
+    <div className="fest-card" style={{ margin: "12px 0" }}>
+      <div className="test-screen-head"><span>🎞️</span><div><b>Versão do diretor / edição estendida</b><small>Cenas cortadas, final alternativo e making of para o VOD e o Blu-ray. Rende mais em filmes amados pelo público e em gêneros de fãs (ação, super-herói, fantasia, ficção, terror, animação).</small></div></div>
+      <div className="fest-opts two">
+        <button className="reshoot-opt" onClick={() => dispatch({ type: "EXTENDED_CUT", releaseId: r.id })}>
+          <b>🎬 Lançar versão do diretor</b>
+          <span>{`Custo ${fmt(offer.cost)}`}</span>
+          <small>{`Retorno estimado: ~${fmt(offer.gain)}${good ? "" : " (o público não pediu: arriscado)"}`}</small>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Campanha de premiação do ano: verba para conquistar os votantes antes da cerimônia. */
 function AwardsCampaignCard({ st, filmId, critics, dispatch }: { st: GameState; filmId: string; critics: number; dispatch: Dispatch<GameAction> }) {
   const tier = st.awardsCampaigns?.[filmId] || 0;
@@ -499,6 +525,8 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
           </div>
         </div>
       </section>
+
+      {film.isPlayer && active && <ExtendedCutCard r={active} dispatch={dispatch} />}
 
       {film.isPlayer && released && film.releaseYear === st.ano && (film.kind === "active" || film.kind === "history") && (film.critics || 0) >= 40 && (
         <AwardsCampaignCard st={st} filmId={film.id} critics={Number(film.critics || 0)} dispatch={dispatch} />

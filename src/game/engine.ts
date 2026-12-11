@@ -539,6 +539,33 @@ export function limitedExpands(reviews: { critics: number; audience: number }) {
   return reviews.audience >= 75 || reviews.critics >= 85;
 }
 
+/**
+ * Versão do diretor / edição estendida: cenas inéditas e extras turbinam o
+ * VOD e o Blu-ray. Rende mais em filmes amados e em gêneros de fãs; filme
+ * rejeitado mal paga o custo.
+ */
+const FAN_GENRES = ["acao", "super", "fantasia", "ficcao", "terror", "horror", "slasher", "animacao", "aventura"];
+export function extendedCutOffer(r: { theatrical: number; audience: number; critics: number; genreId?: string; stage: string; vodRevenue?: number; blurayRevenue?: number; extendedCut?: unknown; modo?: string }) {
+  if (r.extendedCut || !["cinema", "vod", "bluray"].includes(r.stage) || Number(r.theatrical || 0) <= 0) return null;
+  const aud = Number(r.audience || 0);
+  let boost = aud >= 85 ? 0.55 : aud >= 78 ? 0.42 : aud >= 70 ? 0.3 : aud >= 60 ? 0.18 : 0.08;
+  if (FAN_GENRES.includes(String(r.genreId))) boost += 0.12;
+  if (Number(r.critics || 0) >= 85) boost += 0.06;
+  const vod = r.stage === "cinema" ? vodFromTheatrical(r.theatrical, aud) : Number(r.vodRevenue || 0);
+  const bluray = r.stage === "cinema" ? blurayFromTheatrical(r.theatrical, aud) : Number(r.blurayRevenue || 0);
+  // O que ainda falta receber (aproximado) é o que a edição pode turbinar.
+  const vodLeft = r.stage === "bluray" ? 0 : vod * 0.7;
+  const gain = vodLeft * boost * 0.5 + bluray * 0.8 * boost;
+  const cost = clamp(r.theatrical * 0.012, 1e6, 10e6);
+  return { cost, boost, gain };
+}
+
+function applyExtendedCut(r: ActiveRelease) {
+  if (!r.extendedCut) return;
+  r.vodRevenue *= 1 + r.extendedCut.boost * 0.5;
+  r.blurayRevenue *= 1 + r.extendedCut.boost;
+}
+
 export function merchPromoMult(p: { merch?: MerchDeal }) {
   return 1 + Number(p.merch?.promo || 0);
 }
@@ -2291,6 +2318,7 @@ function processReleases(st: GameState) {
       } else {
         r.vodRevenue = vodFromTheatrical(r.theatrical, r.audience);
         r.blurayRevenue = blurayFromTheatrical(r.theatrical, r.audience);
+        applyExtendedCut(r);
         r.stage = "vod";
         r.weekInStage = 0;
         st.vodCharts.push({

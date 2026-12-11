@@ -17,6 +17,7 @@ import {
   reshootWeeksRange,
   premiereAtFestival,
   merchOffers,
+  extendedCutOffer,
   FESTIVALS,
   rereleaseCost,
   chooseContract,
@@ -853,6 +854,26 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
         body: `O acordo garante ${fmt(deal.advance)} adiantados à ${st.studio} e ${(deal.rate * 100).toFixed(1).replace(".0", "")}% em royalties.${deal.promo ? " Brinquedos, lanches temáticos e anúncios conjuntos devem reforçar a estreia." : ""}`,
       });
       st.toast = { msg: `🧸 Acordo de licenciamento fechado: +${fmt(deal.advance)} no caixa.`, kind: "ok", key: Math.random() };
+      break;
+    }
+    case "EXTENDED_CUT": {
+      const r = st.activeReleases.find((x) => x.id === action.releaseId);
+      if (!r) break;
+      const offer = extendedCutOffer(r as any);
+      if (!offer) break;
+      if (st.money < offer.cost) { st.toast = { msg: `Caixa insuficiente: a edição custa ${fmt(offer.cost)}.`, kind: "err", key: Math.random() }; break; }
+      st.money -= offer.cost;
+      r.cost = Number(r.cost || 0) + offer.cost;
+      r.extendedCut = { cost: offer.cost, boost: offer.boost };
+      // Já em home video: a edição nova turbina o que ainda falta receber.
+      if (r.stage === "vod") { r.vodRevenue *= 1 + offer.boost * 0.5; r.blurayRevenue *= 1 + offer.boost; }
+      else if (r.stage === "bluray") r.blurayRevenue *= 1 + offer.boost;
+      pushNews(st, {
+        id: `cut-${r.id}`, cat: "estreias", studio: st.studio, filmId: r.id, tone: "up", weight: 2,
+        headline: `"${r.titulo}" ganha versão do diretor com cenas inéditas`,
+        body: `A ${st.studio} anunciou uma edição estendida para o VOD e o Blu-ray, com cenas cortadas, final alternativo e making of.`,
+      });
+      st.toast = { msg: `🎞️ Versão do diretor encomendada (${fmt(offer.cost)}). O home video deve render ~${fmt(offer.gain)} a mais.`, kind: "ok", key: Math.random() };
       break;
     }
     case "AWARDS_CAMPAIGN": {

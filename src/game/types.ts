@@ -417,6 +417,8 @@ export interface ActiveRelease {
   festivalBuzz?: number;
   merch?: MerchDeal;
   limitedRelease?: boolean;
+  /** Versão do diretor / edição estendida para o home video. */
+  extendedCut?: { cost: number; boost: number };
   intlMult: number;
   intlLegs?: number;
   quality: number;
