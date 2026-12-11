@@ -721,3 +721,23 @@ html[data-theme="light"] .lux .mm-wall { opacity: .3; }
 .fest-opts.two { grid-template-columns: repeat(2, 1fr); }
 .fest-locked { display: grid; place-items: center; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(255,255,255,.12); color: var(--sub); text-align: center; font-size: .72rem; }
 @media (max-width: 640px) { .fest-opts.two { grid-template-columns: 1fr; } }
+/* Menu inicial: 4 atalhos (ícone sobre o texto). */
+.lux-links { grid-template-columns: repeat(4, 1fr) !important; gap: 6px !important; }
+.lux-links button { flex-direction: column; gap: 3px !important; height: clamp(48px, 7vh, 58px) !important; font-size: .7rem !important; letter-spacing: .01em !important; padding: 0 2px; }
+/* Transferir jogo */
+.tr-steps ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; color: var(--txt); font-size: .9rem; line-height: 1.45; }
+.tr-steps small { display: block; margin-top: 12px; color: var(--sub); font-size: .76rem; }
+.tr-actions { display: flex; flex-direction: column; gap: 10px; }
+.tr-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 16px; text-align: left; cursor: pointer;
+  border: 1px solid rgba(232,186,96,.35) !important; background: rgba(255,255,255,.03) !important; color: var(--txt) !important; }
+.tr-btn > span:first-child { font-size: 1.5rem; }
+.tr-btn b { display: block; font-size: .98rem; }
+.tr-btn small { display: block; color: var(--sub); font-size: .76rem; margin-top: 2px; }
+.tr-btn.gold { border: 0 !important; color: #1b1206 !important; background: linear-gradient(180deg, #fbe6b0 0%, #ecc677 45%, #cf9a44 100%) !important; }
+.tr-btn.gold small { color: rgba(27,18,6,.7); }
+.tr-btn:disabled { opacity: .6; }
+.tr-empty { padding: 14px 16px; border-radius: 16px; border: 1px dashed var(--line2, rgba(255,255,255,.15)); color: var(--sub); font-size: .85rem; }
+.tr-msg { margin: 2px 0 0; padding: 10px 12px; border-radius: 12px; font-size: .82rem; line-height: 1.4; }
+.tr-msg.ok { background: rgba(120,200,140,.1); border: 1px solid rgba(120,200,140,.35); }
+.tr-msg.err { background: rgba(230,100,90,.1); border: 1px solid rgba(230,100,90,.35); }
+.tr-steps ol { list-style: decimal !important; } .tr-steps li::marker { color: var(--gold, #e9c37c); font-weight: 800; }

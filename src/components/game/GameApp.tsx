@@ -13,6 +13,7 @@ import { MovieScreen } from "./Produce";
 import {
   BankruptScreen,
   AboutScreen,
+  TransferScreen,
   AwardsScreen,
   BoxOfficeGlobalScreen,
   CalendarModal,
@@ -49,7 +50,7 @@ import { FacilitiesScreen, ScriptMarketScreen } from "./StudioOps";
 const SAVE_KEYS: (keyof GameState)[] = ["money", "ano", "week", "rep", "history", "activeReleases", "productions", "scheduledReleases", "marketFilms", "newsFeed", "stock", "career", "facilities", "construction"];
 
 export function GameApp() {
-  const [screen, setScreen] = useState<"menu" | "new" | "about" | "exit" | "settings" | "game">("menu");
+  const [screen, setScreen] = useState<"menu" | "new" | "about" | "exit" | "settings" | "transfer" | "game">("menu");
   const [uiSettings, setUiSettings] = useState<UISettings>(() => loadUISettings());
   const [state, dispatch] = useReducer(reducer, null, loadSave);
   const [advancing, setAdvancing] = useState(0);
@@ -182,7 +183,17 @@ export function GameApp() {
         onAbout={() => setScreen("about")}
         onExit={() => { void exitGame(); }}
         onSettings={() => setScreen("settings")}
+        onTransfer={() => setScreen("transfer")}
         language={uiSettings.language}
+      />
+    );
+  }
+  if (screen === "transfer") {
+    return (
+      <TransferScreen
+        state={state}
+        onBack={() => setScreen("menu")}
+        onImport={(s) => { dispatch({ type: "IMPORT_STATE", state: s }); window.scrollTo({ top: 0, behavior: "auto" }); setScreen("game"); }}
       />
     );
   }

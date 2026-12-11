@@ -38,7 +38,7 @@ import { allAwardedFilms } from "@/game/awards";
 import { allRatedFilms, criticsVisibleAt, weeksUntilRelease } from "@/game/lookup";
 import { PLATFORMS } from "@/game/market";
 import { studioFilms, yearBoxOfficeRows } from "@/game/studios";
-import { downloadSaveTxt } from "@/game/txtdb";
+import { exportSaveFile, isValidSave, readSaveFile } from "@/game/txtdb";
 import { loadUISettings, localeForLanguage, t, type Language, type UISettings } from "@/game/ui";
 import type { GameAction, GameState, Person } from "@/game/types";
 import { STUDIO_RANKS as STUDIO_RANKS_P, famousRankNeeded, perks, rankIdx } from "@/game/progression";
@@ -104,7 +104,7 @@ function BrandMark({ size = 96 }: { size?: number }) {
   );
 }
 
-const LuxIcon = ({ name }: { name: "gear" | "info" | "power" | "play" | "plus" | "trash" }) => {
+const LuxIcon = ({ name }: { name: "gear" | "info" | "power" | "play" | "plus" | "trash" | "swap" }) => {
   const common = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   switch (name) {
     case "gear": return <svg {...common}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
@@ -112,6 +112,7 @@ const LuxIcon = ({ name }: { name: "gear" | "info" | "power" | "play" | "plus" |
     case "power": return <svg {...common}><path d="M18.4 6.6a9 9 0 1 1-12.8 0M12 2v10" /></svg>;
     case "play": return <svg {...common} fill="currentColor" stroke="none"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.2-6.5a1 1 0 0 0 0-1.7L9.5 4.6A1 1 0 0 0 8 5.5z" /></svg>;
     case "plus": return <svg {...common}><path d="M12 5v14M5 12h14" /></svg>;
+    case "swap": return <svg {...common}><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>;
     case "trash": return <svg {...common}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>;
   }
 };
@@ -125,6 +126,7 @@ export function MainMenu({
   onAbout,
   onExit,
   onSettings,
+  onTransfer,
   language,
 }: {
   hasSave: boolean;
@@ -135,6 +137,7 @@ export function MainMenu({
   onAbout: () => void;
   onExit: () => void;
   onSettings: () => void;
+  onTransfer: () => void;
   language: Language;
 }) {
   // O save só existe no navegador: mostra o cartão dele depois de montar (evita
@@ -194,6 +197,7 @@ export function MainMenu({
         <button className={"lux-btn" + (cont ? " ghost" : " gold")} onClick={nw.run}><LuxIcon name={cont ? "plus" : "play"} /><span>{nw.label}</span></button>
         <nav className="lux-links">
           <button onClick={onSettings}><LuxIcon name="gear" /><span>{t(language, "settingsShort", "Ajustes")}</span></button>
+          <button onClick={onTransfer}><LuxIcon name="swap" /><span>{t(language, "transferShort", "Transferir")}</span></button>
           <button onClick={onAbout}><LuxIcon name="info" /><span>{t(language, "aboutShort", "Sobre")}</span></button>
           <button onClick={onExit}><LuxIcon name="power" /><span>{t(language, "exit", "Sair")}</span></button>
         </nav>
@@ -255,6 +259,71 @@ export function SettingsScreen({ settings, onChange, onBack }: { settings: UISet
   );
 }
 
+/** Transferir jogo entre aparelhos: exporta o save como arquivo e importa de volta. */
+export function TransferScreen({ state, onBack, onImport }: { state: GameState | null; onBack: () => void; onImport: (s: GameState) => void }) {
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(document.documentElement.dataset.native === "1"), []);
+  const doExport = async () => {
+    if (!state) return;
+    setBusy(true);
+    const r = await exportSaveFile(state);
+    setBusy(false);
+    setMsg(r === "error"
+      ? { kind: "err", text: "Não foi possível exportar o save. Tente de novo." }
+      : r === "downloaded"
+        ? { kind: "ok", text: "Arquivo baixado! Agora envie-o para o outro aparelho (Drive, WhatsApp, e-mail, cabo...)." }
+        : { kind: "ok", text: "Pronto! Envie o arquivo para você mesmo (Drive, WhatsApp, e-mail) e importe no outro aparelho." });
+  };
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    const loaded = await readSaveFile(f);
+    setBusy(false);
+    if (fileRef.current) fileRef.current.value = "";
+    if (!isValidSave(loaded)) { setMsg({ kind: "err", text: "Esse arquivo não é um save do Box Office Studios." }); return; }
+    if (state && !window.confirm(`Substituir o jogo atual (${state.studio}, ${state.ano}) pelo save importado (${loaded.studio}, ${loaded.ano})? O jogo atual deste aparelho será perdido.`)) return;
+    onImport(loaded);
+  };
+  return (
+    <MenuPage
+      kicker="Seu progresso"
+      icon="🔄"
+      title="Transferir jogo"
+      subtitle="Leve seu estúdio do celular para o PC e vice-versa."
+      onBack={onBack}
+      action={<button className="mp-primary" onClick={onBack}>← Voltar ao Menu</button>}
+    >
+      <div className="mp-cols">
+        <div className="mp-section tr-steps">
+          <ol>
+            <li><b>Exporte</b> no aparelho onde você está jogando.</li>
+            <li><b>Envie o arquivo</b> para o outro aparelho: Google Drive, WhatsApp, e-mail ou cabo USB.</li>
+            <li><b>Importe</b> o arquivo no outro aparelho e continue de onde parou.</li>
+          </ol>
+          <small>O save é um arquivo .txt com todo o seu estúdio. Ele funciona igual no celular e no PC.</small>
+        </div>
+        <div className="mp-section tr-actions">
+          {state ? (
+            <button className="tr-btn gold" disabled={busy} onClick={doExport}>
+              <span>📤</span><span><b>{native ? "Exportar e compartilhar" : "Exportar save"}</b><small>{`${state.studio} · ${state.ano}`}</small></span>
+            </button>
+          ) : (
+            <div className="tr-empty">Nenhum jogo salvo neste aparelho para exportar.</div>
+          )}
+          <button className="tr-btn" disabled={busy} onClick={() => fileRef.current?.click()}>
+            <span>📥</span><span><b>Importar save</b><small>Escolha o arquivo .txt recebido</small></span>
+          </button>
+          <input ref={fileRef} type="file" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+          {msg && <p className={`tr-msg ${msg.kind}`}>{msg.text}</p>}
+        </div>
+      </div>
+    </MenuPage>
+  );
+}
+
 export function AboutScreen({ onBack, state }: { onBack: () => void; state: GameState | null }) {
   const feats = [
     ["🎬", "Produza filmes do roteiro à estreia"],
@@ -291,7 +360,7 @@ export function AboutScreen({ onBack, state }: { onBack: () => void; state: Game
         </div>
       </div>
       {state && (
-        <button className="mp-row" onClick={() => downloadSaveTxt(state)}>
+        <button className="mp-row" onClick={() => void exportSaveFile(state)}>
           <span className="mp-row-i">💾</span><b>Exportar save (.txt)</b><span className="mp-check" aria-hidden>›</span>
         </button>
       )}
