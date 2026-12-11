@@ -96,6 +96,10 @@ function eligibleForCategory(f: HistoryFilm, categoryId: string) {
 }
 
 function filmScore(st: GameState, f: HistoryFilm, kind: string) {
+  return filmScoreBase(st, f, kind) + (kind === "publico" ? 0 : (f.festivalPrize ? 7 : 0) + ((f.festivalBuzz ?? 1) >= 1.06 ? 3 : (f.festivalBuzz ?? 1) < 0.95 ? -3 : 0));
+}
+
+function filmScoreBase(st: GameState, f: HistoryFilm, kind: string) {
   const trend = st.genreTrends[f.genreId] || 50;
   const prestige = PRESTIGE.includes(f.genreId) ? 14 : 0;
   const grossLog = Math.log10(Math.max(f.theatrical || f.lifetimeGross || 1, 1));

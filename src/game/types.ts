@@ -114,6 +114,8 @@ export interface Production {
   /** Sessão-teste paga: faixa aproximada da recepção, antes do embargo cair. */
   testScreening?: { critLo: number; critHi: number; audLo: number; audHi: number; cost: number; year: number; week: number };
   /** Refilmagens feitas depois da sessão-teste: tipo, custo e quanto a recepção mudou. */
+  /** Estreia mundial num festival antes do lançamento: crítica revelada e buzz. */
+  festival?: FestivalRun;
   reshoot?: { kind: "pontual" | "grande"; cost: number; weeks: number; done?: boolean; dCrit: number; dAud: number; trouble: boolean };
   /** Trailer oficial lançado na internet: views em 24h, recepção e efeito na estreia. */
   trailer?: { views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number; year: number; week: number };
@@ -407,6 +409,8 @@ export interface ActiveRelease {
   sleeper?: boolean;
   /** Fôlego do boca a boca (terror bem avaliado): achata as quedas semanais. */
   hold?: number;
+  festivalPrize?: string;
+  festivalBuzz?: number;
   intlMult: number;
   intlLegs?: number;
   quality: number;
@@ -446,7 +450,13 @@ export interface ActiveRelease {
   sequelOfId?: string;
 }
 
+export type FestivalId = "cannes" | "sundance" | "toronto";
+export interface FestivalRun { id: FestivalId; name: string; year: number; week: number; score: number; buzz: number; reaction: string; prize?: string }
+
 export interface HistoryFilm {
+  /** Prêmio conquistado em festival antes da estreia (pesa nas premiações). */
+  festivalPrize?: string;
+  festivalBuzz?: number;
   id: string;
   titulo: string;
   title: string;

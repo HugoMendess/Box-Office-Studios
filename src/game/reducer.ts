@@ -15,6 +15,8 @@ import {
   testScreeningCost,
   reshootCost,
   reshootWeeksRange,
+  premiereAtFestival,
+  FESTIVALS,
   rereleaseCost,
   chooseContract,
   contractCost,
@@ -834,6 +836,17 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       prod.weekInStage = 0;
       prod.releaseDateSelected = false;
       st.toast = { msg: `🎬 "${filmTitle(prod)}" voltou ao set: ${weeks} ${weeks === 1 ? "semana" : "semanas"} de ${kind === "grande" ? "refilmagens" : "ajustes"} (+${fmt(cost)} no orçamento).`, kind: "ok", key: Math.random() };
+      break;
+    }
+    case "FESTIVAL_PREMIERE": {
+      const prod = st.productions.find((x) => x.id === st.managingProduction);
+      const fest = FESTIVALS.find((f) => f.id === action.festival);
+      if (!prod || !fest || prod.stage !== "ready" || prod.festival || prod.acquiredReady) break;
+      if (st.money < fest.cost) { st.toast = { msg: `Caixa insuficiente: a ida ao festival custa ${fmt(fest.cost)}.`, kind: "err", key: Math.random() }; break; }
+      st.money -= fest.cost;
+      prod.cashSpent = Number(prod.cashSpent || 0) + fest.cost;
+      const run = premiereAtFestival(st, prod, fest.id);
+      st.toast = { msg: `${fest.icon} ${fest.name}: ${run.reaction}. Crítica: ${prod.reviews?.critics}%.`, kind: run.buzz >= 0.98 ? "ok" : "err", key: Math.random() };
       break;
     }
     case "SCHEDULE_RELEASE": {

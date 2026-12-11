@@ -18,7 +18,7 @@ import {
   belowTheLine,
 } from "@/game/helpers";
 import { weeksLeftLabel } from "./FilmDetail";
-import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor, reshootCost, reshootWeeksRange, filmingWeeksOf, testScreeningCost } from "@/game/engine";
+import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor, reshootCost, reshootWeeksRange, filmingWeeksOf, testScreeningCost, FESTIVALS } from "@/game/engine";
 import { predictFilm } from "@/game/casting";
 import { TrackingPanel } from "./Tracking";
 import { SuggestionStrip, TeamBoard } from "./Casting";
@@ -101,7 +101,7 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
   const selectedYear = p.releaseYear || st.ano;
   const selectedWeek = p.releaseWeek || options[0]?.week;
   const reviewDelta = p.releaseDateSelected ? weeksUntilRelease(st, p.releaseYear, p.releaseWeek) : Infinity;
-  const criticsUnlocked = !!p.reviews && criticsVisibleAt(p.reviews.critics, reviewDelta);
+  const criticsUnlocked = !!p.reviews && (!!p.festival || criticsVisibleAt(p.reviews.critics, reviewDelta));
   const audienceUnlocked = !!p.reviews && reviewDelta < 0;
   const acq = !!p.acquiredReady;
   const acqCost = Number(p.acquisitionProdCost || 0);
@@ -138,6 +138,7 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
         <div><b>{audienceUnlocked ? p.reviews!.cinema : "—"}</b><small>{CROWD_NAME}</small></div>
       </div>
       {!acq && <TestScreening st={st} p={p} dispatch={dispatch} />}
+      {!acq && <FestivalCard st={st} p={p} dispatch={dispatch} />}
       {p.modo === "streaming" && (
         <>
           <label>Plataforma de streaming</label>
@@ -173,6 +174,40 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
         📅 Agendar e Lançar na Data Escolhida
       </button>
     </>
+  );
+}
+
+/** Estreia mundial em festival: revela a crítica e gera buzz para a estreia e os prêmios. */
+function FestivalCard({ st, p, dispatch }: { st: GameState; p: Production; dispatch: Dispatch<GameAction> }) {
+  const f = p.festival;
+  if (f) {
+    const fest = FESTIVALS.find((x) => x.id === f.id);
+    const pct = Math.round((f.buzz - 1) * 100);
+    const tone = f.buzz >= 1.04 ? "good" : f.buzz < 0.98 ? "bad" : "";
+    return (
+      <div className={`fest-card done ${tone}`}>
+        <div className="test-screen-head"><span>{fest?.icon || "🎞️"}</span><div><b>{f.prize ? `🏆 ${f.prize}` : f.name}</b><small>{f.reaction}</small></div></div>
+        <div className="test-screen-grid">
+          <div><small>Crítica do festival</small><b>{`${p.reviews?.critics ?? "—"}%`}</b></div>
+          <div><small>Efeito na estreia</small><b>{pct === 0 ? "neutro" : `${pct > 0 ? "+" : ""}${pct}%`}</b></div>
+        </div>
+        {f.prize && <small className="test-screen-note">O prêmio pesa a favor do filme na temporada de premiações.</small>}
+      </div>
+    );
+  }
+  return (
+    <div className="fest-card">
+      <div className="test-screen-head"><span>🎞️</span><div><b>Estreia em festival</b><small>Faça a estreia mundial num grande festival antes do lançamento. A crítica é revelada na hora: ovação dá impulso à estreia e aos prêmios, mas uma vaia pesa contra. Só dá para ir a um.</small></div></div>
+      <div className="fest-opts">
+        {FESTIVALS.map((x) => (
+          <button key={x.id} className="reshoot-opt" disabled={st.money < x.cost} onClick={() => dispatch({ type: "FESTIVAL_PREMIERE", festival: x.id })}>
+            <b>{`${x.icon} ${x.name.replace("Festival de ", "")}`}</b>
+            <span>{fmt(x.cost)}</span>
+            <small>{x.blurb}</small>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

@@ -712,3 +712,9 @@ html[data-theme="light"] .lux .mm-wall { opacity: .3; }
   /* Telas cheias: o último botão nunca fica sob a barra de abas. */
   .gs-content > :last-child { scroll-margin-bottom: calc(96px + var(--sab)); }
 }
+.fest-card { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; padding: 12px 14px; border-radius: 14px; border: 1px dashed rgba(160,190,255,.35); background: rgba(160,190,255,.05); }
+.fest-card.done { border-style: solid; }
+.fest-card.good { border-color: rgba(120,200,140,.45); background: rgba(120,200,140,.06); }
+.fest-card.bad { border-color: rgba(230,100,90,.45); background: rgba(230,100,90,.06); }
+.fest-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (max-width: 640px) { .fest-opts { grid-template-columns: 1fr; } }

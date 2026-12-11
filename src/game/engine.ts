@@ -57,7 +57,7 @@ import { PLATFORMS, VOD_PLATFORMS, mixedScores, processMarket, seedMarket } from
 import { ageUpPeople, initPeople } from "./people";
 import { FACILITY_UNLOCK, RANK_PERKS, STUDIO_RANKS, computedRankIdx, perks, rankIdx } from "./progression";
 import { pushNews, weeklyNews } from "./news";
-import type { StreamRun, TrailerKind } from "./types";
+import type { FestivalId, FestivalRun, StreamRun, TrailerKind } from "./types";
 import { criticsVisibleAt } from "./lookup";
 import { careerPerks, checkMilestones, initCareer, trackWeekend, xpForCareerEnd, xpForRelease } from "./career";
 import { pickGenreTitle } from "./titles";
@@ -470,6 +470,58 @@ export function trailerPlan(small: boolean, lead: number, big = false, duo = fal
 export const TRAILER_LABEL: Record<TrailerKind, string> = { teaser: "Teaser trailer", oficial: "Trailer oficial", final: "Trailer final", unico: "Trailer oficial", comiccon: "Cenas da Comic Con" };
 
 /** Efeito dos trailers na estreia (1 = neutro). */
+/**
+ * Festivais: estreia mundial antes do lançamento. Cada um tem um perfil:
+ * Cannes ama cinema de autor e gêneros de prestígio; Sundance, filmes baratos
+ * e ousados (drama, terror, comédia); Toronto é termômetro do público.
+ */
+export const FESTIVALS: { id: FestivalId; name: string; icon: string; prize: string; blurb: string; cost: number }[] = [
+  { id: "cannes", name: "Festival de Cannes", icon: "🌴", prize: "Palma de Ouro", blurb: "Prestígio máximo. Crítica exigente: ovação vira campanha de prêmios, vaia vira manchete.", cost: 3e6 },
+  { id: "sundance", name: "Festival de Sundance", icon: "🏔️", prize: "Grande Prêmio do Júri", blurb: "Vitrine do cinema independente. Filmes baratos e ousados (drama, terror, comédia) brilham.", cost: 1.5e6 },
+  { id: "toronto", name: "Festival de Toronto", icon: "🍁", prize: "Prêmio do Público", blurb: "O público vota. Bom termômetro para filmes populares e de temporada de prêmios.", cost: 2e6 },
+];
+
+export function festivalScore(p: Production, id: FestivalId) {
+  const r = p.reviews!;
+  const prestige = PRESTIGE.includes(p.genre) ? 6 : 0;
+  const cheap = Number(p.producao || 0) <= 30e6 ? 6 : Number(p.producao || 0) <= 60e6 ? 2 : -4;
+  const indieGenre = ["drama", "terror", "horror", "slasher", "comedia", "suspense"].includes(p.genre) ? 3 : 0;
+  if (id === "cannes") return r.critics + prestige - (["super", "animacao", "acao"].includes(p.genre) ? 6 : 0);
+  if (id === "sundance") return r.critics * 0.85 + r.audience * 0.15 + cheap + indieGenre;
+  return r.critics * 0.5 + r.audience * 0.5 + 2;
+}
+
+export function festivalMult(p: { festival?: FestivalRun }) {
+  return p.festival?.buzz ?? 1;
+}
+
+/** Leva o filme pronto a um festival: revela a crítica e gera buzz (bom ou ruim). */
+export function premiereAtFestival(st: GameState, p: Production, id: FestivalId) {
+  const fest = FESTIVALS.find((f) => f.id === id)!;
+  p.reviews = p.reviews || makeReviews(p, st);
+  const score = Math.round(festivalScore(p, id) + rand(-4, 4));
+  let buzz = score >= 88 ? 1.12 : score >= 78 ? 1.06 : score >= 65 ? 1.0 : score >= 55 ? 0.95 : 0.88;
+  // Blockbusters dependem menos de festival: o efeito é a metade.
+  if (Number(p.producao || 0) > 150e6) buzz = 1 + (buzz - 1) * 0.5;
+  const prize = score >= 86 && Math.random() < (score >= 92 ? 0.55 : 0.3) ? fest.prize : undefined;
+  if (prize) buzz += 0.04;
+  const reaction = prize ? `Venceu o ${prize}!`
+    : score >= 88 ? "Ovação de pé por vários minutos"
+    : score >= 78 ? "Aplausos longos e ótimas primeiras críticas"
+    : score >= 65 ? "Recepção morna, críticas divididas"
+    : score >= 55 ? "Saída silenciosa da sessão de gala"
+    : "Vaias na sessão de imprensa";
+  p.festival = { id, name: fest.name, year: st.ano, week: st.week, score, buzz: Math.round(buzz * 1000) / 1000, reaction, prize };
+  const titulo = filmTitle(p);
+  const good = buzz >= 1.04, bad = buzz < 0.98;
+  pushNews(st, {
+    id: `fest-${p.id}`, cat: "estreias", studio: st.studio, filmId: p.id, tone: good ? "up" : bad ? "down" : "neutral", weight: prize ? 5 : 3,
+    headline: prize ? `"${titulo}" vence o ${prize} no ${fest.name}` : good ? `"${titulo}" é ovacionado no ${fest.name}` : bad ? `"${titulo}" decepciona no ${fest.name}` : `"${titulo}" estreia no ${fest.name} com reações divididas`,
+    body: `A ${st.studio} levou "${titulo}" para a estreia mundial no ${fest.name}. ${reaction}. A crítica especializada já publicou as primeiras resenhas: ${p.reviews.critics}% de aprovação.${good ? " O burburinho deve ajudar na estreia e na temporada de prêmios." : bad ? " O estúdio terá trabalho para reverter o boca a boca negativo." : ""}`,
+  });
+  return p.festival;
+}
+
 export function trailerMult(p: { trailer?: Production["trailer"]; trailers?: Production["trailers"] }) {
   return 1 + Number(p.trailer?.boost || 0) + (p.trailers || []).reduce((a, t) => a + Number(t.boost || 0), 0);
 }
@@ -1273,7 +1325,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   const maturity = Math.min(1, 0.68 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.045 + st.rep * 0.0015);
   const { sameWeek, holdovers } = releaseCompetition(st, year, week, p.id);
   const reach = perks(st).reach;
-  const perkBonus = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p);
+  const perkBonus = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p) * festivalMult(p);
   const samples: { us: number; global: number; intl: number; drop: number; legs: number; hold: number; drag: number }[] = [];
   let globalCap = Infinity;
   let satBoost = 1;
@@ -1890,7 +1942,7 @@ function activateScheduledReleases(st: GameState) {
     // Alcance de distribuição: estúdios pequenos conseguem menos salas.
     const reach = perks(st).reach;
     {
-      const boost = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p);
+      const boost = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p) * festivalMult(p);
       const raw = opening.openingUS * sequelLift * reach * boost;
       const us = compressOpening(raw, false, marketEra(st));
       const k = raw > 0 ? us / raw : 1;
@@ -1978,6 +2030,8 @@ function activateScheduledReleases(st: GameState) {
       dropFactor: opening.dropFactor,
       sleeper: opening.sleeper || undefined,
       hold: opening.hold || undefined,
+      festivalPrize: p.festival?.prize,
+      festivalBuzz: p.festival?.buzz,
       globalCap: Number.isFinite(sequelCap) ? sequelCap : undefined,
       satBoost: sequelSat > 1 ? sequelSat : undefined,
       intlMult: opening.intlRatio,
@@ -2295,6 +2349,8 @@ export function finalizeRelease(st: GameState, r: ActiveRelease) {
     streamingRecord: r.streamingRecord,
     vodRevenue: r.vodRevenue,
     blurayRevenue: r.blurayRevenue,
+    festivalPrize: r.festivalPrize,
+    festivalBuzz: r.festivalBuzz,
     phases: [
       { n: `Cinema (${r.cinemaWeeksTotal} sem.)`, v: r.theatrical },
       { n: "VOD (4 sem.)", v: r.vodRevenue },
