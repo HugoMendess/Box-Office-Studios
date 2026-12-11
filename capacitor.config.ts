@@ -7,6 +7,7 @@ const config: CapacitorConfig = {
   backgroundColor: "#0b0a10",
   android: { allowMixedContent: false },
   plugins: {
+    SystemBars: { insetsHandling: "css", style: "DARK" },
     SplashScreen: { launchShowDuration: 3000, launchAutoHide: false, backgroundColor: "#0b0a10", showSpinner: false },
   },
 };

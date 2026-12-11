@@ -24,7 +24,9 @@ const run = (cmd, cwd = root) => { console.log(`\n> ${cmd}`); execSync(cmd, { cw
 const gradleFile = path.join(root, "android", "app", "build.gradle");
 const gradleSrc = fs.readFileSync(gradleFile, "utf8");
 const code = Number(/versionCode\s+(\d+)/.exec(gradleSrc)?.[1] || 1) + 1;
-const versionName = `1.${code - 1}`;
+// Versão "maior.menor": depois do x.9 vem o (x+1).0 (1.9 → 2.0, 2.9 → 3.0).
+const [maj, min] = (/versionName\s+"(\d+)\.(\d+)"/.exec(gradleSrc)?.slice(1) || ["1", "0"]).map(Number);
+const versionName = min + 1 > 9 ? `${maj + 1}.0` : `${maj}.${min + 1}`;
 fs.writeFileSync(gradleFile, gradleSrc.replace(/versionCode\s+\d+/, `versionCode ${code}`).replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`));
 process.on("exit", (c) => { if (c !== 0) fs.writeFileSync(gradleFile, gradleSrc); });
 fs.writeFileSync(path.join(root, "android", "local.properties"), `sdk.dir=${sdk.split(path.sep).join("/")}\n`);
