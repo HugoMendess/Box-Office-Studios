@@ -82,6 +82,40 @@ const MenuWall = memo(function MenuWall({ rows }: { rows: number }) {
   );
 });
 
+/** Marca do estúdio: monograma "B" em ouro dentro de um anel, com brilho no topo (igual ao ícone do app). */
+function BrandMark({ size = 96 }: { size?: number }) {
+  const cx = 60, cy = 64, R = 44, gap = 0.36;
+  const a0 = -Math.PI / 2 + gap, a1 = -Math.PI / 2 - gap + Math.PI * 2;
+  const p = (a: number) => `${(cx + Math.cos(a) * R).toFixed(1)} ${(cy + Math.sin(a) * R).toFixed(1)}`;
+  const sp = (r: number) => `M${cx} ${cy - R - r} C${cx + r * 0.12} ${cy - R - r * 0.12} ${cx + r * 0.12} ${cy - R - r * 0.12} ${cx + r} ${cy - R} C${cx + r * 0.12} ${cy - R + r * 0.12} ${cx + r * 0.12} ${cy - R + r * 0.12} ${cx} ${cy - R + r} C${cx - r * 0.12} ${cy - R + r * 0.12} ${cx - r * 0.12} ${cy - R + r * 0.12} ${cx - r} ${cy - R} C${cx - r * 0.12} ${cy - R - r * 0.12} ${cx - r * 0.12} ${cy - R - r * 0.12} ${cx} ${cy - R - r} Z`;
+  return (
+    <svg className="lux-mark" width={size} height={size} viewBox="0 0 120 120" aria-hidden>
+      <defs>
+        <linearGradient id="lux-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff6d9" /><stop offset=".38" stopColor="#f1cf82" /><stop offset=".55" stopColor="#c8913a" /><stop offset=".78" stopColor="#e9bd68" /><stop offset="1" stopColor="#9c6720" /></linearGradient>
+        <linearGradient id="lux-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff1c8" /><stop offset=".45" stopColor="#d8a44c" /><stop offset="1" stopColor="#7c5316" /></linearGradient>
+        <filter id="lux-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2" /></filter>
+      </defs>
+      <path d={`M${p(a0)} A${R} ${R} 0 1 1 ${p(a1)}`} fill="none" stroke="url(#lux-ring)" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx={cx} cy={cy} r={R - 5} fill="none" stroke="#e7bd6a" strokeOpacity=".25" strokeWidth=".7" />
+      <text x={cx} y={cy + 23} textAnchor="middle" fontFamily="'PF Cinzel Pro', serif" fontWeight={700} fontSize="66" fill="url(#lux-gold)">B</text>
+      <path d={sp(12)} fill="#ffe3a0" opacity=".8" filter="url(#lux-glow)" />
+      <path d={sp(9)} fill="url(#lux-gold)" />
+    </svg>
+  );
+}
+
+const LuxIcon = ({ name }: { name: "gear" | "info" | "power" | "play" | "plus" | "trash" }) => {
+  const common = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  switch (name) {
+    case "gear": return <svg {...common}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
+    case "info": return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 16v-4M12 8h.01" /></svg>;
+    case "power": return <svg {...common}><path d="M18.4 6.6a9 9 0 1 1-12.8 0M12 2v10" /></svg>;
+    case "play": return <svg {...common} fill="currentColor" stroke="none"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.2-6.5a1 1 0 0 0 0-1.7L9.5 4.6A1 1 0 0 0 8 5.5z" /></svg>;
+    case "plus": return <svg {...common}><path d="M12 5v14M5 12h14" /></svg>;
+    case "trash": return <svg {...common}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>;
+  }
+};
+
 export function MainMenu({
   hasSave,
   save,
@@ -151,44 +185,43 @@ export function MainMenu({
   );
 
   if (device === "mobile") {
-    // Hierarquia de jogo: ação principal grande, secundária logo abaixo e
-    // atalhos pequenos (ajustes, sobre, sair) numa fileira no rodapé.
-    const main = items.filter((i) => i.id === "continue" || i.id === "new");
+    // Tela inicial premium: marca no centro, ações num painel de vidro no rodapé.
+    // Tudo cabe na altura da tela (sem rolagem), do iPhone SE ao Pro Max.
+    const cont = items.find((i) => i.id === "continue");
+    const nw = items.find((i) => i.id === "new")!;
     const del = items.find((i) => i.id === "delete");
-    const small = items.filter((i) => i.id === "settings" || i.id === "about" || i.id === "exit");
     return (
-      <div className="mm mm-mobile mm-v3">
-        <MenuWall rows={2} />
-        <div className="menu-beams" aria-hidden><i /><i /></div>
-        <header className="mm-m-top">
-          {logo}
-          <p className="menu-subtitle">Construa o próximo grande império de Hollywood</p>
+      <div className="lux">
+        <MenuWall rows={3} />
+        <div className="lux-vignette" aria-hidden />
+        <header className="lux-brand">
+          <BrandMark />
+          <h1 className="lux-title">BOX OFFICE</h1>
+          <div className="lux-rule" aria-hidden><i /><span>STUDIOS</span><i /></div>
+          <p className="lux-tag">Construa o próximo império de Hollywood</p>
         </header>
-        <div className="mm-v3-body">
-          {summary && (
-            <div className="mm-v3-save">
-              {summary}
-              {del && <button className="mm-v3-del" onClick={del.run} aria-label={del.label} title={del.label}>🗑️</button>}
+        <section className="lux-panel">
+          {save && (
+            <div className="lux-save">
+              <span className="lux-save-ic">{save.icon || "🎬"}</span>
+              <div className="lux-save-copy">
+                <b>{save.studio}</b>
+                <small>{`${rank ? `${rank.nome} · ` : ""}${save.ano} · ${fmt(save.money)}`}</small>
+              </div>
+              {del && <button className="lux-save-del" onClick={del.run} aria-label={del.label} title={del.label}><LuxIcon name="trash" /></button>}
             </div>
           )}
-          <div className="mm-v3-main">
-            {main.map((i, idx) => (
-              <button key={i.id} className={"mm-v3-btn" + (idx === 0 ? " primary" : "")} onClick={i.run}>
-                <span className="i">{i.icon}</span>
-                <span className="t"><b>{i.label}</b><small>{i.sub}</small></span>
-                <span className="arrow">›</span>
-              </button>
-            ))}
-          </div>
-          <div className="mm-v3-row">
-            {small.map((i) => (
-              <button key={i.id} className={"mm-v3-chip" + (i.tone === "danger" ? " danger" : "")} onClick={i.run}>
-                <span className="i">{i.icon}</span><b>{i.id === "settings" ? t(language, "settingsShort", "Ajustes") : i.id === "about" ? t(language, "aboutShort", "Sobre") : i.label}</b>
-              </button>
-            ))}
-          </div>
-          <footer className="menu-credits">Simulador de estúdio · v2 “Premiere”</footer>
-        </div>
+          {cont && (
+            <button className="lux-btn gold" onClick={cont.run}><LuxIcon name="play" /><span>{cont.label}</span></button>
+          )}
+          <button className={"lux-btn" + (cont ? " ghost" : " gold")} onClick={nw.run}><LuxIcon name={cont ? "plus" : "play"} /><span>{nw.label}</span></button>
+          <nav className="lux-links">
+            <button onClick={onSettings}><LuxIcon name="gear" /><span>{t(language, "settingsShort", "Ajustes")}</span></button>
+            <button onClick={onAbout}><LuxIcon name="info" /><span>{t(language, "aboutShort", "Sobre")}</span></button>
+            <button onClick={onExit}><LuxIcon name="power" /><span>{t(language, "exit", "Sair")}</span></button>
+          </nav>
+          <footer className="lux-foot">Simulador de estúdio · “Premiere”</footer>
+        </section>
       </div>
     );
   }

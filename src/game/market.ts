@@ -462,7 +462,7 @@ function makeMarketFilm(st: GameState, kind: "upcoming" | "cinema", forcedFranch
     cinemaScore: rivalCinema, tomato: tomatoLabel(scores.critics),
     releaseYear: year, releaseWeek: week,
     stage: kind, weekInStage: weeksIn, cinemaWeeksTotal: CINEMA_WEEKS,
-    dropFactor: opening.dropFactor, sleeper: opening.sleeper || undefined, intlMult: opening.intlRatio, intlLegs: opening.intlLegs,
+    dropFactor: opening.dropFactor, sleeper: opening.sleeper || undefined, hold: opening.hold || undefined, intlMult: opening.intlRatio, intlLegs: opening.intlLegs,
     weeklyUS, weeklyIntl, weeklyGlobal, theatrical, theatricalUS, theatricalIntl, theatricalGlobal: theatrical,
     previewUS: opening.openingUS * 0.18, previewIntl: opening.openingIntl * 0.18, previewGlobal: opening.openingUS * 0.18 + opening.openingIntl * 0.18,
     openingUS: opening.openingUS, openingGlobal: opening.openingUS + opening.openingIntl,
@@ -730,8 +730,8 @@ export function processMarket(st: GameState) {
         const weekend = f.weeklyUS.length + 1;
         const legs = f.intlLegs ?? defaultIntlLegs(f.genreId);
         const cumGlobal = Number(f.theatrical || 0) / saturationScale(st);
-        let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: f.dropFactor, weekend, region: "us", cumGlobal, sleeper: f.sleeper })) * rand(0.95, 1.04);
-        let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: f.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: f.sleeper })) * rand(0.95, 1.04);
+        let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: f.dropFactor, weekend, region: "us", cumGlobal, sleeper: f.sleeper, hold: f.hold })) * rand(0.95, 1.04);
+        let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: f.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: f.sleeper, hold: f.hold })) * rand(0.95, 1.04);
         if (f.sleeper && weekend === 3 && us > prevU) {
           pushNews(st, { id: `sleeper-${f.id}`, cat: "estreias", studio: f.studioNome, filmId: f.id, tone: "up", weight: 8,
             headline: `Fenômeno: "${f.titulo}" sobe ${Math.round((us / prevU - 1) * 100)}% no terceiro fim de semana`,

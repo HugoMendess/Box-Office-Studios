@@ -405,6 +405,8 @@ export interface ActiveRelease {
   dropFactor: number;
   /** Fenômeno de boca a boca (terror barato com nota A+): cresce nas primeiras semanas. */
   sleeper?: boolean;
+  /** Fôlego do boca a boca (terror bem avaliado): achata as quedas semanais. */
+  hold?: number;
   intlMult: number;
   intlLegs?: number;
   quality: number;
@@ -563,6 +565,7 @@ export interface MarketFilm {
   intlLegs?: number;
   dropFactor?: number;
   sleeper?: boolean;
+  hold?: number;
   theatrical: number;
   theatricalUS?: number;
   theatricalIntl?: number;

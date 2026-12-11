@@ -19,7 +19,7 @@ const LEGS: Record<"family" | "pg13" | "r" | "horror", number[]> = {
   family:  [0.16, 0.22, 0.30, 0.42, 0.66, 0.70, 0.73, 0.76, 0.79, 0.82, 0.84, 0.86, 0.88],
   pg13:    [0.17, 0.23, 0.30, 0.40, 0.61, 0.65, 0.69, 0.73, 0.76, 0.79, 0.82, 0.85, 0.88],
   r:       [0.16, 0.22, 0.28, 0.35, 0.43, 0.50, 0.56, 0.63, 0.67, 0.72, 0.77, 0.82, 0.87],
-  horror:  [0.10, 0.16, 0.24, 0.32, 0.42, 0.52, 0.57, 0.64, 0.68, 0.73, 0.78, 0.83, 0.88],
+  horror:  [0.10, 0.14, 0.22, 0.29, 0.36, 0.42, 0.57, 0.64, 0.68, 0.73, 0.78, 0.83, 0.88],
 };
 /** A partir de qual nota a recepção é considerada ruim para cada régua. */
 const POOR_FROM: Record<keyof typeof LEGS, number> = { family: 4, pg13: 4, r: 7, horror: 7 };
@@ -29,11 +29,23 @@ export function gradeIndex(grade: string) {
   return i < 0 ? 4 : i;
 }
 
+/**
+ * Fôlego do terror por nota: o boca a boca do gênero segura as semanas seguintes.
+ * A ≈ 10x a estreia (pernas malucas), A- ≈ 6x, B+ ≈ 4,5x (o ideal), B ≈ 3,3x,
+ * B- ≈ 2,7x (aceitável). De C+ para baixo, pernas normais (médias a ruins).
+ */
+const HORROR_HOLD = [0.78, 0.68, 0.45, 0.3, 0.3, 0.26];
+export function horrorHold(genreId: string | undefined, grade: string) {
+  if (!HORROR_GENRES.has(genreId || "")) return 0;
+  return HORROR_HOLD[gradeIndex(grade)] ?? 0;
+}
+
 function legsTable(rating?: string, genreId?: string): keyof typeof LEGS {
   // Fantasia familiar se comporta como saga de evento (régua PG-13), não como infantil.
   if ((rating === "G" || rating === "PG") && genreId === "fantasia") return "pg13";
   if (rating === "G" || rating === "PG") return "family";
-  if (rating === "R" || rating === "NC-17") return HORROR_GENRES.has(genreId || "") ? "horror" : "r";
+  if (HORROR_GENRES.has(genreId || "")) return "horror";
+  if (rating === "R" || rating === "NC-17") return "r";
   return "pg13";
 }
 
@@ -167,6 +179,8 @@ export function weeklyDrop(opts: {
   cumGlobal?: number;
   /** Fenômeno de boca a boca: cresce nas primeiras semanas e quase não cai. */
   sleeper?: boolean;
+  /** Fôlego extra (0–1): achata o platô de quedas (terror bem avaliado). */
+  hold?: number;
 }) {
   if (opts.sleeper) {
     const w = opts.weekend;
@@ -182,11 +196,12 @@ export function weeklyDrop(opts: {
   // Filmes rejeitados continuam afundando: o platô deles é bem mais alto.
   // Do 3º fim de semana em diante: a queda converge para um platô que depende
   // de quão bem o filme segurou o 2º FDS (22% para fenômenos, ~56% para fracassos).
-  const plateau = clamp(0.13 + d2 * 0.42, 0.19, 0.56);
+  const hold = clamp(opts.hold || 0, 0, 0.8);
+  const plateau = clamp(0.13 + d2 * 0.42, 0.19, 0.56) * (1 - hold);
   const k = Math.max(0, opts.weekend - 2);
   let drop = plateau + (d2 - plateau) * Math.pow(0.58, k);
   // Fim da janela: salas saem de cartaz, a queda volta a acelerar de leve.
-  if (opts.weekend >= 8) drop += Math.min(0.12, 0.025 * (opts.weekend - 7));
+  if (opts.weekend >= 8) drop += Math.min(0.12, 0.025 * (opts.weekend - 7)) * (1 - hold);
   drop = Math.min(drop, opts.weekend <= 2 ? 0.95 : opts.weekend === 3 ? 0.78 : 0.68);
   if (opts.region === "intl") drop *= clamp(opts.intlLegs ?? 0.92, 0.75, 1);
   drop += saturationDrop(opts.cumGlobal || 0);
@@ -221,12 +236,12 @@ export function runWeeks(v: unknown) {
  * Carreira projetada nos cinemas, semana a semana, com a saturação do público
  * (a mesma do lançamento real). `scale` = saturationScale da era atual.
  */
-export function projectRun(openUS: number, openIntl: number, drop: number, intlLegs: number | undefined, scale: number, maxIntlRatio = Infinity) {
+export function projectRun(openUS: number, openIntl: number, drop: number, intlLegs: number | undefined, scale: number, maxIntlRatio = Infinity, hold = 0) {
   let u = openUS, i = openIntl, cu = u, ci = i;
   for (let w = 2; w <= CINEMA_WEEKS; w++) {
     const cumGlobal = (cu + ci) / Math.max(0.1, scale);
-    u *= 1 - weeklyDrop({ secondWeekendDrop: drop, weekend: w, region: "us", cumGlobal });
-    i *= 1 - weeklyDrop({ secondWeekendDrop: drop, weekend: w, region: "intl", intlLegs, cumGlobal });
+    u *= 1 - weeklyDrop({ secondWeekendDrop: drop, weekend: w, region: "us", cumGlobal, hold });
+    i *= 1 - weeklyDrop({ secondWeekendDrop: drop, weekend: w, region: "intl", intlLegs, cumGlobal, hold });
     cu += u; ci += i;
   }
   return { us: cu, intl: Math.min(ci, cu * maxIntlRatio) };
@@ -547,7 +562,7 @@ export function computeOpening(opts: {
   // por meses (o 2º FDS e o platô das semanas seguintes caem menos).
   if (genre === "fantasia") finalDrop = clamp(finalDrop - (gradeIndex(grade) <= 3 ? 0.07 : 0.04), 0.08, 0.95);
   const sleeper = isSleeperHit({ genreId: opts.genreId, cinemaScore: grade, critics: opts.critics, production, openingUS, sequel: opts.sequel, decemberSeason: opts.decemberSeason, pressure });
-  return { openingUS, openingIntl: openingUS * intlRatio, dropFactor: finalDrop, intlRatio, intlLegs: defaultIntlLegs(genre), sleeper };
+  return { openingUS, openingIntl: openingUS * intlRatio, dropFactor: finalDrop, intlRatio, intlLegs: defaultIntlLegs(genre), sleeper, hold: horrorHold(genre, grade) };
 }
 
 

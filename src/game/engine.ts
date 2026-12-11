@@ -1230,7 +1230,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   const { sameWeek, holdovers } = releaseCompetition(st, year, week, p.id);
   const reach = perks(st).reach;
   const perkBonus = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p);
-  const samples: { us: number; global: number; intl: number; drop: number; legs: number; drag: number }[] = [];
+  const samples: { us: number; global: number; intl: number; drop: number; legs: number; hold: number; drag: number }[] = [];
   let globalCap = Infinity;
   let satBoost = 1;
   const swRivals = secondWeekendRivals(st, year, week, p.id);
@@ -1260,13 +1260,13 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
     us *= ratio;
     const intlCap = Math.min(Math.max(anchor.intlRatioCap, minIntlRatio(p.genre, tier, productionValue) * 1.05), maxIntlRatioFor(st));
     const intl = Math.max(us * minIntlRatio(p.genre, tier, productionValue), Math.min(o.openingIntl * sequelLift * reach * perkBonus * kc * drag * ratio, us * intlCap));
-    samples.push({ us, intl, global: us + intl, drop: o.dropFactor, legs: o.intlLegs, drag });
+    samples.push({ us, intl, global: us + intl, drop: o.dropFactor, legs: o.intlLegs, hold: o.hold || 0, drag });
   }
   samples.sort((a, b) => a.us - b.us);
   const at = (q: number) => samples[Math.min(samples.length - 1, Math.floor(q * samples.length))];
   const mid = at(0.5);
   // A projeção nunca conta com o fenômeno de boca a boca (é sempre surpresa).
-  const run = projectRun(mid.us, mid.intl, mid.drop, mid.legs, saturationScale(st) * satBoost, maxIntlRatioFor(st));
+  const run = projectRun(mid.us, mid.intl, mid.drop, mid.legs, saturationScale(st) * satBoost, maxIntlRatioFor(st), mid.hold);
   // Sequência: a carreira não passa do teto da franquia.
   const capK = run.us + run.intl > globalCap ? globalCap / (run.us + run.intl) : 1;
   const totalUS = run.us * capK;
@@ -1933,6 +1933,7 @@ function activateScheduledReleases(st: GameState) {
       weekdayGlobal: [],
       dropFactor: opening.dropFactor,
       sleeper: opening.sleeper || undefined,
+      hold: opening.hold || undefined,
       globalCap: Number.isFinite(sequelCap) ? sequelCap : undefined,
       satBoost: sequelSat > 1 ? sequelSat : undefined,
       intlMult: opening.intlRatio,
@@ -2066,8 +2067,8 @@ function processReleases(st: GameState) {
         const weekend = r.weeklyUS.length + 1;
         const legs = r.intlLegs ?? defaultIntlLegs(r.genreId);
         const cumGlobal = Number(r.theatricalGlobal || r.theatrical || 0) / (saturationScale(st) * (r.satBoost || 1));
-        let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "us", cumGlobal, sleeper: r.sleeper })) * rand(0.95, 1.04);
-        let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: r.sleeper })) * rand(0.95, 1.04);
+        let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "us", cumGlobal, sleeper: r.sleeper, hold: r.hold })) * rand(0.95, 1.04);
+        let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: r.sleeper, hold: r.hold })) * rand(0.95, 1.04);
         // Sequência perto do teto da franquia: o público já esgotou, as quedas aceleram.
         if (r.globalCap && r.globalCap > 0) {
           const room = r.globalCap - Number(r.theatricalGlobal || r.theatrical || 0);

@@ -623,3 +623,48 @@ html[data-theme="light"] .page-head h2 { text-shadow: none; }
 .reshoot-done.bad { background: rgba(230,100,90,.08); border-color: rgba(230,100,90,.35); }
 .reshoot-done b { font-size: .85rem; }
 .reshoot-done small { color: var(--sub); font-size: .74rem; }
+
+/* ===== Tela inicial (celular): preto e dourado, sem rolagem ===== */
+.lux { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; display: flex; flex-direction: column; align-items: center;
+  padding: calc(var(--sat, 0px) + clamp(16px, 5vh, 56px)) 22px calc(var(--sab, 0px) + clamp(10px, 2.4vh, 22px)); box-sizing: border-box;
+  background: radial-gradient(120% 70% at 50% 30%, #231b21 0%, #100c10 55%, #060507 100%); color: #f4ead6; }
+.lux .mm-wall-clip { z-index: 0; }
+.lux .mm-wall { inset: -6% -70%; gap: 12px; opacity: .3; transform: rotate(-10deg); filter: saturate(.8) brightness(.8); }
+.lux .mm-wall::after { background: none; }
+.lux .mm-wall-row { gap: 12px; }
+.lux .mm-wall-p { width: 120px; height: 180px; border-radius: 8px; }
+.lux-vignette { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(70% 38% at 50% 30%, rgba(243,207,134,.13), transparent 70%),
+    linear-gradient(180deg, rgba(6,5,7,.92) 0%, rgba(6,5,7,.55) 28%, rgba(6,5,7,.6) 52%, rgba(6,5,7,.96) 72%, #060507 100%); }
+.lux-brand { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; animation: luxIn .8s ease both; }
+.lux-mark { width: clamp(64px, 13vh, 112px); height: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.6)) drop-shadow(0 0 22px rgba(232,186,96,.18)); }
+.lux-title { margin: clamp(8px, 2vh, 18px) 0 0; font-family: 'PF Cinzel Pro', serif; font-weight: 700; font-size: clamp(1.75rem, min(9.6vw, 5.2vh), 2.6rem); letter-spacing: .2em; padding-left: .2em; line-height: 1;
+  background: linear-gradient(180deg, #fff6d9 0%, #f1cf82 42%, #c8913a 58%, #ecc26f 80%, #a7712a 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(0,0,0,.65)); }
+.lux-rule { display: flex; align-items: center; gap: 12px; margin-top: clamp(6px, 1.4vh, 12px); }
+.lux-rule i { width: 34px; height: 1px; background: linear-gradient(90deg, transparent, rgba(232,186,96,.75)); }
+.lux-rule i:last-child { transform: scaleX(-1); }
+.lux-rule span { font-family: 'PF Cinzel Pro', serif; font-weight: 700; font-size: .72rem; letter-spacing: .55em; padding-left: .55em; color: #e9d6ad; }
+.lux-tag { margin: clamp(8px, 2vh, 18px) 0 0; font-size: .78rem; letter-spacing: .04em; color: rgba(244,234,214,.55); }
+.lux-panel { position: relative; z-index: 1; width: 100%; max-width: 420px; flex: none; display: flex; flex-direction: column; gap: clamp(8px, 1.3vh, 12px); animation: luxIn .8s ease .12s both; }
+.lux-save { display: flex; align-items: center; gap: 12px; padding: clamp(8px, 1.3vh, 12px) 12px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.025)); border: 1px solid rgba(232,186,96,.2); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.lux-save-ic { width: 38px; height: 38px; flex: none; display: grid; place-items: center; font-size: 1.2rem; border-radius: 11px; background: rgba(232,186,96,.1); border: 1px solid rgba(232,186,96,.25); }
+.lux-save-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.lux-save-copy b { font-size: .92rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lux-save-copy small { font-size: .72rem; color: rgba(244,234,214,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lux-save-del { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: transparent; color: rgba(244,234,214,.45) !important; }
+.lux-save-del:active { color: #ff8a80; border-color: rgba(255,138,128,.4); }
+.lux-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: clamp(48px, 7vh, 58px); border-radius: 15px; font-size: .95rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; transition: transform .12s ease, filter .12s ease; }
+.lux-btn:active { transform: scale(.98); }
+.lux-btn span, .lux-btn svg { color: inherit !important; }
+.lux-btn.gold { color: #1b1206 !important; border: 0 !important; background-color: transparent !important; background: linear-gradient(180deg, #fbe6b0 0%, #ecc677 45%, #cf9a44 100%);
+  box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 -2px 0 rgba(120,72,10,.35) inset, 0 12px 30px -10px rgba(232,170,70,.55); }
+.lux-btn.ghost { color: #f1d49a !important; background: rgba(255,255,255,.03) !important; border: 1px solid rgba(232,186,96,.4) !important; box-shadow: none !important; }
+.lux-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 2px; }
+.lux-links button { display: flex; align-items: center; justify-content: center; gap: 7px; height: clamp(40px, 5.6vh, 46px); border-radius: 13px; border: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.025) !important; color: rgba(244,234,214,.75) !important; font-size: .8rem; font-weight: 600; letter-spacing: .02em; }
+.lux-links button:last-child { color: rgba(255,150,140,.85) !important; }
+.lux-foot { text-align: center; font-size: .6rem; letter-spacing: .28em; text-transform: uppercase; color: rgba(244,234,214,.3); padding-top: clamp(2px, .8vh, 8px); }
+@keyframes luxIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (max-height: 640px) { .lux-tag { display: none; } }
+html[data-theme="light"] .lux .mm-wall { opacity: .3; }
