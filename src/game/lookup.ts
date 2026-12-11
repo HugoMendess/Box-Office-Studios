@@ -125,7 +125,7 @@ function fromProduction(st: GameState, p: Production, kind: AnyFilm["kind"]): An
     franchise: franchiseName(p),
     duration: p.duration || "120",
     rating: p.rating || "PG-13",
-    formats: (p.marketingSelections || []).filter((x) => x === "imax" || x === "3d"),
+    formats: (p.marketingSelections || []).filter((x) => ["imax", "plf", "4dx", "3d"].includes(x)),
     filmBudget: p.filmBudget || 0,
     marketing: p.marketing || 0,
     critics: visible.critics,

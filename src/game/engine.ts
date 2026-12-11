@@ -848,7 +848,12 @@ export function makeReviews(p: Production, st: GameState): Reviews {
     avgCast * 0.34 + castAff * 0.26 + dirFama * 0.10 + writerFama * 0.06 + styleTrend * 0.10 + trend * 0.14,
     15, 98,
   );
-  let audienceBase = trend * 0.62 + fanAppeal * 0.20 + quality * 0.10 + styleTrend * 0.08;
+  // A moda do gênero pesa, mas um filme bem feito (crítica alta) também agrada quem
+  // foi ao cinema: o público não pune um bom filme só porque o gênero está em baixa.
+  let audienceBase = trend * 0.26 + fanAppeal * 0.18 + quality * 0.12 + critics * 0.36 + styleTrend * 0.08;
+  const horrorLike = ["terror", "horror", "slasher", "suspense"].includes(p.genre);
+  // Terror bem executado conquista o público do gênero (faixa B a A- quando a crítica aprova).
+  if (horrorLike && critics >= 72) audienceBase += (critics - 66) * 0.5;
 
   // A recepção popular tende a ficar um pouco acima da crítica em filmes
   // comerciais. Grandes franquias e gêneros de evento também têm um apelo
@@ -924,6 +929,15 @@ export function makeReviews(p: Production, st: GameState): Reviews {
   // para o gênero.
   if ((p.genre === "terror" || p.genre === "horror") && audience >= 97 && Math.random() >= (critics >= 88 ? 0.08 : 0.015)) {
     audience = 96;
+  }
+
+  // Filme "de crítica" que não casa com o público: terror experimental aclamado pode
+  // levar F na saída da sessão (quanto mais autoral e menos popular, maior o risco).
+  if (critics >= 85) {
+    const chance = horrorLike
+      ? 0.07 + (critics >= 93 ? 0.05 : 0) + (styleTrend < 70 ? 0.06 : 0) + (fanAppeal < 55 ? 0.06 : 0) + (trend < 45 ? 0.04 : 0)
+      : (prestige ? 0.025 : 0.01) + (styleTrend < 70 ? 0.015 : 0);
+    if (Math.random() < chance) audience = Math.round(rand(24, 52));
   }
 
   // Evita que crítica e público coincidam repetidamente por arredondamento.
@@ -1539,7 +1553,7 @@ const PREMIUM_FORMAT_GENRES = ["super", "acao", "ficcao", "fantasia", "animacao"
 /** Formatos de exibição escolhidos no marketing (aparecem no pôster). */
 export function filmFormats(p: { marketingSelections?: string[] }) {
   const sel = p.marketingSelections || [];
-  return ["imax", "3d"].filter((x) => sel.includes(x));
+  return ["imax", "plf", "4dx", "3d"].filter((x) => sel.includes(x));
 }
 
 /**
