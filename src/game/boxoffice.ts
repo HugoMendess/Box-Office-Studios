@@ -513,7 +513,7 @@ export function computeOpening(opts: {
   // o que deixava o começo difícil e o fim do jogo fácil demais).
   // Rivais (sem brandStrength) usam a escala cheia, como antes.
   const brand = opts.brandStrength == null ? null : clamp(opts.brandStrength, 0, 1);
-  const brandScale = brand == null ? 1 : isHorror ? 0.66 + 0.1 * brand : isLean ? 0.62 + 0.2 * brand : 0.56 + 0.24 * brand;
+  const brandScale = brand == null ? 1 : isHorror ? 0.66 + 0.1 * brand : isLean ? 0.7 + 0.12 * brand : 0.76 + 0.06 * brand;
   const rawUS = Math.max(0.45e6, (fromProduction + awareness) * brandScale);
   // Teto por escala. Aberturas de US$150M+ são tratadas como raras;
   // especialmente nos primeiros anos do estúdio. O teto cresce com maturidade

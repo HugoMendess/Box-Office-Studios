@@ -1382,7 +1382,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   const inSeason = isInSeason(p.genre, week, year);
   const vfxLift = EVENT_GENRES.includes(p.genre) ? 1 + facilityLevel(st, "vfx") * 0.03 : 1;
   const sequelLift = sequelDemandMultiplier(findSequelSource(st, p.sequelOfId, franchiseName(p)), !!p.sequel, marketingTotal(p), productionChapter(st, p));
-  const maturity = Math.min(1, 0.68 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.045 + st.rep * 0.0015);
+  const maturity = Math.min(1, 0.86 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.02 + st.rep * 0.001);
   const { sameWeek, holdovers } = releaseCompetition(st, year, week, p.id);
   const reach = perks(st).reach;
   const perkBonus = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p) * festivalMult(p) * merchPromoMult(p);
@@ -1994,7 +1994,7 @@ function activateScheduledReleases(st: GameState) {
       decemberSeason: zone.nome === "Natal",
       cinemaScore: reviews.cinema,
       ...secondWeekendRivals(st, p.releaseYear, p.releaseWeek, p.id),
-      studioMaturity: Math.min(1, 0.68 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.045 + st.rep * 0.0015),
+      studioMaturity: Math.min(1, 0.86 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.02 + st.rep * 0.001),
       brandStrength: brandStrength(st),
     });
     {
@@ -2042,7 +2042,7 @@ function activateScheduledReleases(st: GameState) {
     const projectedOpenings = sameWeekend.map((f: any) => Number(f.openingUS || f.weeklyUS?.[0] || 0));
     const rank = 1 + projectedOpenings.filter((v) => v > opening.openingUS).length;
     const marketSize = sameWeekend.length + 1;
-    const maturity = Math.min(1, 0.68 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.045 + st.rep * 0.0015);
+    const maturity = Math.min(1, 0.86 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.02 + st.rep * 0.001);
     const competitionCap = competitiveOpeningCap(rank - 1, marketSize, maturity);
     if (opening.openingUS > competitionCap) {
       const ratio = competitionCap / opening.openingUS;
