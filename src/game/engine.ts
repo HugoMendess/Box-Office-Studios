@@ -797,11 +797,55 @@ export function testScreeningCost(producao: number) {
   return Math.round(clamp(Number(producao || 0) * 0.01, 0.5e6, 4e6) / 1e5) * 1e5;
 }
 
-/** Refilmagens: ajustes pontuais (~5% da produção) ou refilmagem grande (~12%). */
+/**
+ * Refilmagens: ajustes pontuais custam US$ 10–25M (1–2 semanas de set) e a
+ * refilmagem grande US$ 50–100M (4–6 semanas). O valor sobe com a escala do filme.
+ */
 export function reshootCost(producao: number, kind: "pontual" | "grande") {
-  const pct = kind === "grande" ? 0.12 : 0.05;
-  const min = kind === "grande" ? 2e6 : 0.8e6;
-  return Math.round(Math.max(Number(producao || 0) * pct, min) / 1e5) * 1e5;
+  const v = Number(producao || 0);
+  const c = kind === "grande" ? clamp(50e6 + v * 0.2, 50e6, 100e6) : clamp(10e6 + v * 0.06, 10e6, 25e6);
+  return Math.round(c / 1e6) * 1e6;
+}
+export function reshootWeeksRange(kind: "pontual" | "grande"): [number, number] {
+  return kind === "grande" ? [4, 6] : [1, 2];
+}
+/** Semanas de set da etapa de filmagem atual (filmagem normal ou refilmagens). */
+export function filmingWeeksOf(p: Production) {
+  return p.reshoot && !p.reshoot.done ? p.reshoot.weeks : FILMING_WEEKS;
+}
+
+/** Fim das refilmagens: a nova versão muda a recepção (quanto pior estava, mais melhora). */
+function finishReshoot(st: GameState, p: Production) {
+  const rs = p.reshoot;
+  if (!rs) return;
+  p.reviews = p.reviews || makeReviews(p, st);
+  const r = p.reviews;
+  const room = (v: number) => Math.max(0.15, (96 - v) / 40);
+  const big = rs.kind === "grande";
+  // Refilmagem grande pode virar caos nos bastidores (12%): melhora pouco e vira notícia.
+  const trouble = big && Math.random() < 0.12;
+  const gain = (lo: number, hi: number, v: number) => Math.round((lo + Math.random() * (hi - lo)) * Math.min(1.4, room(v)));
+  let dAud = big ? gain(6, 12, r.audience) : gain(2, 6, r.audience);
+  let dCrit = big ? gain(4, 9, r.critics) : gain(1, 4, r.critics);
+  if (trouble) { dAud = Math.round(dAud * 0.25) - 1; dCrit = Math.round(dCrit * 0.2) - 3; }
+  r.audience = Math.max(5, Math.min(99, r.audience + dAud));
+  r.critics = Math.max(3, Math.min(99, r.critics + dCrit));
+  r.cinema = cinemaLetter(r.audience);
+  r.tomato = tomatoLabel(r.critics);
+  Object.assign(rs, { done: true, dAud, dCrit, trouble });
+  const titulo = filmTitle(p);
+  if (big || trouble) {
+    pushNews(st, {
+      id: `reshoot-${p.id}`, cat: "estreias", studio: st.studio, filmId: p.id, tone: trouble ? "down" : "up", weight: 2,
+      headline: trouble ? `Bastidores conturbados nas refilmagens de "${titulo}"` : `"${titulo}" conclui refilmagens e ganha nova montagem`,
+      body: trouble
+        ? `Fontes do set falam em brigas criativas e cenas descartadas. A ${st.studio} gastou ${fmt(rs.cost)} a mais e o resultado, segundo quem viu, pouco mudou.`
+        : `Depois de ${rs.weeks} semanas de refilmagens e ${fmt(rs.cost)} a mais no orçamento, a ${st.studio} diz que a nova versão está muito mais forte.`,
+    });
+  }
+  toast(st, trouble
+    ? `🎬 Refilmagens de "${titulo}" conturbadas: o filme quase não melhorou.`
+    : `🎬 Refilmagens de "${titulo}" concluídas: plateia ${dAud >= 0 ? "+" : ""}${dAud}, crítica ${dCrit >= 0 ? "+" : ""}${dCrit}.`, trouble ? "warn" : "ok");
 }
 
 export function makeReviews(p: Production, st: GameState): Reviews {
@@ -2041,9 +2085,10 @@ function processProductions(st: GameState) {
         return;
       }
       p.weekInStage = (p.weekInStage || 0) + 1;
-      if (p.weekInStage >= FILMING_WEEKS) {
+      if (p.weekInStage >= filmingWeeksOf(p)) {
         p.stage = "ready";
-        p.reviews = makeReviews(p, st);
+        if (p.reshoot && !p.reshoot.done) finishReshoot(st, p);
+        else p.reviews = makeReviews(p, st);
       }
     } else if (p.stage === "ready" && !hasRequiredCrew(p)) {
       repairProductionStage(p);
@@ -2660,8 +2705,10 @@ export function recostProduction(prod: Production) {
     prod.producao = prod.acquisitionProdCost || 0;
     return;
   }
-  prod.filmBudget = calculateFilmBudgetFromParts(prod);
-  prod.producao = productionBudget(prod);
+  // Refilmagens entram no orçamento do filme (já pagas quando começaram).
+  const extra = Number(prod.reshoot?.cost || 0);
+  prod.filmBudget = calculateFilmBudgetFromParts(prod) + extra;
+  prod.producao = productionBudget(prod) + extra;
 }
 
 export function scheduleRelease(st: GameState, prod: Production) {

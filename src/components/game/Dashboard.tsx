@@ -45,7 +45,7 @@ const STAGE_LABEL: Record<string, string> = {
 
 function stageProgress(p: Production) {
   const base = STAGE_ORDER.indexOf(p.stage);
-  const within = p.stage === "writing" ? (p.weekInStage || 0) / 4 : p.stage === "filming" ? (p.weekInStage || 0) / 6 : 0;
+  const within = p.stage === "writing" ? (p.weekInStage || 0) / 4 : p.stage === "filming" ? (p.weekInStage || 0) / (p.reshoot && !p.reshoot.done ? p.reshoot.weeks : 6) : 0;
   return Math.min(100, ((Math.max(0, base) + within) / (STAGE_ORDER.length - 1)) * 100);
 }
 

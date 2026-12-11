@@ -137,7 +137,11 @@ export function MainMenu({
   onSettings: () => void;
   language: Language;
 }) {
-  const device = useDevice();
+  // O save só existe no navegador: mostra o cartão dele depois de montar (evita
+  // diferença entre o HTML do servidor e o do cliente).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) { hasSave = false; save = null; }
   const askDelete = () => {
     const ok = window.confirm(t(language, "deleteSaveConfirm", "Excluir o jogo salvo? Todo o progresso deste dispositivo será apagado e não poderá ser recuperado."));
     if (ok) onDeleteSave();
@@ -151,113 +155,53 @@ export function MainMenu({
     { id: "delete", icon: "🗑️", label: t(language, "deleteSave", "Excluir jogo salvo"), sub: t(language, "deleteSaveSub", "Limpar a partida e começar uma nova do zero"), run: askDelete, tone: "danger", hidden: !hasSave },
     { id: "exit", icon: "🚪", label: t(language, "exit", "Sair"), sub: t(language, "exitSub", "Fechar o jogo"), run: onExit, tone: "danger" },
   ].filter((i) => !i.hidden) as Item[];
-  const [focus, setFocus] = useState(0);
+  const rank = save ? STUDIO_RANKS_P[rankIdx(save)] : null;
   useEffect(() => {
-    if (device !== "desktop") return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowDown") { e.preventDefault(); setFocus((f) => (f + 1) % items.length); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); setFocus((f) => (f - 1 + items.length) % items.length); }
-      else if (e.key === "Enter") { e.preventDefault(); items[focus]?.run(); }
-    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Enter" && document.activeElement === document.body) { e.preventDefault(); items[0]?.run(); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [device, focus, items.length]);
+  }, [items.length, hasSave]);
 
-  const rank = save ? STUDIO_RANKS_P[rankIdx(save)] : null;
-  const summary = save && (
-    <div className="mm-save">
-      <span className="mm-save-icon">{save.icon || "🎬"}</span>
-      <div className="mm-save-copy">
-        <small>Jogo salvo</small>
-        <b>{save.studio}</b>
-        <span className="mm-save-meta">{rank ? <em>{`${rank.icone || ""} ${rank.nome}`}</em> : null}<em>{`${save.ano} · ${fmt(save.money)} em caixa`}</em></span>
-      </div>
-    </div>
-  );
-  const bulbs = <div className="menu-bulbs" aria-hidden>{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 6) * 0.18}s` }} />)}</div>;
-  const logo = (
-    <div className="menu-marquee">
-      {bulbs}
-      <span className="menu-eyebrow">Now showing</span>
-      <h1 className="menu-title">Box Office <span>Studios</span></h1>
-      {bulbs}
-    </div>
-  );
-
-  if (device === "mobile") {
-    // Tela inicial premium: marca no centro, ações num painel de vidro no rodapé.
-    // Tudo cabe na altura da tela (sem rolagem), do iPhone SE ao Pro Max.
-    const cont = items.find((i) => i.id === "continue");
-    const nw = items.find((i) => i.id === "new")!;
-    const del = items.find((i) => i.id === "delete");
-    return (
-      <div className="lux">
-        <MenuWall rows={3} />
-        <div className="lux-vignette" aria-hidden />
-        <header className="lux-brand">
-          <BrandMark />
-          <h1 className="lux-title">BOX OFFICE</h1>
-          <div className="lux-rule" aria-hidden><i /><span>STUDIOS</span><i /></div>
-          <p className="lux-tag">Construa o próximo império de Hollywood</p>
-        </header>
-        <section className="lux-panel">
-          {save && (
-            <div className="lux-save">
-              <span className="lux-save-ic">{save.icon || "🎬"}</span>
-              <div className="lux-save-copy">
-                <b>{save.studio}</b>
-                <small>{`${rank ? `${rank.nome} · ` : ""}${save.ano} · ${fmt(save.money)}`}</small>
-              </div>
-              {del && <button className="lux-save-del" onClick={del.run} aria-label={del.label} title={del.label}><LuxIcon name="trash" /></button>}
-            </div>
-          )}
-          {cont && (
-            <button className="lux-btn gold" onClick={cont.run}><LuxIcon name="play" /><span>{cont.label}</span></button>
-          )}
-          <button className={"lux-btn" + (cont ? " ghost" : " gold")} onClick={nw.run}><LuxIcon name={cont ? "plus" : "play"} /><span>{nw.label}</span></button>
-          <nav className="lux-links">
-            <button onClick={onSettings}><LuxIcon name="gear" /><span>{t(language, "settingsShort", "Ajustes")}</span></button>
-            <button onClick={onAbout}><LuxIcon name="info" /><span>{t(language, "aboutShort", "Sobre")}</span></button>
-            <button onClick={onExit}><LuxIcon name="power" /><span>{t(language, "exit", "Sair")}</span></button>
-          </nav>
-          <footer className="lux-foot">Simulador de estúdio · “Premiere”</footer>
-        </section>
-      </div>
-    );
-  }
-
+  // Tela inicial premium: marca no centro, ações num painel de vidro no rodapé.
+  // Tudo cabe na altura da tela (sem rolagem), do iPhone SE ao Pro Max.
+  const cont = items.find((i) => i.id === "continue");
+  const nw = items.find((i) => i.id === "new")!;
+  const del = items.find((i) => i.id === "delete");
   return (
-    <div className="mm mm-desktop">
+    <div className="lux">
       <MenuWall rows={3} />
-      <div className="menu-beams" aria-hidden><i /><i /></div>
-      <section className="mm-d-hero">
-        {logo}
-        <p className="menu-subtitle">Construa o próximo grande império de Hollywood</p>
-        <ul className="mm-d-feats">
-          <li><span>🎬</span>Produza filmes do roteiro à estreia</li>
-          <li><span>🌍</span>Dispute as bilheterias do mundo todo</li>
-          <li><span>🏆</span>Ganhe prêmios e quebre recordes</li>
-          <li><span>📈</span>Faça seu estúdio crescer na bolsa</li>
-        </ul>
-        {summary}
+      <div className="lux-vignette" aria-hidden />
+      <header className="lux-brand">
+        <BrandMark />
+        <h1 className="lux-title">BOX OFFICE</h1>
+        <div className="lux-rule" aria-hidden><i /><span>STUDIOS</span><i /></div>
+        <p className="lux-tag">Construa o próximo império de Hollywood</p>
+      </header>
+      <section className="lux-panel">
+        {save && (
+          <div className="lux-save">
+            <span className="lux-save-ic">{save.icon || "🎬"}</span>
+            <div className="lux-save-copy">
+              <b>{save.studio}</b>
+              <small>{`${rank ? `${rank.nome} · ` : ""}${save.ano} · ${fmt(save.money)}`}</small>
+            </div>
+            {del && <button className="lux-save-del" onClick={del.run} aria-label={del.label} title={del.label}><LuxIcon name="trash" /></button>}
+          </div>
+        )}
+        {cont && (
+          <button className="lux-btn gold" onClick={cont.run}><LuxIcon name="play" /><span>{cont.label}</span></button>
+        )}
+        <button className={"lux-btn" + (cont ? " ghost" : " gold")} onClick={nw.run}><LuxIcon name={cont ? "plus" : "play"} /><span>{nw.label}</span></button>
+        <nav className="lux-links">
+          <button onClick={onSettings}><LuxIcon name="gear" /><span>{t(language, "settingsShort", "Ajustes")}</span></button>
+          <button onClick={onAbout}><LuxIcon name="info" /><span>{t(language, "aboutShort", "Sobre")}</span></button>
+          <button onClick={onExit}><LuxIcon name="power" /><span>{t(language, "exit", "Sair")}</span></button>
+        </nav>
+        <footer className="lux-foot">Simulador de estúdio · “Premiere”</footer>
       </section>
-      <nav className="mm-d-menu" aria-label="Menu principal">
-        <div className="mm-d-head">
-          <span className="mp-kicker">Menu principal</span>
-          <b>{save ? "Bem-vindo de volta" : "Pronto para estrear?"}</b>
-        </div>
-        {items.map((i, idx) => (
-          <button key={i.id} className={"mm-d-item" + (idx === focus ? " focus" : "") + (i.tone ? " " + i.tone : "")} onMouseEnter={() => setFocus(idx)} onFocus={() => setFocus(idx)} onClick={i.run}>
-            <span className="i">{i.icon}</span>
-            <span className="t"><b>{i.label}</b><small>{i.sub}</small></span>
-            <span className="arrow">›</span>
-          </button>
-        ))}
-        <div className="mm-d-hint"><kbd>↑</kbd><kbd>↓</kbd> navegar · <kbd>Enter</kbd> selecionar</div>
-        <footer className="menu-credits mm-d-credits">Simulador de estúdio · v2 “Premiere”</footer>
-      </nav>
     </div>
   );
+
 }
 
 export function SettingsScreen({ settings, onChange, onBack }: { settings: UISettings; onChange: (s: UISettings) => void; onBack: () => void }) {

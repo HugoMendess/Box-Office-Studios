@@ -18,7 +18,7 @@ import {
   belowTheLine,
 } from "@/game/helpers";
 import { weeksLeftLabel } from "./FilmDetail";
-import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor, reshootCost, testScreeningCost } from "@/game/engine";
+import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor, reshootCost, reshootWeeksRange, filmingWeeksOf, testScreeningCost } from "@/game/engine";
 import { predictFilm } from "@/game/casting";
 import { TrackingPanel } from "./Tracking";
 import { SuggestionStrip, TeamBoard } from "./Casting";
@@ -181,21 +181,29 @@ function Reshoots({ st, p, dispatch }: { st: GameState; p: Production; dispatch:
   const rs = p.reshoot;
   if (rs) {
     const sign = (v: number) => (v >= 0 ? `+${v}` : `${v}`);
+    if (!rs.done) return <div className="reshoot-done"><b>🎬 Refilmagens em andamento</b><small>{`${rs.weeks} semana(s) de set · +${fmt(rs.cost)} no orçamento`}</small></div>;
     return (
       <div className={`reshoot-done${rs.trouble ? " bad" : ""}`}>
         <b>{rs.trouble ? "🎬 Refilmagens conturbadas" : rs.kind === "grande" ? "🎬 Refilmagem grande concluída" : "🎬 Ajustes pontuais concluídos"}</b>
-        <small>{`Plateia ${sign(rs.dAud)} · Crítica ${sign(rs.dCrit)} · custo ${fmt(rs.cost)}`}</small>
+        <small>{`Plateia ${sign(rs.dAud)} · Crítica ${sign(rs.dCrit)} · +${fmt(rs.cost)} no orçamento · ${rs.weeks} semana(s) de set`}</small>
       </div>
     );
   }
-  const small = reshootCost(p.producao, "pontual");
-  const big = reshootCost(p.producao, "grande");
+  const opts = (["pontual", "grande"] as const).map((kind) => {
+    const [lo, hi] = reshootWeeksRange(kind);
+    return { kind, cost: reshootCost(p.producao, kind), weeks: `${lo}–${hi} semanas`, label: kind === "grande" ? "🎬 Refilmagem grande" : "✂️ Ajustes pontuais", note: kind === "grande" ? "Melhora bastante · risco de caos no set" : "Melhora um pouco · baixo risco" };
+  });
   return (
     <div className="reshoot">
-      <small>Não gostou da reação? Volte ao set antes da estreia. Quanto pior a sessão, mais dá para melhorar. A refilmagem grande rende mais, mas pode virar caos nos bastidores.</small>
+      <small>Não gostou da reação? Volte ao set antes da estreia. O filme sai de "pronto", volta para a filmagem e o custo entra no orçamento. Quanto pior a sessão, mais dá para melhorar.</small>
       <div className="reshoot-btns">
-        <button className="ghost" disabled={st.money < small} onClick={() => dispatch({ type: "RESHOOT", kind: "pontual" })}>{`✂️ Ajustes pontuais · ${fmt(small)}`}</button>
-        <button className="ghost" disabled={st.money < big} onClick={() => dispatch({ type: "RESHOOT", kind: "grande" })}>{`🎬 Refilmagem grande · ${fmt(big)}`}</button>
+        {opts.map((o) => (
+          <button key={o.kind} className="reshoot-opt" disabled={st.money < o.cost} onClick={() => dispatch({ type: "RESHOOT", kind: o.kind })}>
+            <b>{o.label}</b>
+            <span>{`+${fmt(o.cost)} · ${o.weeks}`}</span>
+            <small>{o.note}</small>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -513,12 +521,12 @@ export function ProductionScreen({ st, dispatch, p }: { st: GameState; dispatch:
   else if (p.stage === "filming") {
     body = (
       <div className="tierbox">
-        🎥 Filmagem em andamento.
+        {p.reshoot && !p.reshoot.done ? `🎬 ${p.reshoot.kind === "grande" ? "Refilmagens" : "Ajustes pontuais"} em andamento (+${fmt(p.reshoot.cost)} no orçamento).` : "🎥 Filmagem em andamento."}
         <div className="progressbg">
-          <div className="progressfg" style={{ width: Math.min(100, ((p.weekInStage || 0) / 6) * 100) + "%" }} />
+          <div className="progressfg" style={{ width: Math.min(100, ((p.weekInStage || 0) / filmingWeeksOf(p)) * 100) + "%" }} />
         </div>
         <div style={{ fontSize: ".72rem", color: "var(--sub)", marginTop: 4 }}>
-          Semana {p.weekInStage || 0} de 6 — {weeksLeftLabel(st, p)}
+          Semana {p.weekInStage || 0} de {filmingWeeksOf(p)} — {weeksLeftLabel(st, p)}
         </div>
       </div>
     );
@@ -574,7 +582,7 @@ function prodStageInfo(p: Production) {
   if (p.stage === "writing") return { label: "✍️ Roteiro em andamento — semana " + (p.weekInStage || 0) + "/4", pct: Math.min(100, ((p.weekInStage || 0) / 4) * 100) };
   if (p.stage === "director") return { label: "🎬 Aguardando escolha de diretor(a)", pct: null };
   if (p.stage === "cast") return { label: "🌟 Montando elenco (" + p.cast.length + "/10)", pct: null };
-  if (p.stage === "filming") return { label: "🎥 Filmagem em andamento — semana " + (p.weekInStage || 0) + "/6", pct: Math.min(100, ((p.weekInStage || 0) / 6) * 100) };
+  if (p.stage === "filming") return { label: (p.reshoot && !p.reshoot.done ? "🎬 Refilmagens — semana " : "🎥 Filmagem em andamento — semana ") + (p.weekInStage || 0) + "/" + filmingWeeksOf(p), pct: Math.min(100, ((p.weekInStage || 0) / filmingWeeksOf(p)) * 100) };
   if (p.stage === "scheduled") return { label: "📅 Lançamento agendado", pct: null };
   return { label: "✅ Pronto para lançar!", pct: null };
 }
@@ -587,7 +595,7 @@ function releaseEta(st: GameState, p: Production): { weeks: number; exact: boole
   if (p.stage === "scheduled") return { weeks: Math.max(0, weeksUntilRelease(st, p.releaseYear, p.releaseWeek)), exact: true };
   const w = p.weekInStage || 0;
   if (p.stage === "ready") return { weeks: 0, exact: false };
-  if (p.stage === "filming") return { weeks: Math.max(0, 6 - w), exact: false };
+  if (p.stage === "filming") return { weeks: Math.max(0, filmingWeeksOf(p) - w), exact: false };
   if (p.stage === "cast" || p.stage === "director") return { weeks: 6, exact: false };
   if (p.stage === "writing") return { weeks: Math.max(0, 4 - w) + 6, exact: false };
   return { weeks: 10, exact: false };
