@@ -57,7 +57,7 @@ import { PLATFORMS, VOD_PLATFORMS, mixedScores, processMarket, seedMarket } from
 import { ageUpPeople, initPeople } from "./people";
 import { FACILITY_UNLOCK, RANK_PERKS, STUDIO_RANKS, computedRankIdx, perks, rankIdx } from "./progression";
 import { pushNews, weeklyNews } from "./news";
-import type { FestivalId, FestivalRun, StreamRun, TrailerKind } from "./types";
+import type { FestivalId, FestivalRun, MerchDeal, StreamRun, TrailerKind } from "./types";
 import { criticsVisibleAt } from "./lookup";
 import { careerPerks, checkMilestones, initCareer, trackWeekend, xpForCareerEnd, xpForRelease } from "./career";
 import { pickGenreTitle } from "./titles";
@@ -467,18 +467,18 @@ export function trailerPlan(small: boolean, lead: number, big = false, duo = fal
   return [{ kind: "unico", at: Math.min(lead, 2) }];
 }
 
-export const TRAILER_LABEL: Record<TrailerKind, string> = { teaser: "Teaser trailer", oficial: "Trailer oficial", final: "Trailer final", unico: "Trailer oficial", comiccon: "Cenas da Comic Con" };
+export const TRAILER_LABEL: Record<TrailerKind, string> = { teaser: "Teaser trailer", oficial: "Trailer oficial", final: "Trailer final", unico: "Trailer oficial", comiccon: "Cenas da Expo Galáxia" };
 
 /** Efeito dos trailers na estreia (1 = neutro). */
 /**
- * Festivais: estreia mundial antes do lançamento. Cada um tem um perfil:
- * Cannes ama cinema de autor e gêneros de prestígio; Sundance, filmes baratos
- * e ousados (drama, terror, comédia); Toronto é termômetro do público.
+ * Festivais (fictícios): estreia mundial antes do lançamento. Cada um tem um perfil:
+ * Riviera ama cinema de autor e gêneros de prestígio; Alpino, filmes baratos
+ * e ousados (drama, terror, comédia); Lagos é termômetro do público.
  */
 export const FESTIVALS: { id: FestivalId; name: string; icon: string; prize: string; blurb: string; cost: number }[] = [
-  { id: "cannes", name: "Festival de Cannes", icon: "🌴", prize: "Palma de Ouro", blurb: "Prestígio máximo. Crítica exigente: ovação vira campanha de prêmios, vaia vira manchete.", cost: 3e6 },
-  { id: "sundance", name: "Festival de Sundance", icon: "🏔️", prize: "Grande Prêmio do Júri", blurb: "Vitrine do cinema independente. Filmes baratos e ousados (drama, terror, comédia) brilham.", cost: 1.5e6 },
-  { id: "toronto", name: "Festival de Toronto", icon: "🍁", prize: "Prêmio do Público", blurb: "O público vota. Bom termômetro para filmes populares e de temporada de prêmios.", cost: 2e6 },
+  { id: "cannes", name: "Festival da Riviera", icon: "🌴", prize: "Estrela da Riviera", blurb: "Prestígio máximo. Crítica exigente: ovação vira campanha de prêmios, vaia vira manchete.", cost: 3e6 },
+  { id: "sundance", name: "Festival Alpino", icon: "🏔️", prize: "Grande Prêmio do Júri", blurb: "Vitrine do cinema independente. Filmes baratos e ousados (drama, terror, comédia) brilham.", cost: 1.5e6 },
+  { id: "toronto", name: "Festival dos Lagos", icon: "🍁", prize: "Prêmio do Público", blurb: "O público vota. Bom termômetro para filmes populares e de temporada de prêmios.", cost: 2e6 },
 ];
 
 export function festivalScore(p: Production, id: FestivalId) {
@@ -493,6 +493,53 @@ export function festivalScore(p: Production, id: FestivalId) {
 
 export function festivalMult(p: { festival?: FestivalRun }) {
   return p.festival?.buzz ?? 1;
+}
+
+/**
+ * Licenciamento de produtos: brinquedos, roupas, games e combos de fast-food.
+ * O parceiro paga um adiantamento na assinatura (garantia mínima) e royalties
+ * sobre a bilheteria depois que o adiantamento é recuperado. A parceria
+ * global ainda traz uma campanha conjunta que ajuda a estreia.
+ */
+const MERCH_GENRE: Record<string, number> = {
+  animacao: 1.6, super: 1.35, fantasia: 1.05, aventura: 0.95, ficcao: 0.85, monstro: 0.8, acao: 0.55, musical: 0.5, holiday: 0.5,
+  slasher: 0.4, terror: 0.32, horror: 0.3, comedia: 0.3, western: 0.2, crime: 0.15, thriller: 0.12, suspense: 0.12, romance: 0.12, biografico: 0.06, drama: 0.06, documentario: 0.04,
+};
+export function merchAppeal(p: Production) {
+  let a = MERCH_GENRE[p.genre] ?? 0.2;
+  if (p.rating === "G" || p.rating === "PG") a *= 1.15;
+  else if (p.rating === "R" || p.rating === "NC-17") a *= 0.6;
+  if (p.franchiseId || p.sequel) a *= 1.15;
+  return Math.round(a * 100) / 100;
+}
+const MERCH_PARTNERS = ["Atlas Toys & Burger Planet", "Megabrinq & Rede Lanche Feliz", "Orbit Games & Pizzaria Cometa"];
+export function merchOffers(p: Production): MerchDeal[] {
+  const appeal = merchAppeal(p);
+  const scale = Math.max(5e6, Number(p.producao || 0));
+  const round = (v: number) => Math.round(v / 1e5) * 1e5;
+  const out: MerchDeal[] = [
+    { tier: "local", partner: "Lojas e licenciados regionais", advance: round(Math.min(8e6, Math.max(0.3e6, scale * 0.025 * appeal))), rate: 0.03, appeal, promo: 0 },
+  ];
+  if (appeal >= 0.5) {
+    const partner = MERCH_PARTNERS[[...String(p.id || p.titulo || "")].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % MERCH_PARTNERS.length];
+    out.push({ tier: "global", partner, advance: round(Math.min(45e6, Math.max(2e6, scale * 0.08 * appeal))), rate: 0.08, appeal, promo: Math.round(Math.min(0.06, 0.035 * appeal) * 1000) / 1000 });
+  }
+  return out;
+}
+export function merchPromoMult(p: { merch?: MerchDeal }) {
+  return 1 + Number(p.merch?.promo || 0);
+}
+/** Royalties de uma semana de bilheteria: só pagam o que passar do adiantamento. */
+function payMerchRoyalties(st: GameState, r: ActiveRelease, globalGross: number) {
+  const m = r.merch;
+  if (!m) return 0;
+  m.earned = Number(m.earned || 0) + globalGross * m.rate * m.appeal;
+  const due = Math.max(0, m.earned - m.advance) - Number(m.paid || 0);
+  if (due <= 0) return 0;
+  m.paid = Number(m.paid || 0) + due;
+  st.money += due;
+  r.studioRevenueTotal += due;
+  return due;
 }
 
 /** Leva o filme pronto a um festival: revela a crítica e gera buzz (bom ou ruim). */
@@ -646,11 +693,11 @@ function processTrailers(st: GameState) {
   }
 }
 
-/** Semana da Comic Con de dezembro. */
+/** Semana da Expo Galáxia (convenção de fãs) de dezembro. */
 export const COMIC_CON_WEEK = 50;
 
 /**
- * Comic Con (meados de dezembro): os estúdios sobem ao palco do Hall H para
+ * Expo Galáxia (meados de dezembro): os estúdios sobem ao palco do Salão Principal para
  * mostrar cenas dos filmes do ano seguinte. Todo filme seu em produção (ou
  * agendado para o ano que vem) ganha um painel: as cenas viram vídeo, somam
  * views, rendem notícias e um pequeno impulso (ou tropeço) na expectativa.
@@ -682,12 +729,12 @@ function processComicCon(st: GameState) {
     const drop = { kind: "comiccon" as TrailerKind, views: +views.toFixed(1), likes, reception, boost, weeksLeft: p.releaseYear ? weeksBetween(st.ano, st.week, p.releaseYear, p.releaseWeek) : 0, year: st.ano, week: st.week };
     p.trailers = [...(p.trailers || []), drop];
     log.push({ filmId: String(p.id), titulo: title, studio: st.studio, genre: p.genre, kind: "comiccon", views: drop.views, likes, reception, year: st.ano, week: st.week, player: true });
-    const hall = views >= 12 ? "Hall H" : views >= 4 ? "Sala 6BCF" : "Sala 25ABC";
+    const hall = views >= 12 ? "Salão Principal" : views >= 4 ? "Sala Nebulosa" : "Sala Cometa";
     panels.push({ filmId: String(p.id), titulo: title, studio: st.studio, genre: p.genre, views: drop.views, likes, player: true, hall });
     const v = views >= 10 ? Math.round(views) + " milhões" : views.toFixed(1).replace(".", ",") + " milhões";
     pushNews(st, {
       cat: "estreias", studio: st.studio, filmId: p.id, tone: reception === "hate" ? "down" : "up", weight: 4 + (reception === "love" ? 1 : 0),
-      headline: reception === "love" ? `Comic Con: cenas de "${title}" levam o ${hall} ao delírio` : reception === "ok" ? `Comic Con: ${st.studio} mostra as primeiras cenas de "${title}"` : `Comic Con: painel de "${title}" é recebido com frieza`,
+      headline: reception === "love" ? `Expo Galáxia: cenas de "${title}" levam o ${hall} ao delírio` : reception === "ok" ? `Expo Galáxia: ${st.studio} mostra as primeiras cenas de "${title}"` : `Expo Galáxia: painel de "${title}" é recebido com frieza`,
       body: (reception === "love" ? `O público aplaudiu de pé e o vídeo soma ${v} de views. ${likes}% de aprovação nas redes.`
         : reception === "ok" ? `As cenas exibidas no ${hall} somam ${v} de views, com ${likes}% de aprovação.`
         : `As imagens dividiram os fãs: só ${likes}% de aprovação e ${v} de views. O estúdio terá trabalho na campanha.`)
@@ -708,7 +755,7 @@ function processComicCon(st: GameState) {
   rivals.sort((a, b) => b.budget - a.budget).slice(0, 5).forEach((r) => {
     const views = Math.max(0.5, (2 + r.budget / 1e6 * 0.06) * (EVENT_GENRES.includes(r.genre) ? 1.5 : 0.9) * rand(0.7, 1.3));
     const likes = Math.round(rand(72, 98));
-    panels.push({ titulo: r.titulo, studio: r.studio, genre: r.genre, views: +views.toFixed(1), likes, player: false, hall: views >= 12 ? "Hall H" : "Sala 6BCF" });
+    panels.push({ titulo: r.titulo, studio: r.studio, genre: r.genre, views: +views.toFixed(1), likes, player: false, hall: views >= 12 ? "Salão Principal" : "Sala Nebulosa" });
   });
   if (!panels.length) return;
   st.comicCon = [...(st.comicCon || []).filter((c) => c.year !== st.ano), { year: st.ano, week: st.week, panels }].slice(-8);
@@ -717,11 +764,11 @@ function processComicCon(st: GameState) {
   const list = top.slice(0, 5).map((x) => `"${x.titulo}" (${x.studio})`).join(", ");
   pushNews(st, {
     cat: "estudio", studio: st.studio, tone: "up", weight: 9,
-    headline: `Comic Con ${st.ano}: os estúdios revelam os filmes de ${next}`,
+    headline: `Expo Galáxia ${st.ano}: os estúdios revelam os filmes de ${next}`,
     body: `A convenção reuniu fãs do mundo inteiro e os estúdios mostraram cenas inéditas dos lançamentos de ${next}. Os painéis mais comentados: ${list}.`
       + (myCount ? ` A ${st.studio} levou ${myCount} ${myCount === 1 ? "filme" : "filmes"} ao palco; o destaque foi "${top.find((x) => x.player)?.titulo}".` : ` A ${st.studio} não levou nenhum filme desta vez.`),
   });
-  toast(st, `🎪 Comic Con ${st.ano}: ${myCount ? `${myCount} ${myCount === 1 ? "filme seu foi" : "filmes seus foram"} ao palco` : "os rivais mostraram os filmes de " + next}. Veja nas notícias.`, "ok");
+  toast(st, `🎪 Expo Galáxia ${st.ano}: ${myCount ? `${myCount} ${myCount === 1 ? "filme seu foi" : "filmes seus foram"} ao palco` : "os rivais mostraram os filmes de " + next}. Veja nas notícias.`, "ok");
 }
 
 /** Filme grande para a pré-venda: orçamento alto ou produção de gênero-evento acima de US$ 80M. */
@@ -1325,7 +1372,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   const maturity = Math.min(1, 0.68 + Math.min(8, Math.max(0, st.ano - st.startYear)) * 0.045 + st.rep * 0.0015);
   const { sameWeek, holdovers } = releaseCompetition(st, year, week, p.id);
   const reach = perks(st).reach;
-  const perkBonus = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p) * festivalMult(p);
+  const perkBonus = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p) * festivalMult(p) * merchPromoMult(p);
   const samples: { us: number; global: number; intl: number; drop: number; legs: number; hold: number; drag: number }[] = [];
   let globalCap = Infinity;
   let satBoost = 1;
@@ -1942,7 +1989,7 @@ function activateScheduledReleases(st: GameState) {
     // Alcance de distribuição: estúdios pequenos conseguem menos salas.
     const reach = perks(st).reach;
     {
-      const boost = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p) * festivalMult(p);
+      const boost = (1 + careerPerks(st).openingBonus) * trailerMult(p) * formatMult(p) * festivalMult(p) * merchPromoMult(p);
       const raw = opening.openingUS * sequelLift * reach * boost;
       const us = compressOpening(raw, false, marketEra(st));
       const k = raw > 0 ? us / raw : 1;
@@ -2032,6 +2079,7 @@ function activateScheduledReleases(st: GameState) {
       hold: opening.hold || undefined,
       festivalPrize: p.festival?.prize,
       festivalBuzz: p.festival?.buzz,
+      merch: p.merch ? { ...p.merch, earned: 0, paid: 0 } : undefined,
       globalCap: Number.isFinite(sequelCap) ? sequelCap : undefined,
       satBoost: sequelSat > 1 ? sequelSat : undefined,
       intlMult: opening.intlRatio,
@@ -2040,7 +2088,8 @@ function activateScheduledReleases(st: GameState) {
       critics: reviews.critics,
       audience: reviews.audience,
       cinemaScore: reviews.cinema,
-      studioRevenueTotal: cut,
+      // O adiantamento do licenciamento já entrou no caixa na assinatura.
+      studioRevenueTotal: cut + Number(p.merch?.advance || 0),
       vodRevenue: 0,
       blurayRevenue: 0,
       theatrical: opening.openingUS + opening.openingIntl,
@@ -2070,6 +2119,7 @@ function activateScheduledReleases(st: GameState) {
     st.money += cut;
     creditBoxOffice(st, st.studio, opening.openingUS, opening.openingIntl, false);
     st.activeReleases.push(release);
+    payMerchRoyalties(st, release, release.weeklyGlobal[0] || 0);
     franchiseOpeningNews(st, p, release.id, release.titulo, opening.openingUS);
     onPlayerOpening(st, release.titulo, opening.openingUS + opening.openingIntl, release.cost);
     pushNews(st, { cat: "estudio", studio: st.studio, filmId: release.id, tone: opening.openingUS + opening.openingIntl >= release.cost * 0.55 ? "up" : "down", weight: 4,
@@ -2214,6 +2264,7 @@ function processReleases(st: GameState) {
         const cut = studioCut(us, intl);
         st.money += cut;
         r.studioRevenueTotal += cut;
+        payMerchRoyalties(st, r, global);
         creditBoxOffice(st, st.studio, us, intl, false);
         st.weekReports.push({ week: st.week, ano: st.ano, us, intl, global });
       } else {
@@ -2351,7 +2402,9 @@ export function finalizeRelease(st: GameState, r: ActiveRelease) {
     blurayRevenue: r.blurayRevenue,
     festivalPrize: r.festivalPrize,
     festivalBuzz: r.festivalBuzz,
+    merchRevenue: r.merch ? r.merch.advance + Number(r.merch.paid || 0) : undefined,
     phases: [
+      ...(r.merch ? [{ n: "Produtos licenciados", v: r.merch.advance + Number(r.merch.paid || 0) }] : []),
       { n: `Cinema (${r.cinemaWeeksTotal} sem.)`, v: r.theatrical },
       { n: "VOD (4 sem.)", v: r.vodRevenue },
       { n: "Blu-ray/DVD (4 sem.)", v: r.blurayRevenue },

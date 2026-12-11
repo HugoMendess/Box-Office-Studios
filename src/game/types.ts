@@ -116,6 +116,8 @@ export interface Production {
   /** Refilmagens feitas depois da sessão-teste: tipo, custo e quanto a recepção mudou. */
   /** Estreia mundial num festival antes do lançamento: crítica revelada e buzz. */
   festival?: FestivalRun;
+  /** Licenciamento de produtos e parceria promocional. */
+  merch?: MerchDeal;
   reshoot?: { kind: "pontual" | "grande"; cost: number; weeks: number; done?: boolean; dCrit: number; dAud: number; trouble: boolean };
   /** Trailer oficial lançado na internet: views em 24h, recepção e efeito na estreia. */
   trailer?: { views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number; year: number; week: number };
@@ -411,6 +413,7 @@ export interface ActiveRelease {
   hold?: number;
   festivalPrize?: string;
   festivalBuzz?: number;
+  merch?: MerchDeal;
   intlMult: number;
   intlLegs?: number;
   quality: number;
@@ -450,6 +453,9 @@ export interface ActiveRelease {
   sequelOfId?: string;
 }
 
+export type MerchTier = "local" | "global";
+export interface MerchDeal { tier: MerchTier; partner: string; advance: number; rate: number; appeal: number; promo: number; earned?: number; paid?: number }
+
 export type FestivalId = "cannes" | "sundance" | "toronto";
 export interface FestivalRun { id: FestivalId; name: string; year: number; week: number; score: number; buzz: number; reaction: string; prize?: string }
 
@@ -457,6 +463,8 @@ export interface HistoryFilm {
   /** Prêmio conquistado em festival antes da estreia (pesa nas premiações). */
   festivalPrize?: string;
   festivalBuzz?: number;
+  /** Receita de produtos licenciados (adiantamento + royalties). */
+  merchRevenue?: number;
   id: string;
   titulo: string;
   title: string;

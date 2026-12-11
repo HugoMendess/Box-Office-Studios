@@ -16,6 +16,7 @@ import {
   reshootCost,
   reshootWeeksRange,
   premiereAtFestival,
+  merchOffers,
   FESTIVALS,
   rereleaseCost,
   chooseContract,
@@ -836,6 +837,21 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
       prod.weekInStage = 0;
       prod.releaseDateSelected = false;
       st.toast = { msg: `🎬 "${filmTitle(prod)}" voltou ao set: ${weeks} ${weeks === 1 ? "semana" : "semanas"} de ${kind === "grande" ? "refilmagens" : "ajustes"} (+${fmt(cost)} no orçamento).`, kind: "ok", key: Math.random() };
+      break;
+    }
+    case "MERCH_DEAL": {
+      const prod = st.productions.find((x) => x.id === st.managingProduction);
+      if (!prod || prod.merch || !["ready", "filming", "cast"].includes(prod.stage)) break;
+      const deal = merchOffers(prod).find((d) => d.tier === action.tier);
+      if (!deal) break;
+      prod.merch = deal;
+      st.money += deal.advance;
+      pushNews(st, {
+        id: `merch-${prod.id}`, cat: "estreias", studio: st.studio, filmId: prod.id, tone: "up", weight: deal.tier === "global" ? 3 : 1,
+        headline: deal.tier === "global" ? `${deal.partner} fecha parceria milionária com "${filmTitle(prod)}"` : `"${filmTitle(prod)}" ganha linha de produtos licenciados`,
+        body: `O acordo garante ${fmt(deal.advance)} adiantados à ${st.studio} e ${(deal.rate * 100).toFixed(1).replace(".0", "")}% em royalties.${deal.promo ? " Brinquedos, lanches temáticos e anúncios conjuntos devem reforçar a estreia." : ""}`,
+      });
+      st.toast = { msg: `🧸 Acordo de licenciamento fechado: +${fmt(deal.advance)} no caixa.`, kind: "ok", key: Math.random() };
       break;
     }
     case "FESTIVAL_PREMIERE": {

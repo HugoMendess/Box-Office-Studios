@@ -718,3 +718,6 @@ html[data-theme="light"] .lux .mm-wall { opacity: .3; }
 .fest-card.bad { border-color: rgba(230,100,90,.45); background: rgba(230,100,90,.06); }
 .fest-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 @media (max-width: 640px) { .fest-opts { grid-template-columns: 1fr; } }
+.fest-opts.two { grid-template-columns: repeat(2, 1fr); }
+.fest-locked { display: grid; place-items: center; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(255,255,255,.12); color: var(--sub); text-align: center; font-size: .72rem; }
+@media (max-width: 640px) { .fest-opts.two { grid-template-columns: 1fr; } }

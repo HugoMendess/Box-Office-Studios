@@ -18,7 +18,7 @@ import {
   belowTheLine,
 } from "@/game/helpers";
 import { weeksLeftLabel } from "./FilmDetail";
-import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor, reshootCost, reshootWeeksRange, filmingWeeksOf, testScreeningCost, FESTIVALS } from "@/game/engine";
+import { franchiseAnchor, franchiseNameForSource, productionChapter, productionCostFactor, reshootCost, reshootWeeksRange, filmingWeeksOf, testScreeningCost, FESTIVALS, merchOffers } from "@/game/engine";
 import { predictFilm } from "@/game/casting";
 import { TrackingPanel } from "./Tracking";
 import { SuggestionStrip, TeamBoard } from "./Casting";
@@ -139,6 +139,7 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
       </div>
       {!acq && <TestScreening st={st} p={p} dispatch={dispatch} />}
       {!acq && <FestivalCard st={st} p={p} dispatch={dispatch} />}
+      <MerchCard p={p} dispatch={dispatch} />
       {p.modo === "streaming" && (
         <>
           <label>Plataforma de streaming</label>
@@ -177,6 +178,41 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
   );
 }
 
+/** Licenciamento: adiantamento agora, royalties sobre a bilheteria e campanha conjunta. */
+function MerchCard({ p, dispatch }: { p: Production; dispatch: Dispatch<GameAction> }) {
+  const m = p.merch;
+  if (m) {
+    return (
+      <div className="fest-card done good">
+        <div className="test-screen-head"><span>🧸</span><div><b>{m.partner}</b><small>{m.tier === "global" ? "Parceria global: brinquedos, games e lanches temáticos" : "Linha de produtos licenciados"}</small></div></div>
+        <div className="test-screen-grid">
+          <div><small>Adiantamento recebido</small><b>{fmt(m.advance)}</b></div>
+          <div><small>Royalties</small><b>{`${(m.rate * 100).toFixed(1).replace(".0", "")}%${m.promo ? ` · estreia +${Math.round(m.promo * 100)}%` : ""}`}</b></div>
+        </div>
+        <small className="test-screen-note">Os royalties entram toda semana em cartaz, depois que a bilheteria cobrir o adiantamento.</small>
+      </div>
+    );
+  }
+  const offers = merchOffers(p);
+  const appeal = offers[0].appeal;
+  const label = appeal >= 1.2 ? "Altíssimo" : appeal >= 0.8 ? "Alto" : appeal >= 0.45 ? "Médio" : appeal >= 0.2 ? "Baixo" : "Quase nulo";
+  return (
+    <div className="fest-card">
+      <div className="test-screen-head"><span>🧸</span><div><b>{`Licenciamento · apelo ${label}`}</b><small>Venda os direitos de produtos do filme. O parceiro paga um adiantamento agora e royalties sobre a bilheteria depois que ele se paga. Animação, super-herói e fantasia vendem muito; drama quase nada.</small></div></div>
+      <div className="fest-opts two">
+        {offers.map((o) => (
+          <button key={o.tier} className="reshoot-opt" onClick={() => dispatch({ type: "MERCH_DEAL", tier: o.tier })}>
+            <b>{o.tier === "global" ? "🌍 Parceria global" : "🏪 Linha regional"}</b>
+            <span>{`+${fmt(o.advance)} agora · ${(o.rate * 100).toFixed(1).replace(".0", "")}%`}</span>
+            <small>{o.tier === "global" ? `${o.partner}. Campanha conjunta: estreia +${Math.round(o.promo * 100)}%.` : "Camisetas, pôsteres e itens de colecionador."}</small>
+          </button>
+        ))}
+        {offers.length < 2 && <div className="fest-locked"><small>🔒 Parceria global só para filmes com apelo de produto médio ou maior.</small></div>}
+      </div>
+    </div>
+  );
+}
+
 /** Estreia mundial em festival: revela a crítica e gera buzz para a estreia e os prêmios. */
 function FestivalCard({ st, p, dispatch }: { st: GameState; p: Production; dispatch: Dispatch<GameAction> }) {
   const f = p.festival;
@@ -201,7 +237,7 @@ function FestivalCard({ st, p, dispatch }: { st: GameState; p: Production; dispa
       <div className="fest-opts">
         {FESTIVALS.map((x) => (
           <button key={x.id} className="reshoot-opt" disabled={st.money < x.cost} onClick={() => dispatch({ type: "FESTIVAL_PREMIERE", festival: x.id })}>
-            <b>{`${x.icon} ${x.name.replace("Festival de ", "")}`}</b>
+            <b>{`${x.icon} ${x.name.replace(/^Festival (de |da |dos |do )?/, "")}`}</b>
             <span>{fmt(x.cost)}</span>
             <small>{x.blurb}</small>
           </button>
