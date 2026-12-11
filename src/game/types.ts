@@ -118,6 +118,8 @@ export interface Production {
   festival?: FestivalRun;
   /** Licenciamento de produtos e parceria promocional. */
   merch?: MerchDeal;
+  /** Lançamento limitado: estreia em poucas salas e expande com o boca a boca. */
+  limitedRelease?: boolean;
   reshoot?: { kind: "pontual" | "grande"; cost: number; weeks: number; done?: boolean; dCrit: number; dAud: number; trouble: boolean };
   /** Trailer oficial lançado na internet: views em 24h, recepção e efeito na estreia. */
   trailer?: { views: number; likes: number; reception: "love" | "ok" | "hate"; boost: number; weeksLeft: number; year: number; week: number };
@@ -414,6 +416,7 @@ export interface ActiveRelease {
   festivalPrize?: string;
   festivalBuzz?: number;
   merch?: MerchDeal;
+  limitedRelease?: boolean;
   intlMult: number;
   intlLegs?: number;
   quality: number;
@@ -465,6 +468,7 @@ export interface HistoryFilm {
   festivalBuzz?: number;
   /** Receita de produtos licenciados (adiantamento + royalties). */
   merchRevenue?: number;
+  limitedRelease?: boolean;
   id: string;
   titulo: string;
   title: string;
@@ -716,6 +720,8 @@ export interface GameAction {
 }
 
 export interface GameState {
+  /** Campanhas de premiação por filme do jogador: 1 = focada, 2 = agressiva. */
+  awardsCampaigns?: Record<string, number>;
   studio: string;
   icon: string;
   startYear: number;

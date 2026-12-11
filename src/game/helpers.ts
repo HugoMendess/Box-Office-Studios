@@ -274,6 +274,18 @@ export function marketingImpact(p: { marketingSelections?: string[]; customMarke
   }, 0) + customMarketingImpact(Number(p.customMarketing) || 0);
 }
 
+/**
+ * Verba de MÍDIA (anúncios, trailers, imprensa): é o que compra alcance.
+ * Formatos premium (IMAX, 3D, PLF, 4DX) entram no custo, mas rendem pelo
+ * ingresso mais caro (formatMult), não como campanha de divulgação.
+ */
+export function mediaSpend(p: { marketingSelections?: string[]; customMarketing?: number }) {
+  return marketingTotal({ ...p, marketingSelections: (p.marketingSelections || []).filter((x) => !PREMIUM_FORMATS.includes(x)) });
+}
+export function mediaImpact(p: { marketingSelections?: string[]; customMarketing?: number }) {
+  return marketingImpact({ ...p, marketingSelections: (p.marketingSelections || []).filter((x) => !PREMIUM_FORMATS.includes(x)) });
+}
+
 /** Convert a rival marketing spend into the same 0–80 impact scale the player uses. */
 export function impactFromSpend(marketing: number) {
   return clamp(Math.sqrt(Math.max(marketing, 0) / 1e6) * 2.35, 4, 80);
@@ -318,9 +330,11 @@ export function genreCostFactor(genre?: string, chapter = 1) {
 export function talentCostFactor(genre?: string, chapter = 1) {
   const g = String(genre || "");
   const n = Math.max(0, chapter - 1);
-  if (LOW_COST_GENRES.includes(g)) return Math.min(1, 0.026 * Math.pow(1.9, n));
-  if (LEAN_GENRES.includes(g)) return Math.min(1, 0.028 * Math.pow(1.9, n));
-  return Math.min(1.6, 1 + n * 0.12);
+  // Sequências encarecem aos poucos (reajuste de cachê), sem disparar:
+  // terror/gêneros enxutos +35% por capítulo; os demais +6% (teto +30%).
+  if (LOW_COST_GENRES.includes(g)) return Math.min(0.5, 0.026 * Math.pow(1.35, n));
+  if (LEAN_GENRES.includes(g)) return Math.min(0.5, 0.028 * Math.pow(1.35, n));
+  return Math.min(1.3, 1 + n * 0.06);
 }
 
 /** Crew, sets, VFX — scales with talent spend so opening isn't based on marketing alone. */

@@ -28,6 +28,7 @@ import {
   acquiredBudget,
   toast,
 } from "./engine";
+import { AWARDS_CAMPAIGNS } from "./awards";
 import { calculateFilmBudgetFromParts, filmTitle, fmt, gameDateLabel, getPerson, isPersonBusy, marketingTotal, weeksBetween } from "./helpers";
 import { hydrateState } from "./save";
 import { buybackShares, issueShares, playerStockShock } from "./stocks";
@@ -852,6 +853,28 @@ export function reducer(state: GameState | null, action: GameAction): GameState 
         body: `O acordo garante ${fmt(deal.advance)} adiantados à ${st.studio} e ${(deal.rate * 100).toFixed(1).replace(".0", "")}% em royalties.${deal.promo ? " Brinquedos, lanches temáticos e anúncios conjuntos devem reforçar a estreia." : ""}`,
       });
       st.toast = { msg: `🧸 Acordo de licenciamento fechado: +${fmt(deal.advance)} no caixa.`, kind: "ok", key: Math.random() };
+      break;
+    }
+    case "AWARDS_CAMPAIGN": {
+      const tier = Number(action.tier);
+      const camp = AWARDS_CAMPAIGNS.find((c) => c.tier === tier);
+      const id = String(action.filmId || "");
+      if (!camp || !id) break;
+      const prev = AWARDS_CAMPAIGNS.find((c) => c.tier === (st.awardsCampaigns?.[id] || 0));
+      if (prev && prev.tier >= tier) break;
+      const cost = camp.cost - (prev?.cost || 0);
+      if (st.money < cost) { st.toast = { msg: `Caixa insuficiente: a campanha custa ${fmt(cost)}.`, kind: "err", key: Math.random() }; break; }
+      st.money -= cost;
+      st.awardsCampaigns = { ...(st.awardsCampaigns || {}), [id]: tier };
+      const film: any = st.activeReleases.find((r) => r.id === id) || st.history.find((h) => h.id === id);
+      if (film) film.cost = Number(film.cost || 0) + cost;
+      st.toast = { msg: `🏆 ${camp.name} iniciada: ${fmt(cost)} para conquistar os votantes.`, kind: "ok", key: Math.random() };
+      break;
+    }
+    case "TOGGLE_LIMITED": {
+      const prod = st.productions.find((x) => x.id === st.managingProduction);
+      if (!prod || prod.stage !== "ready" || prod.modo === "streaming") break;
+      prod.limitedRelease = !prod.limitedRelease;
       break;
     }
     case "FESTIVAL_PREMIERE": {

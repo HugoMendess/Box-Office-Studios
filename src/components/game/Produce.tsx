@@ -140,6 +140,7 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
       {!acq && <TestScreening st={st} p={p} dispatch={dispatch} />}
       {!acq && <FestivalCard st={st} p={p} dispatch={dispatch} />}
       <MerchCard p={p} dispatch={dispatch} />
+      {p.modo !== "streaming" && <LimitedCard p={p} dispatch={dispatch} />}
       {p.modo === "streaming" && (
         <>
           <label>Plataforma de streaming</label>
@@ -175,6 +176,22 @@ function ReadyStage({ st, dispatch, p }: { st: GameState; dispatch: Dispatch<Gam
         📅 Agendar e Lançar na Data Escolhida
       </button>
     </>
+  );
+}
+
+/** Lançamento limitado: poucas salas na estreia, expansão se o boca a boca for bom. */
+function LimitedCard({ p, dispatch }: { p: Production; dispatch: Dispatch<GameAction> }) {
+  const on = !!p.limitedRelease;
+  return (
+    <div className={"fest-card" + (on ? " done good" : "")}>
+      <div className="test-screen-head"><span>🎟️</span><div><b>{on ? "Lançamento limitado ativado" : "Lançamento limitado"}</b><small>Estreia em poucas salas (~20% da estreia ampla) e expande nas semanas seguintes. Se o público amar (nota alta) ou a crítica aclamar, o filme cresce por 3 semanas e fica meses em cartaz; se não, some rápido. Ajuda filmes de prestígio na temporada de prêmios.</small></div></div>
+      <div className="fest-opts two">
+        <button className="reshoot-opt" onClick={() => dispatch({ type: "TOGGLE_LIMITED" })}>
+          <b>{on ? "↩️ Voltar ao lançamento amplo" : "🎟️ Lançar em circuito limitado"}</b>
+          <small>{on ? "Estreia em milhares de salas de uma vez." : "Ideal para dramas, terror elevado e filmes com crítica forte."}</small>
+        </button>
+      </div>
+    </div>
   );
 }
 

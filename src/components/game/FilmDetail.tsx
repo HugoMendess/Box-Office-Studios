@@ -8,6 +8,7 @@ import type { ActiveRelease, GameAction, GameState, Production, TrailerDrop, Tra
 import { Avatar, MarketingOptions, Poster, Segmented, Stat, gradeTone, posterInfoOf } from "./bits";
 import { TrailerViewer, type TrailerVideo } from "./TrailerViewer";
 import { synopsisOf } from "@/game/synopsis";
+import { AWARDS_CAMPAIGNS } from "@/game/awards";
 import { TrackingPanel } from "./Tracking";
 import { STUDIO_RANKS, famousRankNeeded, rankIdx } from "@/game/progression";
 
@@ -329,6 +330,34 @@ export function PersonFilmographyScreen({ st, dispatch }: { st: GameState; dispa
   );
 }
 
+/** Campanha de premiação do ano: verba para conquistar os votantes antes da cerimônia. */
+function AwardsCampaignCard({ st, filmId, critics, dispatch }: { st: GameState; filmId: string; critics: number; dispatch: Dispatch<GameAction> }) {
+  const tier = st.awardsCampaigns?.[filmId] || 0;
+  const current = AWARDS_CAMPAIGNS.find((c) => c.tier === tier);
+  const paid = current?.cost || 0;
+  return (
+    <div className={"fest-card" + (tier ? " done good" : "")} style={{ margin: "12px 0" }}>
+      <div className="test-screen-head"><span>🏆</span><div>
+        <b>{current ? `${current.name} em andamento` : "Campanha de premiação"}</b>
+        <small>{current
+          ? `Os votantes estão sendo cortejados até a cerimônia do fim de ${st.ano}.${critics < 65 ? " Com crítica abaixo de 65%, o efeito é bem menor." : ""}`
+          : `Invista para colocar o filme na conversa dos prêmios de ${st.ano}. Ajuda a conseguir indicações e vitórias, mas não faz milagre com filme mal avaliado.`}</small>
+      </div></div>
+      {tier < 2 && (
+        <div className="fest-opts two">
+          {AWARDS_CAMPAIGNS.filter((c) => c.tier > tier).map((c) => (
+            <button key={c.tier} className="reshoot-opt" onClick={() => dispatch({ type: "AWARDS_CAMPAIGN", filmId, tier: c.tier })}>
+              <b>{c.tier === 1 ? "🎞️ " : "📣 "}{c.name}</b>
+              <span>{fmt(c.cost - paid)}</span>
+              <small>{c.desc}</small>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Dispatch<GameAction> }) {
   const [showSequelModal, setShowSequelModal] = useState(false);
   const film = st.viewingFilm ? findAnyFilm(st, st.viewingFilm) : null;
@@ -470,6 +499,10 @@ export function FilmDetailScreen({ st, dispatch }: { st: GameState; dispatch: Di
           </div>
         </div>
       </section>
+
+      {film.isPlayer && released && film.releaseYear === st.ano && (film.kind === "active" || film.kind === "history") && (film.critics || 0) >= 40 && (
+        <AwardsCampaignCard st={st} filmId={film.id} critics={Number(film.critics || 0)} dispatch={dispatch} />
+      )}
 
       {released ? (
         <section className="film-kpis">

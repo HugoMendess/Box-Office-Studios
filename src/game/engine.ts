@@ -40,6 +40,8 @@ import {
   isInSeason,
   marketingImpact,
   marketingTotal,
+  mediaImpact,
+  mediaSpend,
   pick,
   productionBudget,
   rand,
@@ -526,6 +528,17 @@ export function merchOffers(p: Production): MerchDeal[] {
   }
   return out;
 }
+/**
+ * Lançamento limitado (estreia escalonada): poucas salas na estreia e expansão
+ * nas semanas seguintes. Filme bem recebido cresce como fenômeno de boca a
+ * boca; filme mal recebido não expande e some rápido.
+ */
+export const LIMITED_OPEN_US = 0.2;
+export const LIMITED_OPEN_INTL = 0.25;
+export function limitedExpands(reviews: { critics: number; audience: number }) {
+  return reviews.audience >= 75 || reviews.critics >= 85;
+}
+
 export function merchPromoMult(p: { merch?: MerchDeal }) {
   return 1 + Number(p.merch?.promo || 0);
 }
@@ -1380,7 +1393,7 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
   for (let i = 0; i < samplesN; i++) {
     const o = computeOpening({
       production: productionValue, quality, critics: reviews.critics, audience: reviews.audience,
-      marketing: marketingTotal(p), mktImpact: marketingImpact(p) * (1 + facilityLevel(st, "marketing") * 0.10),
+      marketing: mediaSpend(p), mktImpact: mediaImpact(p) * (1 + facilityLevel(st, "marketing") * 0.10),
       trendPct: st.genreTrends[p.genre] || 50, inSeason, sequel: p.sequel,
       eventMult: vfxLift, distributionLevel: facilityLevel(st, "distribution"),
       intlCampaign: (p.marketingSelections || []).includes("international"), tier, genreId: p.genre, rating: p.rating,
@@ -1403,13 +1416,14 @@ export function projectOpening(st: GameState, p: Production, year: number, week:
     us *= ratio;
     const intlCap = Math.min(Math.max(anchor.intlRatioCap, minIntlRatio(p.genre, tier, productionValue) * 1.05), maxIntlRatioFor(st));
     const intl = Math.max(us * minIntlRatio(p.genre, tier, productionValue), Math.min(o.openingIntl * sequelLift * reach * perkBonus * kc * drag * ratio, us * intlCap));
-    samples.push({ us, intl, global: us + intl, drop: o.dropFactor, legs: o.intlLegs, hold: o.hold || 0, drag });
+    if (p.limitedRelease) samples.push({ us: us * LIMITED_OPEN_US, intl: intl * LIMITED_OPEN_INTL, global: us * LIMITED_OPEN_US + intl * LIMITED_OPEN_INTL, drop: o.dropFactor, legs: o.intlLegs, hold: o.hold || 0, drag });
+    else samples.push({ us, intl, global: us + intl, drop: o.dropFactor, legs: o.intlLegs, hold: o.hold || 0, drag });
   }
   samples.sort((a, b) => a.us - b.us);
   const at = (q: number) => samples[Math.min(samples.length - 1, Math.floor(q * samples.length))];
   const mid = at(0.5);
   // A projeção nunca conta com o fenômeno de boca a boca (é sempre surpresa).
-  const run = projectRun(mid.us, mid.intl, mid.drop, mid.legs, saturationScale(st) * satBoost, maxIntlRatioFor(st), mid.hold);
+  const run = projectRun(mid.us, mid.intl, mid.drop, mid.legs, saturationScale(st) * satBoost, maxIntlRatioFor(st), mid.hold, !!p.limitedRelease && limitedExpands(reviews), !!p.limitedRelease);
   // Sequência: a carreira não passa do teto da franquia.
   const capK = run.us + run.intl > globalCap ? globalCap / (run.us + run.intl) : 1;
   const totalUS = run.us * capK;
@@ -1708,10 +1722,11 @@ export function formatMult(p: { marketingSelections?: string[]; genre?: string }
   const ev = PREMIUM_FORMAT_GENRES.includes(String(p.genre || ""));
   const horror = ["terror", "horror", "slasher"].includes(String(p.genre || ""));
   let m = 1;
-  if (sel.includes("3d")) m *= ev ? 1.1 : horror ? 1.05 : 1;
-  if (sel.includes("imax")) m *= ev ? 1.06 : 1.02;
-  if (sel.includes("plf")) m *= ev ? 1.05 : 1.02;
-  if (sel.includes("4dx")) m *= ev || horror ? 1.03 : 1.01;
+  // Ingresso premium: rende mais por espectador, sem criar público novo.
+  if (sel.includes("3d")) m *= ev ? 1.10 : horror ? 1.04 : 1.01;
+  if (sel.includes("imax")) m *= ev ? 1.12 : 1.04;
+  if (sel.includes("plf")) m *= ev ? 1.06 : 1.02;
+  if (sel.includes("4dx")) m *= ev || horror ? 1.04 : 1.01;
   return m;
 }
 
@@ -1963,8 +1978,8 @@ function activateScheduledReleases(st: GameState) {
       quality,
       critics: reviews.critics,
       audience: reviews.audience,
-      marketing: p.marketing || 0,
-      mktImpact: marketingImpact(p) * (1 + facilityLevel(st, "marketing") * 0.10),
+      marketing: mediaSpend(p),
+      mktImpact: mediaImpact(p) * (1 + facilityLevel(st, "marketing") * 0.10),
       trendPct: st.genreTrends[p.genre] || 50,
       inSeason: isInSeason(p.genre, p.releaseWeek, p.releaseYear),
       sequel: p.sequel,
@@ -2034,6 +2049,11 @@ function activateScheduledReleases(st: GameState) {
       opening = { ...opening, openingUS: competitionCap, openingIntl: opening.openingIntl * ratio };
     }
 
+    // Lançamento limitado: poucas salas agora, expansão se o boca a boca for bom.
+    if (p.limitedRelease) {
+      const grows = limitedExpands(reviews);
+      opening = { ...opening, openingUS: opening.openingUS * LIMITED_OPEN_US, openingIntl: opening.openingIntl * LIMITED_OPEN_INTL, sleeper: grows, dropFactor: grows ? opening.dropFactor : clamp(opening.dropFactor + 0.08, 0.05, 0.95) };
+    }
     const cut = studioCut(opening.openingUS, opening.openingIntl);
     const release: ActiveRelease = {
       id: "r" + Math.random().toString(36).slice(2, 9),
@@ -2080,6 +2100,7 @@ function activateScheduledReleases(st: GameState) {
       festivalPrize: p.festival?.prize,
       festivalBuzz: p.festival?.buzz,
       merch: p.merch ? { ...p.merch, earned: 0, paid: 0 } : undefined,
+      limitedRelease: p.limitedRelease || undefined,
       globalCap: Number.isFinite(sequelCap) ? sequelCap : undefined,
       satBoost: sequelSat > 1 ? sequelSat : undefined,
       intlMult: opening.intlRatio,
@@ -2216,8 +2237,8 @@ function processReleases(st: GameState) {
         const weekend = r.weeklyUS.length + 1;
         const legs = r.intlLegs ?? defaultIntlLegs(r.genreId);
         const cumGlobal = Number(r.theatricalGlobal || r.theatrical || 0) / (saturationScale(st) * (r.satBoost || 1));
-        let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "us", cumGlobal, sleeper: r.sleeper, hold: r.hold })) * rand(0.95, 1.04);
-        let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: r.sleeper, hold: r.hold })) * rand(0.95, 1.04);
+        let us = prevU * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "us", cumGlobal, sleeper: r.sleeper, hold: r.hold, limited: r.limitedRelease })) * rand(0.95, 1.04);
+        let intl = prevI * (1 - weeklyDrop({ secondWeekendDrop: r.dropFactor, weekend, region: "intl", intlLegs: legs, cumGlobal, sleeper: r.sleeper, hold: r.hold, limited: r.limitedRelease })) * rand(0.95, 1.04);
         // Sequência perto do teto da franquia: o público já esgotou, as quedas aceleram.
         if (r.globalCap && r.globalCap > 0) {
           const room = r.globalCap - Number(r.theatricalGlobal || r.theatrical || 0);
@@ -2403,6 +2424,7 @@ export function finalizeRelease(st: GameState, r: ActiveRelease) {
     festivalPrize: r.festivalPrize,
     festivalBuzz: r.festivalBuzz,
     merchRevenue: r.merch ? r.merch.advance + Number(r.merch.paid || 0) : undefined,
+    limitedRelease: r.limitedRelease,
     phases: [
       ...(r.merch ? [{ n: "Produtos licenciados", v: r.merch.advance + Number(r.merch.paid || 0) }] : []),
       { n: `Cinema (${r.cinemaWeeksTotal} sem.)`, v: r.theatrical },
@@ -2628,7 +2650,7 @@ function recentSuccessBonus(st: GameState, p: Person) {
   const last = films[0];
   if (!last || last.status !== "hit") return 1;
   const profit = Number(last.profit || 0), cost = Math.max(1, Number(last.cost || 1));
-  return profit >= cost * 0.75 ? 1.20 : 1.10;
+  return profit >= cost * 0.75 ? 1.10 : 1.05;
 }
 
 /**

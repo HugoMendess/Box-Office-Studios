@@ -181,7 +181,17 @@ export function weeklyDrop(opts: {
   sleeper?: boolean;
   /** Fôlego extra (0–1): achata o platô de quedas (terror bem avaliado). */
   hold?: number;
+  /** Lançamento limitado que deu certo: expande de salas nas semanas 2–4. */
+  limited?: boolean;
 }) {
+  if (opts.limited && opts.sleeper) {
+    const w = opts.weekend;
+    // Cresce enquanto ganha salas (x1.8, x1.4, x1.12) e depois vive de boca a boca.
+    let drop = w === 2 ? -0.8 : w === 3 ? -0.4 : w === 4 ? -0.12 : w === 5 ? 0.08 : w <= 10 ? 0.19 : 0.19 + 0.03 * (w - 10);
+    if (opts.region === "intl" && drop > 0) drop *= clamp(opts.intlLegs ?? 0.92, 0.75, 1);
+    drop += saturationDrop(opts.cumGlobal || 0);
+    return clamp(drop, -1.0, 0.6);
+  }
   if (opts.sleeper) {
     const w = opts.weekend;
     // 2º FDS segura (5–7%), 3º FDS SOBE, depois cai devagar por meses.
@@ -236,12 +246,12 @@ export function runWeeks(v: unknown) {
  * Carreira projetada nos cinemas, semana a semana, com a saturação do público
  * (a mesma do lançamento real). `scale` = saturationScale da era atual.
  */
-export function projectRun(openUS: number, openIntl: number, drop: number, intlLegs: number | undefined, scale: number, maxIntlRatio = Infinity, hold = 0) {
+export function projectRun(openUS: number, openIntl: number, drop: number, intlLegs: number | undefined, scale: number, maxIntlRatio = Infinity, hold = 0, sleeper = false, limited = false) {
   let u = openUS, i = openIntl, cu = u, ci = i;
   for (let w = 2; w <= CINEMA_WEEKS; w++) {
     const cumGlobal = (cu + ci) / Math.max(0.1, scale);
-    u *= 1 - weeklyDrop({ secondWeekendDrop: drop, weekend: w, region: "us", cumGlobal, hold });
-    i *= 1 - weeklyDrop({ secondWeekendDrop: drop, weekend: w, region: "intl", intlLegs, cumGlobal, hold });
+    u *= 1 - weeklyDrop({ secondWeekendDrop: drop, weekend: w, region: "us", cumGlobal, hold, sleeper, limited });
+    i *= 1 - weeklyDrop({ secondWeekendDrop: drop, weekend: w, region: "intl", intlLegs, cumGlobal, hold, sleeper, limited });
     cu += u; ci += i;
   }
   return { us: cu, intl: Math.min(ci, cu * maxIntlRatio) };
@@ -440,9 +450,14 @@ export function computeOpening(opts: {
   // precisa de algo como 45% da produção em mídia para alcançar todo o público.
   const neededMkt = Math.max(8e6, production * 0.45);
   const coverage = mkt / neededMkt;
-  const coverageMult = clamp(0.12 + 0.88 * Math.pow(Math.min(1, coverage), 0.85), 0.12, 1);
+  // Filme grande com campanha minúscula quase não é notado (TV Spot sozinho
+  // não sustenta um blockbuster).
+  const coverageMult = clamp(0.08 + 0.92 * Math.pow(Math.min(1, coverage), 1.1), 0.08, 1);
   const mktBoost = clamp(campaignBase * marketingGate * coverageMult, 0.08, 1.34);
-  const trendBoost = 0.94 + (opts.trendPct / 100) * 0.12;
+  // Tendência pesa de verdade: gênero em alta + campanha completa num filme
+  // grande vira "evento" (é assim que um filme original chega ao bilhão).
+  const trendBoost = 0.86 + (clamp(opts.trendPct, 0, 100) / 100) * 0.26;
+  const eventHype = production >= 120e6 && coverage >= 0.85 && opts.trendPct >= 75 ? 1 + ((Math.min(100, opts.trendPct) - 75) / 25) * 0.15 * Math.min(1, (coverage - 0.85) / 0.15) : 1;
   const seasonBoost = opts.inSeason ? 1.07 : 0.96;
   const decemberBoost = opts.decemberSeason ? 1.06 : 1;
   const weakFamilySequel = opts.sequel && ["G", "PG", "PG-13"].includes(opts.rating || "") && ["B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F"].includes(grade);
@@ -483,7 +498,7 @@ export function computeOpening(opts: {
   const isLean = ["drama", "thriller", "comedia", "suspense", "crime"].includes(genre);
   const smallBudgetEfficiency = 1 + clamp((40e6 - production) / 40e6, 0, 1) * (isHorror ? 3.4 : isLean ? 1.2 : 0.6);
   const fromProduction =
-    smallBudgetEfficiency * production * qualityShare * scaleByTier * productionScale * totalBudgetScale * genreScale * mktBoost * trendBoost * seasonBoost * decemberBoost * sequelBoost * luck * breakout * opts.eventMult;
+    smallBudgetEfficiency * production * qualityShare * scaleByTier * productionScale * totalBudgetScale * genreScale * mktBoost * trendBoost * eventHype * seasonBoost * decemberBoost * sequelBoost * luck * breakout * opts.eventMult;
   // Parte do P&A se converte diretamente em awareness e compra de ingressos
   // na estreia; qualidade continua determinando se o público sustenta a procura.
   // Campanha vira ingresso: em gêneros baratos (terror acima de todos) cada
@@ -493,8 +508,12 @@ export function computeOpening(opts: {
   // Gênero em baixa ainda tem público fiel: a tendência amplia, mas não zera.
   const trendAmp = 0.78 + clamp(opts.trendPct, 0, 100) / 160;
   const awareness = awarenessSpend * (0.075 + q * 0.075) * (0.58 + impact / 150) * (isHorror ? 4.6 : isLean ? 4.3 : 1.15) * trendAmp;
-  const brand = opts.brandStrength == null ? 1 : clamp(opts.brandStrength, 0, 1);
-  const brandScale = isHorror ? 0.8 + 0.2 * brand : isLean ? 0.6 + 0.4 * brand : 0.45 + 0.55 * brand;
+  // Marca do estúdio do jogador: estúdio novo tem menos salas e parceiros, o
+  // consolidado tem mais — mas a diferença é moderada (antes ia de 0,45x a 1x,
+  // o que deixava o começo difícil e o fim do jogo fácil demais).
+  // Rivais (sem brandStrength) usam a escala cheia, como antes.
+  const brand = opts.brandStrength == null ? null : clamp(opts.brandStrength, 0, 1);
+  const brandScale = brand == null ? 1 : isHorror ? 0.66 + 0.1 * brand : isLean ? 0.62 + 0.2 * brand : 0.56 + 0.24 * brand;
   const rawUS = Math.max(0.45e6, (fromProduction + awareness) * brandScale);
   // Teto por escala. Aberturas de US$150M+ são tratadas como raras;
   // especialmente nos primeiros anos do estúdio. O teto cresce com maturidade

@@ -96,7 +96,24 @@ function eligibleForCategory(f: HistoryFilm, categoryId: string) {
 }
 
 function filmScore(st: GameState, f: HistoryFilm, kind: string) {
-  return filmScoreBase(st, f, kind) + (kind === "publico" ? 0 : (f.festivalPrize ? 7 : 0) + ((f.festivalBuzz ?? 1) >= 1.06 ? 3 : (f.festivalBuzz ?? 1) < 0.95 ? -3 : 0));
+  return filmScoreBase(st, f, kind) + (kind === "publico" ? 0 : (f.festivalPrize ? 7 : 0) + ((f.festivalBuzz ?? 1) >= 1.06 ? 3 : (f.festivalBuzz ?? 1) < 0.95 ? -3 : 0)
+    // Lançamento limitado de prestígio: campanha de prêmios focada nos votantes.
+    + (f.limitedRelease && f.critics >= 75 ? 4 : 0)
+    + awardsCampaignBonus(st, f));
+}
+
+/** Verba de premiação ("Para sua consideração"): exibições e anúncios para os votantes. */
+export const AWARDS_CAMPAIGNS = [
+  { tier: 1, name: "Campanha focada", cost: 4e6, bonus: 4, desc: "Sessões para votantes e anúncios nas revistas do setor." },
+  { tier: 2, name: "Campanha agressiva", cost: 15e6, bonus: 8, desc: "Turnê do elenco, eventos, outdoors e anúncios em todo lugar." },
+] as const;
+
+function awardsCampaignBonus(st: GameState, f: HistoryFilm) {
+  const tier = st.awardsCampaigns?.[f.id];
+  const c = AWARDS_CAMPAIGNS.find((x) => x.tier === tier);
+  if (!c) return 0;
+  // Campanha não salva filme fraco: abaixo de 65% da crítica o efeito cai pela metade.
+  return f.critics >= 65 ? c.bonus : c.bonus * 0.4;
 }
 
 function filmScoreBase(st: GameState, f: HistoryFilm, kind: string) {
