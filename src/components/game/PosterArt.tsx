@@ -2067,6 +2067,102 @@ function aniPortraitArt(rng: Rng, pal: Pal, uid: string): ReactNode {
   );
 }
 
+/* ---------------- 4ª leva: retratos de super-herói ---------------- */
+function emblemShape(sh: number, cx: number, cy: number, s: number, fill: string, edge: string, k: string): ReactNode {
+  const p = (pts: number[][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${r1(cx + x * s)} ${r1(cy + y * s)}`).join(" ") + " Z";
+  return (
+    <g key={k}>
+      {sh === 0 && <path d={p([[0, -10], [12, -4], [0, 11], [-12, -4]])} fill={fill} stroke={edge} strokeWidth={1.2 * s} />}
+      {sh === 1 && <path d={p([[0, -11], [3, -3], [11, -3], [5, 2], [7, 10], [0, 5], [-7, 10], [-5, 2], [-11, -3], [-3, -3]])} fill={fill} stroke={edge} strokeWidth={1 * s} />}
+      {sh === 2 && <g><circle cx={cx} cy={cy} r={11 * s} fill={edge} /><circle cx={cx} cy={cy} r={8 * s} fill={fill} /><circle cx={cx} cy={cy} r={3.4 * s} fill={edge} /></g>}
+      {sh === 3 && <path d={p([[-12, -8], [12, -8], [0, 11]])} fill={fill} stroke={edge} strokeWidth={1.2 * s} />}
+    </g>
+  );
+}
+
+/** Retrato do herói de braços cruzados, contra uma luz estourada. */
+function heroPortraitArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const suit = pickOf(rng, SUITS);
+  const look = { ...portraitLook(rng, pal, 0), coat: suit.main, shirt: suit.main, long: false, tilt: 0 };
+  const sh = Math.floor(rng() * 4);
+  return (
+    <g key="hp">
+      <defs>
+        <radialGradient id={`${uid}-bloom`} cx="0.5" cy="0.5" r="0.5"><stop offset="0" stopColor="#ffffff" /><stop offset="0.4" stopColor="#fff6dc" stopOpacity="0.85" /><stop offset="1" stopColor="#ffffff" stopOpacity="0" /></radialGradient>
+      </defs>
+      <rect width={200} height={300} fill={mix("#2a6fd6", pal.top, 0.3)} />
+      {Array.from({ length: 14 }, (_, i) => <rect key={"str" + i} x={r1(rng() * 200)} y={0} width={r1(2 + rng() * 10)} height={300} fill={pickOf(rng, ["#ffffff", "#7fd6ff", suit.trim, suit.main])} opacity={r1(0.08 + rng() * 0.2)} filter={`url(#${uid}-soft)`} />)}
+      <circle cx={112} cy={118} r={110} fill={`url(#${uid}-bloom)`} />
+      {/* Capa entrando pelas bordas. */}
+      <path d="M200 60 Q170 90 176 140 Q186 200 210 230 Z" fill={suit.trim === "#1d3f8f" ? "#b3202a" : mix(suit.trim, "#b3202a", 0.6)} opacity={0.85} />
+      <path d="M-10 220 Q24 200 30 260 Q20 290 -10 300 Z" fill={mix(suit.trim, "#b3202a", 0.6)} opacity={0.8} filter={`url(#${uid}-soft)`} />
+      {portraitBust(look, 100, 292, 1.34, rng() < 0.5, uid, pal, "hp-bust")}
+      {emblemShape(suit.emblemShape ?? sh, 100, 238, 1.7, suit.emblem, suit.trim, "hp-emb")}
+      {/* Braços cruzados. */}
+      <g>
+        <path d="M34 286 Q70 262 150 270 Q160 282 150 292 Q80 288 40 300 Z" fill={mix(suit.main, "#000000", 0.15)} />
+        <path d="M166 280 Q120 262 52 276 Q44 288 54 296 Q120 284 160 300 Z" fill={suit.main} />
+        <path d="M52 276 Q48 286 54 296" stroke={suit.trim} strokeWidth={5} fill="none" strokeLinecap="round" />
+      </g>
+      <rect width={200} height={300} fill="#ffffff" opacity={0.05} />
+    </g>
+  );
+}
+
+/** HQ: herói de perfil sobre a gárgula, capa ao vento, cidade ao pôr do sol. */
+function rooftopArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const suit = pickOf(rng, SUITS);
+  const prev = SILHOUETTE; SILHOUETTE = false;
+  const hero = person({ x: 88, base: 258, h: 196, pose: "power", flip: true, cape: mix(suit.trim, "#c0392b", 0.5), suit: { ...suit, emblemShape: Math.floor(rng() * 4) as Suit["emblemShape"] }, skin: pickOf(rng, SKIN) }, pal.sil, null, pal.accent, pal.sil, "rt-hero");
+  SILHOUETTE = prev;
+  const ink = "#6a4a2a";
+  return (
+    <g key="rt">
+      <defs>
+        <linearGradient id={`${uid}-rtsky`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e88a2a" /><stop offset="1" stopColor="#ffe0a8" /></linearGradient>
+      </defs>
+      <rect width={200} height={300} fill={`url(#${uid}-rtsky)`} />
+      {Array.from({ length: 6 }, (_, i) => <path key={"cl" + i} d={`M${r1(rng() * 200)} ${r1(20 + rng() * 80)} q30 -6 60 0`} stroke="#fff3dc" strokeWidth={1.4} opacity={0.5} fill="none" />)}
+      {/* Cidade em traço de HQ. */}
+      {Array.from({ length: 14 }, (_, i) => {
+        const x = -6 + i * 16 + rng() * 6, w = 12 + rng() * 10, top = 60 + rng() * 120;
+        return <g key={"bd" + i}><rect x={r1(x)} y={r1(top)} width={r1(w)} height={r1(300 - top)} fill="#fbe7c4" stroke={ink} strokeWidth={0.5} />
+          {Array.from({ length: 8 }, (_, j) => <rect key={j} x={r1(x + 2 + (j % 2) * (w / 2 - 1))} y={r1(top + 6 + Math.floor(j / 2) * 10)} width={r1(w / 2 - 4)} height={5} fill="none" stroke={ink} strokeWidth={0.3} />)}</g>;
+      })}
+      <g transform="translate(160 200)"><rect x={-2} y={0} width={4} height={40} fill="#d6a85a" /><circle cx={0} cy={-6} r={14} fill="#e9b949" stroke={ink} strokeWidth={0.6} /><ellipse cx={0} cy={-6} rx={22} ry={5} fill="none" stroke={ink} strokeWidth={1.4} /></g>
+      <circle cx={30} cy={180} r={40} fill="#ffffff" opacity={0.5} filter={`url(#${uid}-blur)`} />
+      {/* Gárgula/beiral em primeiro plano. */}
+      <path d="M-10 300 L-10 250 Q20 240 60 252 Q100 246 140 258 Q150 266 132 270 Q90 276 60 290 L40 300 Z" fill="#8a86b8" stroke="#3a3660" strokeWidth={1} />
+      <path d="M0 262 Q30 256 60 266 M20 280 Q50 272 80 280" stroke="#3a3660" strokeWidth={0.6} fill="none" />
+      {hero}
+    </g>
+  );
+}
+
+/** Herói descendo do céu sobre a Terra, capa enorme se abrindo. */
+function flyoverArt(rng: Rng, pal: Pal, uid: string): ReactNode {
+  const suit = pickOf(rng, SUITS);
+  const cape = mix(suit.trim, "#b3202a", 0.55);
+  const prev = SILHOUETTE; SILHOUETTE = false;
+  const hero = person({ x: 0, base: 0, h: 150, pose: "stand", flip: false, suit: { ...suit, emblemShape: Math.floor(rng() * 4) as Suit["emblemShape"] }, skin: pickOf(rng, SKIN) }, pal.sil, null, pal.accent, pal.sil, "fo-hero");
+  SILHOUETTE = prev;
+  return (
+    <g key="fo">
+      <rect width={200} height={300} fill="#041018" />
+      {stars(rng, 50, "#ffffff", "fo-st", 120)}
+      {/* Terra vista de cima com nuvens. */}
+      <circle cx={100} cy={430} r={330} fill="#0f3a5a" />
+      <circle cx={100} cy={430} r={330} fill="#fff" filter={`url(#${uid}-clouds)`} opacity={0.6} style={{ mixBlendMode: "screen" }} />
+      <circle cx={100} cy={430} r={330} fill="none" stroke="#9fdcff" strokeWidth={3} opacity={0.6} filter={`url(#${uid}-soft)`} />
+      <circle cx={170} cy={60} r={40} fill="#ffffff" opacity={0.6} filter={`url(#${uid}-blur)`} /><circle cx={170} cy={60} r={6} fill="#ffffff" />
+      {/* Capa aberta como asa. */}
+      <path d="M96 60 Q40 20 -10 60 Q10 100 0 140 Q40 120 70 140 Q60 100 96 90 Z" fill={cape} />
+      <path d="M96 60 Q40 20 -10 60 Q20 50 60 70 Z" fill={mix(cape, "#ffffff", 0.2)} opacity={0.6} />
+      <g transform="translate(102 210) rotate(-8)">{hero}</g>
+    </g>
+  );
+}
+
 /* ------------------------------ pôster ------------------------------ */
 
 function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "full" | "title" | "art" }) {
@@ -2093,10 +2189,10 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
   const crng = seededRand(hashStr(`${seed}|studio-comp`));
   crng(); crng();
   const cr = crng();
-  type StudioComp = "ensemble" | "embrace" | "hero" | "aniQuest" | "aniDuo" | "aniScreen" | "tower" | "minimal" | "redline" | "duel" | "tunnel" | "eye" | "backview" | "mask" | "faceicon" | "letters" | "skyduel" | "frontface" | "team" | "comedyDuo" | "aniCrowd" | "aniWater" | "aniPortrait";
+  type StudioComp = "ensemble" | "embrace" | "hero" | "aniQuest" | "aniDuo" | "aniScreen" | "tower" | "minimal" | "redline" | "duel" | "tunnel" | "eye" | "backview" | "mask" | "faceicon" | "letters" | "skyduel" | "frontface" | "team" | "comedyDuo" | "aniCrowd" | "aniWater" | "aniPortrait" | "heroPortrait" | "rooftop" | "flyover";
   // Faixas de sorteio por família para as composições extras (acima das já usadas).
   const EXTRA: Record<string, [number, number, StudioComp][]> = {
-    super: [[0.3, 0.42, "tower"], [0.42, 0.54, "backview"], [0.54, 0.64, "letters"]],
+    super: [[0.3, 0.4, "tower"], [0.4, 0.5, "backview"], [0.5, 0.58, "letters"], [0.58, 0.72, "heroPortrait"], [0.72, 0.84, "rooftop"], [0.84, 0.96, "flyover"]],
     acao: [[0.3, 0.4, "tower"], [0.4, 0.5, "tunnel"], [0.5, 0.58, "duel"], [0.58, 0.68, "backview"]],
     noir: [[0.36, 0.46, "tunnel"], [0.46, 0.56, "tower"], [0.56, 0.68, "faceicon"]],
     terror: [[0.36, 0.46, "minimal"], [0.46, 0.56, "redline"], [0.56, 0.7, "mask"], [0.7, 0.8, "faceicon"]],
@@ -2124,7 +2220,8 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
     : studioComp === "faceicon" ? faceIconArt(crng, pal, uid) : studioComp === "letters" ? bigLettersArt(crng, pal, uid, splitTitle(title)[0].split(/\s+/).sort((a, b) => b.length - a.length)[0] || title)
     : studioComp === "skyduel" ? skyDuelArt(crng, pal, uid) : studioComp === "frontface" ? frontFaceArt(crng, pal, uid, plan.n)
     : studioComp === "team" ? teamStreetArt(crng, pal, uid, plan.n) : studioComp === "comedyDuo" ? comedyDuoArt(crng, pal, uid)
-    : studioComp === "aniCrowd" ? aniCrowdArt(crng, pal, uid) : studioComp === "aniWater" ? aniWaterArt(crng, pal, uid) : studioComp === "aniPortrait" ? aniPortraitArt(crng, pal, uid) : null;
+    : studioComp === "aniCrowd" ? aniCrowdArt(crng, pal, uid) : studioComp === "aniWater" ? aniWaterArt(crng, pal, uid) : studioComp === "aniPortrait" ? aniPortraitArt(crng, pal, uid)
+    : studioComp === "heroPortrait" ? heroPortraitArt(crng, pal, uid) : studioComp === "rooftop" ? rooftopArt(crng, pal, uid) : studioComp === "flyover" ? flyoverArt(crng, pal, uid) : null;
   SILHOUETTE = false;
   // Camada de atmosfera (raios, névoa, partículas) com sementes próprias,
   // para não alterar a composição sorteada de cada filme.
@@ -2461,6 +2558,11 @@ function PosterArtImpl({ info, detail = "full" }: { info: PosterInfo; detail?: "
       )}
       {!lightBg && <rect width="200" height="300" fill={`url(#${uid}-leak)`} style={{ mixBlendMode: "screen" }} />}
       {style === "epic" && full && <ellipse cx="100" cy={titleTop + 2} rx="70" ry="10" fill={pal.glow} opacity="0.12" />}
+      {/* Títulos de letras abertas ganham um fio de luz anamórfico, como nos cartazes de estúdio. */}
+      {showText && tt.ls >= 0.3 && !lightBg && (() => { const y = r1(titleTop + lineH * 0.55); return <g style={{ mixBlendMode: "screen" }}>
+        <ellipse cx={100} cy={y} rx={96} ry={2.2} fill={`url(#${uid}-flare)`} opacity={0.45} filter={`url(#${uid}-streak)`} />
+        <rect x={10} y={r1(y - 0.2)} width={180} height={0.4} fill={`url(#${uid}-flare)`} opacity={0.8} />
+      </g>; })()}
       {full && <rect width="200" height="300" filter={`url(#${uid}-grain)`} fill="#fff" />}
       {showText && full && family !== "comedia" && <rect y={226} width="200" height="74" fill={`url(#${uid}-scrimB)`} />}
       {showText && full && <rect width="200" height="34" fill={`url(#${uid}-scrimT)`} />}

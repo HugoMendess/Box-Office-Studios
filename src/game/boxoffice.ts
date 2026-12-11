@@ -466,7 +466,7 @@ export function computeOpening(opts: {
   // ao cinema pela premissa e não pelas estrelas ou pela marca do estúdio.
   const isHorror = HORROR_GENRES.has(genre);
   const isLean = ["drama", "thriller", "comedia", "suspense", "crime"].includes(genre);
-  const smallBudgetEfficiency = 1 + clamp((40e6 - production) / 40e6, 0, 1) * (isHorror ? 3.0 : isLean ? 1.0 : 0.6);
+  const smallBudgetEfficiency = 1 + clamp((40e6 - production) / 40e6, 0, 1) * (isHorror ? 3.4 : isLean ? 1.2 : 0.6);
   const fromProduction =
     smallBudgetEfficiency * production * qualityShare * scaleByTier * productionScale * totalBudgetScale * genreScale * mktBoost * trendBoost * seasonBoost * decemberBoost * sequelBoost * luck * breakout * opts.eventMult;
   // Parte do P&A se converte diretamente em awareness e compra de ingressos
@@ -475,7 +475,8 @@ export function computeOpening(opts: {
   // dólar de marketing rende bem mais, e o gênero em alta amplifica o efeito.
   // Acima de US$ 60M o retorno da verba extra diminui.
   const awarenessSpend = mkt <= 60e6 ? mkt : 60e6 + (mkt - 60e6) * 0.45;
-  const trendAmp = 0.6 + clamp(opts.trendPct, 0, 100) / 125;
+  // Gênero em baixa ainda tem público fiel: a tendência amplia, mas não zera.
+  const trendAmp = 0.78 + clamp(opts.trendPct, 0, 100) / 160;
   const awareness = awarenessSpend * (0.075 + q * 0.075) * (0.58 + impact / 150) * (isHorror ? 4.6 : isLean ? 4.3 : 1.15) * trendAmp;
   const brand = opts.brandStrength == null ? 1 : clamp(opts.brandStrength, 0, 1);
   const brandScale = isHorror ? 0.8 + 0.2 * brand : isLean ? 0.6 + 0.4 * brand : 0.45 + 0.55 * brand;
@@ -521,6 +522,8 @@ export function computeOpening(opts: {
     baseDrop = clamp(baseDrop - 0.09, 0.10, 0.28);
   }
   if (lowBudgetPhenomenon) baseDrop = clamp(baseDrop - 0.05, 0.10, 0.30);
+  // Terror bem recebido vira programa de grupo: o boca a boca segura a queda.
+  if (isHorror && opts.audience >= 75) baseDrop = clamp(baseDrop - 0.03 - (opts.audience - 75) * 0.002, 0.10, 0.48);
   const dropFactor = audienceDrivenDropFactor({
     baseDrop,
     cinemaScore: grade,
